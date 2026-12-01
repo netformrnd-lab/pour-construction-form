@@ -117,6 +117,7 @@ table.grid{border-collapse:separate;border-spacing:0;width:100%;font-size:12.3px
 .pspec{font-size:11px;color:var(--mute);line-height:1.3}
 .sub{font-size:10px;font-weight:600;color:var(--faint);line-height:1.2;margin-top:1px}
 .grid td .sub .tag{font-size:9.5px;padding:0 4px}
+.newcard{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}.newcard .in{flex:1 1 110px;min-width:0}.newcard .sub{flex:1 0 100%;font-size:11px;font-weight:500;color:var(--mute)}   /* 연결 필요 ＋ 새 카드 (2026-12-01) */
 .foot{color:var(--ink2);font-size:11.5px;line-height:1.6;margin:8px 18px 18px}
 /* 꼬리표 */
 .tag{display:inline-block;font-size:10.5px;font-weight:800;padding:1px 6px;border-radius:4px;background:#E3F1E8;color:var(--gd);white-space:nowrap;vertical-align:1px}
@@ -249,11 +250,12 @@ table.vt{border-collapse:separate;border-spacing:0;font-size:12px;background:#ff
   .toolrow .in{flex:1 1 40%}
   /* 목록 도구줄: 가격정책표 폰처럼 [필터] 하나로 접기 (2026-11-26 송희님 ★) — 찾기 + [필터] 한 줄 · 누르면 거르기·정렬·도구 단추 */
   .toolrow.lsttools>.ttl{display:none}
-  .toolrow.lsttools .q{flex:1 1 55%;min-width:0;width:auto}   /* 찾기 + [필터] 가 한 줄을 채움 → 펼친 거르기는 다음 줄부터 */
+  .toolrow.lsttools .q{flex:1 1 30%;min-width:0;width:auto}   /* 찾기 + [필터] 가 한 줄을 채움 → 펼친 거르기는 다음 줄부터 */
   .toolrow.lsttools .pfilt{display:inline-flex;align-items:center;gap:4px;flex:0 0 auto;max-width:42%;min-height:34px;overflow:hidden;white-space:nowrap}
   .toolrow.lsttools .pfilt b{font-weight:800;color:var(--gd);overflow:hidden;text-overflow:ellipsis}
   .toolrow.lsttools.flt-open .pfilt{background:#E8F5EE;border-color:var(--gd)}
-  .toolrow.lsttools:not(.flt-open)>:not(.q):not(.pfilt){display:none!important}
+  .toolrow.lsttools:not(.flt-open)>:not(.q):not(.pfilt):not(.newbtn){display:none!important}
+  .toolrow.lsttools .newbtn{flex:0 0 auto;min-height:34px;padding:0 10px}   /* 폰: ＋ 새 품목은 접지 않음 (2026-12-01) */
   .toolrow.lsttools.flt-open .sp{display:none}
   .pstabs{padding:8px 12px 2px}
   .panel{margin:8px 10px}
@@ -310,7 +312,7 @@ table.vt{border-collapse:separate;border-spacing:0;font-size:12px;background:#ff
      이 블록은 화면(React)과 따로 떼어 node 시험에서도 그대로 돈다 (window.PCC) */
   const KINDS = ["내용물·충전", "용기", "캡", "라벨", "단상자", "파우치", "구성품", "아웃박스", "향료", "OEM 단가", "공임", "간접비", "1회 비용", "입고 이동", "수입 물류", "관세", "기타"];
   // 생산 방식 (2026-11-25 송희님) — 코드 · 이름 · 가격정책표 꼬리표
-  const METHODS = [["self", "자체생산", "자체"], ["oem", "국내 OEM", "OEM"], ["imp", "해외 OEM·수입", "수입"], ["buy", "완제품 매입", "매입"]];
+  const METHODS = [["self", "자체생산", "자체"], ["oem", "국내 OEM", "OEM"], ["odm", "국내 ODM", "ODM"], ["imp", "해외 OEM·수입", "수입"], ["buy", "완제품 매입", "매입"]];
   const ORIGINS = ["국내", "수입"];
   const CURS = [["", "원"], ["USD", "USD 달러"], ["CNY", "CNY 위안"], ["JPY", "JPY 엔"], ["EUR", "EUR 유로"]];
   const methodName = (m) => (METHODS.find((x) => x[0] === m) || [, ""])[1];
@@ -451,7 +453,8 @@ table.vt{border-collapse:separate;border-spacing:0;font-size:12px;background:#ff
     const R = (kind, name, o = {}) => ({ kind, name, use: "", inMfg: "별도", price: "", vat: "V-", per: "개당", usage: 1, moq: "", src: "", st: "", ...o });
     const imp = (first) => [R("OEM 단가", first, { cur: "USD", use: "포함 범위 적기" }), R("수입 물류", "해상·항공 운임", { per: "1회" }), R("관세", "관세", { per: "1회" }), R("수입 물류", "통관·보험", { per: "1회" }), R("입고 이동", "내륙 운송", { per: "1회" })];
     if (method === "self") return [R("내용물·충전", "원료·내용물"), R("용기", "용기"), R("캡", "캡"), R("라벨", "라벨"), R("단상자", "단상자"), R("공임", "충진·포장 공임"), R("간접비", "공장 간접비", { use: "선택 · 비우면 임시" })];
-    if (method === "oem") return [R("OEM 단가", "OEM 단가", { use: "포함 범위 적기" }), R("기타", "넷폼 별도 공급 부자재"), R("입고 이동", "입고 운송", { per: "1회" })];
+    if (method === "oem" || method === "odm") return [R("OEM 단가", method === "odm" ? "ODM 단가" : "OEM 단가", { use: "포함 범위 적기" }),   // ODM(2026-12-01 송희님 · 공장 레시피로 물성까지) = 구분은 OEM 단가 줄 그대로
+      R("기타", "넷폼 별도 공급 부자재"), R("입고 이동", "입고 운송", { per: "1회" })];
     if (method === "imp") return imp("해외 단가");
     if (method === "buy") return origin === "수입" ? imp("완제품 매입 (해외 단가)") : [R("기타", "완제품 매입", { use: "완제품 전체" }), R("입고 이동", "입고 운송", { per: "1회" })];
     return [];
@@ -1204,12 +1207,15 @@ async function setDeleted(user, c, del) {
 
 // 폰 뒤로 = 맨 위 화면만 닫기 (열린 상세 화면을 쌓아 두고 popstate 하나로 처리 — 한 화면을 닫고 바로 다른 품목을 열어도 새 화면이 닫히지 않게)
 const SHEETS = []; let SELF_BACK = 0, FREE_ENTRY = 0;   // FREE_ENTRY = 방금 닫힌 화면의 뒤로 기록 — 같은 순간 새 화면이 열리면 그대로 물려받음
-window.addEventListener("popstate", () => { if (SELF_BACK > 0) { SELF_BACK--; return; } const top = SHEETS.pop(); if (top) top.close(); });
+window.addEventListener("popstate", () => { if (SELF_BACK > 0) { SELF_BACK--; return; }
+  const t = SHEETS[SHEETS.length - 1];   // 대시보드 안에서 대시보드의 '뒤로'가 늦게 도착하면 방금 연 화면이 바로 닫힐 수 있어서 → 0.7초 안이면 기록만 다시 넣음 (2026-12-01 '＋ 새 품목' 안 열림)
+  if (t && Date.now() - (t.at || 0) < 700) { console.warn("[뒤로] 막 연 화면이라 닫지 않음"); try { history.pushState({ pcc: 1 }, ""); } catch (e) {} return; }
+  const top = SHEETS.pop(); if (top) top.close(); });
 function useBackClose(open, close) {
   const cref = useRef(close); cref.current = close;
   useEffect(() => {
     if (!open) return;
-    const me = { close: () => { me.popped = true; cref.current(); } };
+    const me = { at: Date.now(), close: () => { me.popped = true; cref.current(); } };
     if (FREE_ENTRY > 0) FREE_ENTRY--; else try { history.pushState({ pcc: 1 }, ""); } catch (e) {}
     SHEETS.push(me);
     return () => { const k = SHEETS.indexOf(me); if (k >= 0) SHEETS.splice(k, 1);
@@ -1263,7 +1269,7 @@ const matchKeyOf = (p) => (p && String(p.code || "").trim() ? "c:" + String(p.co
 const hid = (s) => { let h = 2166136261; for (const ch of String(s)) { h ^= ch.codePointAt(0); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); };
 const seedMethodOf = (supName) => (/넷폼/.test(String(supName || "")) ? "self" : "oem");   // 공급업체 ㈜넷폼알앤디·넷폼 = 자체생산 · 그 밖 = 국내 OEM
 const methodOf = (s) => { const t = nz(s); if (!t) return ""; const m = C.METHODS.find(([k, n, sh]) => [k, n, sh].some((x) => nz(x) === t)); if (m) return m[0];
-  return /자체/.test(s) ? "self" : /수입|해외/.test(s) ? "imp" : /oem/i.test(s) ? "oem" : /매입/.test(s) ? "buy" : ""; };
+  return /자체/.test(s) ? "self" : /수입|해외/.test(s) ? "imp" : /odm/i.test(s) ? "odm" : /oem/i.test(s) ? "oem" : /매입/.test(s) ? "buy" : ""; };
 const originOf = (s) => (/수입|해외|중국/.test(String(s || "")) ? "수입" : /국내/.test(String(s || "")) ? "국내" : "");
 const leadOf = (v) => { const s = str(v).trim(); return /^\d+(\.\d+)?$/.test(s) ? s + "영업일" : s; };
 const cleanU = (vu) => { const o = {}; Object.entries(vu || {}).forEach(([rid, m]) => { const mm = {}; Object.entries(m || {}).forEach(([k, u]) => { if (u) mm[k] = u; }); if (Object.keys(mm).length) o[rid] = mm; }); return o; };
@@ -1331,6 +1337,10 @@ function sheetOps(aoa) {
   return { ops };
 }
 
+// 같은 이름·규격 카드 (휴지통 제외) — 여럿이면 같은 브랜드 → 높은 차수 → 최근 저장 순 (2026-12-01 '연결 필요' ＋ 새 카드)
+const sameNameCard = (live, item, spec, brand) => { const b = brand ? C.normBrand(brand) : "";
+  const l = (live || []).filter((c) => !c.deleted && nz(c.item) && nz(c.item) === nz(item) && nz(c.spec || "") === nz(spec || ""));
+  return l.sort((x, y) => (b ? (y.brand === b) - (x.brand === b) : 0) || C.roundNo(y.round) - C.roundNo(x.round) || String(y.updatedAt || "").localeCompare(String(x.updatedAt || "")))[0] || null; };
 async function applyLineOps(ctx, ops, opt = {}) {
   const { S, user } = ctx, src = opt.src || "notion", dry = !!opt.dry;
   const res = { added: 0, updated: 0, unchanged: 0, deleted: 0, newCards: 0, unmatched: [], errors: [], lines: [] };
@@ -1364,7 +1374,9 @@ async function applyLineOps(ctx, ops, opt = {}) {
   const cardOf = (t, op, L) => {
     if (!t) return null;
     if (String(t).startsWith("p:")) { const p = refMap[t.slice(2)]; if (!p) return null; const c = bestCardFor(p.k); return c ? getCard(c) : newCard(fromRef(p)); }
-    if (t === "new") { const nb = (L && L.newCard) || {}; return newCard({ item: nb.item || op.product.name || op.title || "", spec: nb.spec ?? op.product.spec ?? "", brand: nb.brand || "" }); }
+    if (t === "new") { const nb = (L && L.newCard) || {}, item = nb.item || op.product.name || op.title || "", spec = nb.spec ?? op.product.spec ?? "";
+      const same = sameNameCard(live, item, spec, nb.brand); if (same) return getCard(same);   // 같은 이름·규격 카드가 있으면 그것 (2026-12-01 송희님)
+      return newCard({ item, spec, brand: nb.brand || "" }); }
     const c = live.find((x) => x.id === t); if (c) return getCard(c); return work[t] || null;
   };
   const autoCard = (op) => {
@@ -1738,7 +1750,7 @@ function Main({ user, role }) {
         <select class="in" value=${sort} onChange=${(e) => setSort(e.target.value)} aria-label="정렬">
           <option value="brand">브랜드·생산 방식순</option><option value="cost">완제품 원가 높은 순</option><option value="val">유효기간 빠른 순</option><option value="recent">최근 바뀐 순</option><option value="ready">상차 가능일 빠른 순</option></select>
         <span class="sp"></span>
-        ${isM && html`<button class="tbtn primary" onClick=${() => openCard("new")}>＋ 새 품목</button>`}
+        ${isM && html`<button type="button" class="tbtn primary newbtn" onClick=${() => openCard("new")}>＋ 새 품목</button>`}
         ${isM && html`<button class="tbtn" onClick=${() => setSheet("import")}>📥 엑셀 올리기</button>`}
         <button class="tbtn" disabled=${!items.length} onClick=${() => exportXlsx(ctx, items).then(() => setToast("엑셀을 받았어요")).catch((e) => { console.error("[엑셀 받기] 실패", e); setToast("엑셀 못 받았어요: " + (e.message || e)); })}>📤 엑셀 받기</button>
         ${isM && seedN > 0 && html`<button class="tbtn" onClick=${() => setSheet("seed")}>🧩 기존 제품 카드 만들기 (${seedN})</button>`}
@@ -2130,7 +2142,8 @@ function CardSheet({ id, ctx, onClose, onSaved }) {
   const { S, user, role, isM, seeNames, refList, refMap, setToast } = ctx, wide = useWide();
   const card = id === "new" ? null : (S.cards || []).find((c) => c.id === id) || null;
   const names = (card && S.names[card.id]) || {};
-  const [d0, setD0] = useState(() => toEdit(card)), [cc, setCc] = useState("");   // cc = 판매 국가 탭 ("" = 국내)
+  const first = useRef(null); if (!first.current) first.current = toEdit(card);   // 처음 값 한 번만 (새 품목: 줄 id 가 두 번 만들어져 열자마자 '저장 안 한 내용'이 되던 것 · 2026-12-01)
+  const [d0, setD0] = useState(() => first.current), [cc, setCc] = useState("");   // cc = 판매 국가 탭 ("" = 국내)
   const d = useMemo(() => (cc ? xVirt(d0, cc) : d0), [d0, cc]);
   const setD = (f) => (cc ? setD0((o) => xDevirt(o, cc, typeof f === "function" ? f(xVirt(o, cc)) : f)) : setD0(f));
   const X = cc ? (d0.exports || []).find((e) => e.cc === cc) || null : null;
@@ -2138,7 +2151,7 @@ function CardSheet({ id, ctx, onClose, onSaved }) {
   const [nm, setNm] = useState(() => namesInit(names, card ? allRows(card) : []));
   const [tab, setTab] = useState("cost"), [why, setWhy] = useState(""), [busy, setBusy] = useState(false), [openV, setOpenV] = useState({}), [filesFor, setFilesFor] = useState(null);
   const [verBusy, setVerBusy] = useState(""), [vers, setVers] = useState(null);   // 이력 보관함 (2026-11-26)
-  const base = useRef(stable({ d: toEdit(card), nm: namesInit(names, card ? allRows(card) : []) }));
+  const base = useRef(stable({ d: first.current, nm: namesInit(names, card ? allRows(card) : []) }));
   const namesKey = stable(names);
   useEffect(() => { if (!card) return; const fresh = namesInit(names, allRows(card));   /* 나라 줄 이름도 (2026-11-26) */   // 실제 이름은 늦게 올 수 있음 → 아직 안 고쳤으면 새 값
     setNm((cur) => (stable(cur) === stable(JSON.parse(base.current).nm) ? fresh : cur)); base.current = stable({ d: JSON.parse(base.current).d, nm: fresh }); }, [namesKey]);
@@ -2730,16 +2743,22 @@ function LinkSheet({ ctx, onClose }) {
   const opts = useMemo(() => [...live.map((c) => ({ v: c.id, lb: `카드 · ${c.item} ${c.spec || ""} · ${c.brand || ""} · ${c.round || ""}`.replace(/\s+/g, " ") })),
     ...refList.filter((p) => p.type !== "세트" && !live.some((c) => c.prodKey === p.k)).map((p) => ({ v: "p:" + p.k, lb: `가격표(카드 없음) · ${p.name} ${p.spec && p.spec !== "-" ? p.spec : ""} · ${(p.brand || []).join("/")}`.replace(/\s+/g, " ") }))], [S.cards, refList]);
   const [pick, setPick] = useState({}), [busy, setBusy] = useState("");
-  const P = (u) => pick[u.key] || { t: u.suggest ? (opts.find((o) => o.v === u.suggest) || {}).lb || "" : "", row: "", rname: u.comp.name || u.title || "", kind: u.comp.kind || "" };
+  const P = (u) => pick[u.key] || { t: u.suggest ? (opts.find((o) => o.v === u.suggest) || {}).lb || "" : "", row: "", rname: u.comp.name || u.title || "", kind: u.comp.kind || "",
+    nItem: u.product.name || u.title || "", nSpec: u.product.spec || "", nBrand: "" };
+  const brandList = useMemo(() => [...new Set([...live.map((c) => c.brand), ...refList.flatMap((p) => p.brand || []), "POUR스토어", "GROHOME", "바라스데이"].filter(Boolean))], [S.cards, refList]);
+  const sameOf = (u) => { const p = P(u); return String(p.t || "").trim() === "＋ 새 카드" && String(p.nItem || "").trim() ? sameNameCard(live, p.nItem, p.nSpec, p.nBrand) : null; };
   const setP = (u, p) => setPick((o) => ({ ...o, [u.key]: { ...P(u), ...p } }));
   const tOf = (u) => { const lb = (P(u).t || "").trim(); if (lb === "＋ 새 카드") return "new"; const o = opts.find((x) => x.lb === lb); return o ? o.v : ""; };
   const rowsOf = (t) => (t && !t.startsWith("p:") && t !== "new" ? ((live.find((c) => c.id === t) || {}).rows || []).filter((r) => !C.rowEmpty(r)) : []);
+  const tEff = (u) => { const t = tOf(u), sm = t === "new" ? sameOf(u) : null; return sm ? sm.id : t; };   // ＋ 새 카드인데 같은 이름 카드가 있으면 그 카드
   const link = async (u) => {
-    const t = tOf(u), p = P(u); if (!t) { setToast("품목을 목록에서 골라 주세요"); return; }
+    const t0 = tOf(u), p = P(u); if (!t0) { setToast("품목을 목록에서 골라 주세요"); return; }
+    if (t0 === "new" && !String(p.nItem || "").trim()) { setToast("새 카드 이름을 넣어 주세요"); return; }
+    const t = tEff(u);
     const needRow = !u.sample && !u.rowCreate, rows = rowsOf(t), row = rows.find((r) => r.id === p.row);
     if (needRow && !row && !String(p.rname).trim()) { setToast("구성요소를 고르거나 새 이름을 넣어 주세요"); return; }
     const L = { t, row: row ? row.id : "", rname: row ? row.name : needRow ? String(p.rname).trim() : "", kind: row ? row.kind || "" : needRow ? p.kind || "" : "" };
-    if (t === "new") L.newCard = { item: u.product.name || u.title || "", spec: u.product.spec || "" };
+    if (t === "new") L.newCard = { item: String(p.nItem).trim(), spec: String(p.nSpec || "").trim(), brand: String(p.nBrand || "").trim() };
     setBusy(u.key);
     // 같은 품목(줄 목록) · 같은 업체+제목(노션)으로 기다리는 다른 줄도 같이 (같은 출처만)
     const same = un.filter((x) => x.key !== u.key && x.src === u.src && u.ck && x.ck === u.ck).map((x) => x.op);
@@ -2760,19 +2779,24 @@ function LinkSheet({ ctx, onClose }) {
   return html`<${Frame} title="가져오기 · 연결 필요" label="가져오기 연결 필요" close=${onClose} meta=${html`<span>노션 견적(매일 19:00) · 줄 목록 엑셀 → 분해원가 업체 단가</span>`}>
     <div class="panel"><div class="ph">연결 필요 <span class="rt">${un.length}줄 · '이 줄 = 이 품목의 이 구성요소(구분)'를 한 번 고르면 기억해서 다음부터 자동 (같은 업체·같은 제목 줄도)</span></div><div class="pb flush">
       ${un.length ? html`<div class="gridwrap"><table class="grid" style=${{ minWidth: 1180 }}><thead><tr><th>출처</th><th>업체</th><th style=${{ minWidth: 160 }}>줄 (제목 · 노션 구분)</th><th>제품</th><th class="num">단가</th><th style=${{ minWidth: 260 }}>분해원가 품목</th><th style=${{ minWidth: 260 }}>구성요소 (구분)</th><th></th></tr></thead><tbody>
-        ${un.map((u) => { const p = P(u), t = tOf(u), rows = rowsOf(t), needRow = !u.sample && !u.rowCreate, isNewRow = needRow && !rows.some((r) => r.id === p.row);
+        ${un.map((u) => { const p = P(u), t = tEff(u), sm = tOf(u) === "new" ? sameOf(u) : null, rows = rowsOf(t), needRow = !u.sample && !u.rowCreate, isNewRow = needRow && !rows.some((r) => r.id === p.row);
           return html`<tr key=${u.key}>
           <td class="nw"><span class="tag off">${SRC_NAME[u.src] || u.src}</span></td><td class="nw">${u.supplier || "—"}</td>
           <td>${u.title || [u.comp.kind, u.comp.name].filter(Boolean).join(" · ")}${u.noteKind ? html` <span class=${"tag " + (u.sample ? "need" : "off")}>${u.noteKind}</span>` : ""}<div class="sub">${u.where}</div></td>
           <td>${[u.product.code, u.product.name, u.product.spec].filter(Boolean).join(" · ") || html`<span class="dim">—</span>`}</td>
           <td class="num">${u.unitPrice === "" || u.unitPrice == null ? "—" : fmt(u.unitPrice, 4)} ${u.currency || ""}</td>
-          <td>${isM ? html`<input class="in" list="pccLinkPick" value=${p.t} placeholder="카드 · 가격표 제품 · ＋ 새 카드" onInput=${(e) => setP(u, { t: e.target.value, row: "" })} aria-label="품목 고르기" />` : html`<span class="dim">마스터가 골라요</span>`}</td>
+          <td>${isM ? html`<input class="in" list="pccLinkPick" value=${p.t} placeholder="카드 · 가격표 제품 · ＋ 새 카드" onInput=${(e) => setP(u, { t: e.target.value, row: "" })} aria-label="품목 고르기" />
+            ${tOf(u) === "new" && html`<div class="newcard">
+              <input class="in" value=${p.nItem} placeholder="카드 이름 (품목)" onInput=${(e) => setP(u, { nItem: e.target.value, row: "" })} aria-label="새 카드 이름" />
+              <input class="in" value=${p.nSpec} placeholder="규격" onInput=${(e) => setP(u, { nSpec: e.target.value, row: "" })} aria-label="새 카드 규격" />
+              <input class="in" list="pccLinkBrands" value=${p.nBrand} placeholder="브랜드" onInput=${(e) => setP(u, { nBrand: e.target.value, row: "" })} aria-label="새 카드 브랜드" />
+              <div class="sub">${sm ? html`같은 이름 카드가 있어요 → <b>${sm.item} ${sm.spec || ""}</b> ${sm.brand ? `· ${sm.brand} ` : ""}· ${sm.round || ""} 에 넣어요` : "새 카드를 만들어요 · 노션 제품 하나에 여러 제품이면 줄마다 이름을 바꿔 넣어요"}</div></div>`}` : html`<span class="dim">마스터가 골라요</span>`}</td>
           <td>${!isM ? "" : u.sample ? html`<span class="dim">샘플 — 원가에 안 넣고 카드에 '샘플'로</span>` : u.rowCreate ? html`<span class="dim">${[u.comp.kind, u.comp.name].filter(Boolean).join(" · ")} (그대로)</span>` : html`<div style=${{ display: "flex", gap: 4, flexWrap: "wrap" }}>
               <select class="in" style=${{ width: "100%" }} value=${rows.some((r) => r.id === p.row) ? p.row : "__new"} onChange=${(e) => setP(u, { row: e.target.value === "__new" ? "" : e.target.value })} aria-label="구성요소 고르기">
                 ${rows.map((r) => html`<option key=${r.id} value=${r.id}>${r.kind || "구분 없음"} · ${r.name}</option>`)}<option value="__new">＋ 새 구성요소</option></select>
               ${isNewRow && html`<input class="in" style=${{ flex: "1 1 120px" }} value=${p.rname} placeholder="새 구성요소 이름" onInput=${(e) => setP(u, { rname: e.target.value })} aria-label="새 구성요소 이름" /><select class="in" style=${{ flex: "1 1 100px" }} value=${p.kind} onChange=${(e) => setP(u, { kind: e.target.value })} aria-label="새 구성요소 구분">${KIND_OPTS.map(([a, b]) => html`<option key=${a} value=${a}>${b}</option>`)}</select>`}</div>`}</td>
           <td class="nw">${isM && html`<button type="button" class="tbtn primary sm" disabled=${busy === u.key} onClick=${() => link(u)}>${busy === u.key ? "…" : "연결"}</button> <button type="button" class="tbtn sm" onClick=${() => ignore(u)}>무시</button>`}</td></tr>`; })}</tbody></table></div>
-        <datalist id="pccLinkPick"><option value="＋ 새 카드" />${opts.map((o) => html`<option key=${o.v} value=${o.lb} />`)}</datalist>` : html`<div class="empty">연결 필요한 줄이 없어요 ✓</div>`}
+        <datalist id="pccLinkPick"><option value="＋ 새 카드" />${opts.map((o) => html`<option key=${o.v} value=${o.lb} />`)}</datalist><datalist id="pccLinkBrands">${brandList.map((b) => html`<option key=${b} value=${b} />`)}</datalist>` : html`<div class="empty">연결 필요한 줄이 없어요 ✓</div>`}
     </div></div>
     ${ign.length > 0 && html`<div class="panel"><div class="ph">무시한 줄 <b>${ign.length}</b><span class="rt">지우지 않고 남겨 둔 줄 · [되살리기] = 다시 연결 필요로</span></div><div class="pb flush"><div class="gridwrap"><table class="grid" style=${{ minWidth: 640 }}><thead><tr><th>줄</th><th>언제</th><th>누가</th><th></th></tr></thead><tbody>
       ${ign.map((g) => html`<tr key=${g.key}><td>${g.u ? `${g.u.supplier || ""} · ${g.u.title || g.u.where || ""}` : html`<span class="dim">${g.key}</span>`}</td><td class="nw">${whenTxt(g.at)}</td><td class="nw">${who(g.by)}</td><td class="nw">${isM ? html`<button type="button" class="tbtn sm" onClick=${() => unIgnore(g)}>되살리기</button>` : ""}</td></tr>`)}</tbody></table></div></div></div>`}
@@ -2911,6 +2935,11 @@ function TrashSheet({ ctx, onClose }) {
   <//>`;
 }
 
+// 화면을 그리다 멈추면(데이터 탓 오류 등) 빈 화면 대신 알림 + 오류 글자 (2026-12-01 · 클래스 컴포넌트 없이)
+window.addEventListener("error", (e) => { setTimeout(() => { const r = document.getElementById("root"); if (!r || r.childElementCount || document.getElementById("pccFatal")) return;
+  const d = document.createElement("div"); d.id = "pccFatal"; d.className = "err"; d.style.margin = "16px";
+  d.innerHTML = "<b>화면을 그리다 멈췄어요.</b> 아래 글자를 캡처해 개발 담당에게 보내 주세요 · <button type='button' class='tbtn'>다시 불러오기</button><pre style='white-space:pre-wrap;font-size:11px;margin:8px 0 0'></pre>";
+  d.querySelector("pre").textContent = String((e && (e.message || (e.error && e.error.message))) || "알 수 없는 오류"); d.querySelector("button").onclick = () => location.reload(); r.appendChild(d); }, 0); });
 ReactDOM.createRoot(document.getElementById("root")).render(html`<${App} />`);
 })();
 </script>

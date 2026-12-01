@@ -30,4 +30,8 @@ ok("상품 = 1,200 + 1.0 USD×1,400 + 50 = 2,650", () => assert.ok(near(k.p, 265
 ok("부자재 = 300 + 40 + 30 + 120 + 2,500×0.05(20개 입) = 615", () => assert.ok(near(k.s, 615), String(k.s)));
 ok("물류·1회 = (300,000 + 100,000 + 200,000)÷1,000 + 10 = 610", () => assert.ok(near(k.l, 610), String(k.l)));
 ok("요약(summaryOf)에 kc = [상품, 부자재, 물류·1회] (원 단위 둘째 자리)", () => { assert.equal(typeof C.summaryOf, "function"); const s = C.summaryOf({ id: "t", brand: "가짜", item: "가짜", spec: "1L", ...card }); assert.deepEqual([...s.kc], [2650, 615, 610]); });
+console.log("■ 생산 방식 국내 ODM (2026-12-01)");
+ok("ODM = 저장값 odm · 이름 '국내 ODM' · 짧게 'ODM'", () => { const m = C.METHODS.find((x) => x[0] === "odm"); assert.ok(m); assert.equal(m[1], "국내 ODM"); assert.equal(m[2], "ODM"); assert.equal(C.methodName("odm"), "국내 ODM"); });
+ok("ODM 기본 줄 = ODM 단가(구분 OEM 단가 = 상품원가) · 넷폼 별도 공급 부자재 · 입고 운송", () => { const t = C.templateRows("odm", "국내"); assert.deepEqual(t.map((r) => r.name), ["ODM 단가", "넷폼 별도 공급 부자재", "입고 운송"]); assert.equal(C.clsOf(t[0]), "p"); });
+ok("기존 방식 그대로 (자체생산·국내 OEM·해외 OEM·수입·완제품 매입)", () => { assert.deepEqual(C.METHODS.map((x) => x[0]), ["self", "oem", "odm", "imp", "buy"]); assert.equal(C.templateRows("oem", "국내")[0].name, "OEM 단가"); });
 console.log(`\n${n}가지 통과`);

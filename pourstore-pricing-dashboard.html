@@ -2008,6 +2008,7 @@ table.pm-tbl .pm-act .tbtn{padding:2px 8px;font-size:11.5px}
   .vd-dbox{grid-template-columns:1fr}
 }
 
+.vd-pend{color:#8A94A0}.vd-pend b{color:#6B7280}.vd-pend ul{margin:2px 0 0 16px;padding:0}   /* 공급사 한눈에: 연결 필요 노션 견적 줄 = 회색 (2026-12-01) */
 .bcdlg-gone{margin:8px 0 2px;padding:8px 10px;background:#F8FAFC;border:1px dashed #CBD5E1;border-radius:8px;font-size:12px;line-height:1.7}.bcdlg-gone .tbtn{padding:1px 8px;font-size:11.5px}
 .bcdlg-bg{position:fixed;inset:0;z-index:3000;background:rgba(17,24,39,.42);display:flex;align-items:center;justify-content:center;padding:12px}
 .bcdlg{background:#fff;border-radius:12px;width:440px;max-width:100%;max-height:92vh;overflow:auto;box-shadow:0 12px 40px rgba(0,0,0,.25)}
@@ -3478,7 +3479,7 @@ table.pm-tbl .pm-act .tbtn{padding:2px 8px;font-size:11.5px}
      이 블록은 화면(React)과 따로 떼어 node 시험에서도 그대로 돈다 (window.PCC) */
   const KINDS = ["내용물·충전", "용기", "캡", "라벨", "단상자", "파우치", "구성품", "아웃박스", "향료", "OEM 단가", "공임", "간접비", "1회 비용", "입고 이동", "수입 물류", "관세", "기타"];
   // 생산 방식 (2026-11-25 송희님) — 코드 · 이름 · 가격정책표 꼬리표
-  const METHODS = [["self", "자체생산", "자체"], ["oem", "국내 OEM", "OEM"], ["imp", "해외 OEM·수입", "수입"], ["buy", "완제품 매입", "매입"]];
+  const METHODS = [["self", "자체생산", "자체"], ["oem", "국내 OEM", "OEM"], ["odm", "국내 ODM", "ODM"], ["imp", "해외 OEM·수입", "수입"], ["buy", "완제품 매입", "매입"]];
   const ORIGINS = ["국내", "수입"];
   const CURS = [["", "원"], ["USD", "USD 달러"], ["CNY", "CNY 위안"], ["JPY", "JPY 엔"], ["EUR", "EUR 유로"]];
   const methodName = (m) => (METHODS.find((x) => x[0] === m) || [, ""])[1];
@@ -3619,7 +3620,8 @@ table.pm-tbl .pm-act .tbtn{padding:2px 8px;font-size:11.5px}
     const R = (kind, name, o = {}) => ({ kind, name, use: "", inMfg: "별도", price: "", vat: "V-", per: "개당", usage: 1, moq: "", src: "", st: "", ...o });
     const imp = (first) => [R("OEM 단가", first, { cur: "USD", use: "포함 범위 적기" }), R("수입 물류", "해상·항공 운임", { per: "1회" }), R("관세", "관세", { per: "1회" }), R("수입 물류", "통관·보험", { per: "1회" }), R("입고 이동", "내륙 운송", { per: "1회" })];
     if (method === "self") return [R("내용물·충전", "원료·내용물"), R("용기", "용기"), R("캡", "캡"), R("라벨", "라벨"), R("단상자", "단상자"), R("공임", "충진·포장 공임"), R("간접비", "공장 간접비", { use: "선택 · 비우면 임시" })];
-    if (method === "oem") return [R("OEM 단가", "OEM 단가", { use: "포함 범위 적기" }), R("기타", "넷폼 별도 공급 부자재"), R("입고 이동", "입고 운송", { per: "1회" })];
+    if (method === "oem" || method === "odm") return [R("OEM 단가", method === "odm" ? "ODM 단가" : "OEM 단가", { use: "포함 범위 적기" }),   // ODM(2026-12-01 송희님 · 공장 레시피로 물성까지) = 구분은 OEM 단가 줄 그대로
+      R("기타", "넷폼 별도 공급 부자재"), R("입고 이동", "입고 운송", { per: "1회" })];
     if (method === "imp") return imp("해외 단가");
     if (method === "buy") return origin === "수입" ? imp("완제품 매입 (해외 단가)") : [R("기타", "완제품 매입", { use: "완제품 전체" }), R("입고 이동", "입고 운송", { per: "1회" })];
     return [];
@@ -5566,7 +5568,7 @@ function renderGrid(){   // 채널 열은 고른 브랜드의 채널만(계산�
   if(window.__pzCount) window.__pzCount();
 }
 /* ══ 가격정책표 고도화 도우미 (2026-11-25) ══ */
-const METHOD_SHORT={self:'자체',oem:'OEM',imp:'수입',buy:'매입'};
+const METHOD_SHORT={self:'자체',oem:'OEM',odm:'ODM',imp:'수입',buy:'매입'};
 function viewColOn(k){ return !!(VIEWCFG&&VIEWCFG.cols&&VIEWCFG.cols[k]); }
 /* 기본 채널: 정가 · 자사몰 · 쿠팡 · 스마트스토어 · 대리점 · 온라인 도매 (지금 브랜드 탭의 채널 안에서 이름으로 찾음) */
 const DEFAULT_VIEW_KEYS=[['정가'],['자사몰'],['쿠팡'],['스마트스토어','스마트'],['대리점'],['온라인도매','도매']];
@@ -15934,7 +15936,7 @@ function vdRegion(cur){ const c=String(cur||'').toUpperCase(); if(!c||c==='KRW'|
 function vdBuild(){
   const real=pmSeeReal(), G=new Map(), byP=new Map(P.filter(p=>!isDeletedProd(p)).map(p=>[pKey(p),p]));
   const grp=(name)=>{ const nm=String(name||'').trim(); if(!nm) return null; const n0=vdNorm(nm)||nm.toLowerCase(), key=vdResolve(n0);
-    if(!G.has(key)) G.set(key,{key, names:new Map(), regions:new Set(), types:new Set(), status:'', brands:new Set(), prods:new Map(), quotes:[], nbrand:'', addr:'', nst:'', ntype:'', nregion:''});
+    if(!G.has(key)) G.set(key,{key, names:new Map(), regions:new Set(), types:new Set(), status:'', brands:new Set(), prods:new Map(), quotes:[], pend:[], nbrand:'', addr:'', nst:'', ntype:'', nregion:''});
     const g=G.get(key); g.names.set(nm,(g.names.get(nm)||0)+1); if(!g.norms) g.norms=new Set(); g.norms.add(n0); return g; };
   const link=(g,p,role)=>{ if(!g||!p) return; const k=pKey(p); if(!g.prods.has(k)) g.prods.set(k,{p,roles:new Set()}); g.prods.get(k).roles.add(role); };
   P.filter(p=>!isDeletedProd(p)&&!isPackage(p)).forEach(p=>{
@@ -15951,6 +15953,10 @@ function vdBuild(){
       const price=pmN(v.price), qd=vdQd(v.qd);
       if(price!=null||qd||v.nid) g.quotes.push({p, item:c.item, spec:c.spec, brand:c.brand, comp:r.name||r.kind||'', kind:r.kind||'', vid:v.vid, on, price, cur:v.cur||'', qd, vu:vdQd(v.vu), nno:v.nno||'', notion:!!v.nid, nst:v.nst||'', cc});
       if(v.cur) g.regions.add(vdRegion(v.cur)); else if(price!=null) g.regions.add('국내'); }); }); });
+  // 아직 '연결 필요'로 남은 노션 견적 줄(cost-names/_notion.unmatched) — 회색으로 같이 보여 주기만 · 원가 비교·적용 업체에는 안 넣음 (2026-12-01 송희님)
+  if(real) Object.values((PMS.notion&&PMS.notion.unmatched)||{}).forEach(u=>{ if(!u||u.src&&u.src!=='notion') return; const g=grp(u.supplier); if(!g) return;
+    const pr=u.product||{}, cm=u.comp||{}, vq=(u.op&&u.op.vendor)||{};
+    g.pend.push({item:String(pr.name||u.title||'').trim(), spec:String(pr.spec||'').trim(), comp:[cm.kind,cm.name].filter(Boolean).join(' · ')||u.title||'', price:pmN(u.unitPrice), cur:u.currency||'', qd:vdQd(vq.qd), nno:vq.nno||'', sample:!!u.sample, note:u.noteKind||''}); });
   const today=new Date().toISOString().slice(0,10);
   return [...G.values()].map(g=>{ const disp=[...g.names.entries()].sort((a,b)=>b[1]-a[1])[0][0], prods=[...g.prods.values()];
     prods.forEach(x=>pbrand(x.p).forEach(b=>g.brands.add(b))); g.quotes.forEach(q=>{ if(q.brand) g.brands.add(q.brand); });
@@ -15959,9 +15965,10 @@ function vdBuild(){
     const qps=new Map(); g.quotes.forEach(q=>{ const key=q.p?pKey(q.p):`${q.item}|${q.spec}`; if(!qps.has(key)) qps.set(key,q.p?idLabel(pKey(q.p)):`${q.item} ${q.spec||''}`.trim()); });
     const nr=String(g.nregion||''), region=/중국/.test(nr)?'중국':/해외|수입|overseas/i.test(nr)?'해외':/국내/.test(nr)?'국내':g.regions.size?[...g.regions].join('·'):PM_E.chk;
     const last=g.quotes.map(q=>q.qd).filter(Boolean).sort().pop()||'';
-    const status=g.nst||(sale?'거래 중':g.quotes.length?'견적':prep?'준비':PM_E.unm);
+    const status=g.nst||(sale?'거래 중':(g.quotes.length||g.pend.length)?'견적':prep?'준비':PM_E.unm);
+    const pps=[...new Set(g.pend.map(x=>`${x.item} ${x.spec}`.trim()).filter(Boolean))];
     return {key:g.key, name:disp, alias:[...g.names.keys()].filter(n=>n!==disp), norms:[...(g.norms||[])], region, type:g.ntype||[...g.types].filter(t=>t!=='기타').join('·')||PM_E.chk, status,
-      prods, prodTxt:prods.map(x=>idLabel(pKey(x.p))).join(', ')||PM_E.unm, quoteTxt:[...qps.values()].join(', ')||PM_E.unm, quotes:g.quotes,
+      prods, prodTxt:prods.map(x=>idLabel(pKey(x.p))).join(', ')||PM_E.unm, quoteTxt:[...qps.values()].join(', ')||(pps.length?'':PM_E.unm), quotes:g.quotes, pend:g.pend, pendTxt:pps.join(', '),
       brands:[...g.brands].filter(Boolean).join(', ')||PM_E.unm, sale, prep, last:last||PM_E.unm, addr:g.addr||'', notion:!!g.nid, old:last&&last<today}; })
     .sort((a,b)=>(b.sale-a.sale)||(b.prods.length-a.prods.length)||a.name.localeCompare(b.name,'ko'));
 }
@@ -15970,16 +15977,16 @@ function renderVendors(){
   if(!PMS.cards){ box.innerHTML='<div class="pm-load">분해원가 카드·노션 공급사 불러오는 중…</div>'; pmLoadCards().then(renderVendors); return; }
   const all=vdBuild(), q=VD.q.trim().toLowerCase(), list=all.filter(v=>(!q||[v.name,...v.alias,v.prodTxt,v.brands,v.type].some(s=>String(s).toLowerCase().includes(q)))&&(!VD.f||v.region===VD.f||v.type.includes(VD.f)));
   const real=pmSeeReal();
-  $('#vdMeta').textContent=`공급사 ${list.length} / ${all.length}곳 · 판매중 제품이 있는 곳 ${all.filter(v=>v.sale).length} · 견적 ${all.reduce((a,v)=>a+v.quotes.length,0)}건${real?'':' · 이름은 가칭(부마스터)'}${PMS.err?' · '+PMS.err:''}`;
+  $('#vdMeta').textContent=`공급사 ${list.length} / ${all.length}곳 · 판매중 제품이 있는 곳 ${all.filter(v=>v.sale).length} · 견적 ${all.reduce((a,v)=>a+v.quotes.length,0)}건${all.some(v=>v.pend.length)?` · 연결 필요 ${all.reduce((a,v)=>a+v.pend.length,0)}줄(회색)`:''}${real?'':' · 이름은 가칭(부마스터)'}${PMS.err?' · '+PMS.err:''}`;
   const det=v=>`<tr class="vd-det"><td colspan="11"><div class="vd-dbox">
       <div><b>취급 제품 ${v.prods.length}</b>${v.prods.length?`<ul>${v.prods.map(x=>`<li>${esc(idLabel(pKey(x.p)))} <span class="dim">· ${esc([...x.roles].join(' · '))} · ${esc(PM_SALE[laGroupOf(x.p)]||laGroupOf(x.p))}</span></li>`).join('')}</ul>`:'<div class="dim">없음</div>'}</div>
-      <div><b>견적 ${v.quotes.length}</b>${v.quotes.length?`<ul>${v.quotes.slice().sort((a,b)=>String(b.qd).localeCompare(String(a.qd))).map(q=>`<li>${esc(q.p?idLabel(pKey(q.p)):`${q.item} ${q.spec||''}`)} › ${esc(q.comp)} <span class="dim">· ${esc(q.vid)}${q.on?' 적용':''}${q.cc?' · '+esc(q.cc):''} · ${q.price!=null?esc(pmFmt(q.price,true))+(q.cur?' '+esc(q.cur):'원'):'단가 없음'}${q.qd?' · 견적 '+esc(q.qd):''}${q.vu?' · 유효 '+esc(q.vu):''}${q.notion?' · 노션'+(q.nno?' '+esc(q.nno):''):''}${q.nst?' · '+esc(q.nst):''}</span></li>`).join('')}</ul>`:'<div class="dim">없음</div>'}</div>
+      <div><b>견적 ${v.quotes.length}</b>${v.quotes.length?`<ul>${v.quotes.slice().sort((a,b)=>String(b.qd).localeCompare(String(a.qd))).map(q=>`<li>${esc(q.p?idLabel(pKey(q.p)):`${q.item} ${q.spec||''}`)} › ${esc(q.comp)} <span class="dim">· ${esc(q.vid)}${q.on?' 적용':''}${q.cc?' · '+esc(q.cc):''} · ${q.price!=null?esc(pmFmt(q.price,true))+(q.cur?' '+esc(q.cur):'원'):'단가 없음'}${q.qd?' · 견적 '+esc(q.qd):''}${q.vu?' · 유효 '+esc(q.vu):''}${q.notion?' · 노션'+(q.nno?' '+esc(q.nno):''):''}${q.nst?' · '+esc(q.nst):''}</span></li>`).join('')}</ul>`:'<div class="dim">없음</div>'}${v.pend.length?`<div class="vd-pend"><b>연결 필요 ${v.pend.length}줄</b> <span>(노션 견적 · 분해원가 품목에 아직 연결 안 됨 · 원가 비교에 안 넣음 · 분해원가 › 연결 필요에서 연결)</span><ul>${v.pend.map(x=>`<li>${esc(`${x.item} ${x.spec}`.trim()||'(제품 없음)')} › ${esc(x.comp)} · ${x.price!=null?esc(pmFmt(x.price,true))+(x.cur?' '+esc(x.cur):'원'):'단가 없음'}${x.qd?' · 견적 '+esc(x.qd):''}${x.nno?' · '+esc(x.nno):''}${x.sample?' · 샘플':''}</li>`).join('')}</ul></div>`:''}</div>
       ${v.addr?`<div class="dim">주소: ${esc(v.addr)}</div>`:''}${v.alias.length?`<div class="dim">같이 묶인 이름: ${esc(v.alias.join(' · '))}</div>`:''}
       ${real?`<div class="vd-merge">같은 업체로 묶기: <input list="vdNames" class="vd-to" data-vdkey="${esc(v.key)}" placeholder="합칠 업체 이름"> <button type="button" class="tbtn" data-vdmerge="${esc(v.key)}">묶기</button>${v.norms.some(n=>VALIAS[n]&&VALIAS[n].to)?` <button type="button" class="tbtn" data-vdsplit="${esc(v.key)}">묶음 풀기</button>`:''}</div>`:''}
     </div></td></tr>`;
   box.innerHTML=!list.length?'<div class="pm-load">공급사가 없어요.</div>':`<div class="pm-wrap-t"><table class="grid pm-tbl vd-tbl"><thead><tr><th class="pm-nm">공급사</th><th>구분</th><th>유형</th><th>진행 상태</th><th>취급 제품</th><th>견적 받은 제품</th><th>관련 브랜드</th><th class="num">판매중</th><th class="num">개발중·준비중</th><th>마지막 견적일</th><th></th></tr></thead><tbody>
     ${list.map(v=>`<tr class="vd-row" data-vdopen="${esc(v.key)}"><td class="pm-nm"><b>${esc(v.name)}</b>${v.notion?' <span class="tag">노션</span>':''}${v.alias.length?` <span class="dim">외 ${v.alias.length}</span>`:''}</td><td class="${v.region===PM_E.chk?'pm-e pm-flag':''}">${esc(v.region)}</td><td>${esc(v.type)}</td><td class="${v.status===PM_E.unm?'pm-e':''}">${esc(v.status)}</td>
-      <td class="pm-wrap">${esc(v.prodTxt)}</td><td class="pm-wrap">${esc(v.quoteTxt)}</td><td>${esc(v.brands)}</td><td class="num">${v.sale}</td><td class="num">${v.prep}</td><td class="${v.last===PM_E.unm?'pm-e':''}">${esc(v.last)}</td><td>${VD.open[v.key]?'▴':'▾'}</td></tr>${VD.open[v.key]?det(v):''}`).join('')}</tbody></table></div>
+      <td class="pm-wrap">${esc(v.prodTxt)}</td><td class="pm-wrap">${esc(v.quoteTxt)}${v.pendTxt?`${v.quoteTxt?'<br>':''}<span class="vd-pend" title="노션 견적 중 아직 분해원가 품목에 연결 안 된 줄 — 원가 비교에는 안 들어가요">${esc(v.pendTxt)} · 연결 필요 ${v.pend.length}줄</span>`:''}</td><td>${esc(v.brands)}</td><td class="num">${v.sale}</td><td class="num">${v.prep}</td><td class="${v.last===PM_E.unm?'pm-e':''}">${esc(v.last)}</td><td>${VD.open[v.key]?'▴':'▾'}</td></tr>${VD.open[v.key]?det(v):''}`).join('')}</tbody></table></div>
     ${real?`<datalist id="vdNames">${all.map(v=>`<option value="${esc(v.name)}">`).join('')}</datalist>`:''}`;
 }
 document.addEventListener('click',async e=>{
@@ -16063,7 +16070,7 @@ async function pmExportBook(){
     // ⑤ 공급사별 보기
     const vds=seeCost?vdBuild():[];
     const s5=[H(['공급사','구분','유형','진행 상태','취급 제품','견적 받은 제품','관련 브랜드','판매중 제품(수)','개발중·준비중 제품(수)','마지막 견적일','주소'])];
-    vds.forEach(v=>s5.push([pmCell(v.name),pmCell(v.region),pmCell(v.type),pmCell(v.status),pmCell(v.prodTxt,'wrap'),pmCell(v.quoteTxt,'wrap'),pmCell(v.brands,'wrap'),pmCell(v.sale),pmCell(v.prep),pmCell(v.last),pmCell(v.addr)]));
+    vds.forEach(v=>s5.push([pmCell(v.name),pmCell(v.region),pmCell(v.type),pmCell(v.status),pmCell(v.prodTxt,'wrap'),pmCell([v.quoteTxt, v.pendTxt?`${v.pendTxt} (연결 필요 ${v.pend.length}줄 · 원가 비교 제외)`:''].filter(Boolean).join(' / ')||PM_E.unm,'wrap'),pmCell(v.brands,'wrap'),pmCell(v.sale),pmCell(v.prep),pmCell(v.last),pmCell(v.addr)]));
     // ⑥ 항목별 관리 현황
     const tot=rows.length, sing=rows.filter(r=>r.type==='단품'), sets=rows.filter(r=>r.type==='세트'), filled=(arr,f)=>arr.filter(r=>{ const v=r[f]; return !(typeof v==='string'&&Object.values(PM_E).includes(v)); }).length;
     const bcOk=rows.filter(r=>r.bc!==PM_E.unm&&!r.chk.has('bc')).length, bcBad=rows.filter(r=>r.chk.has('bc')).length;

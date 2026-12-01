@@ -2001,13 +2001,14 @@ table.pm-tbl .pm-act .tbtn{padding:2px 8px;font-size:11.5px}
   .pm-tools{gap:6px}.pm-tools .ttl{width:100%}.pm-tools .pm-filters{width:100%}.pm-tools .pm-filters select,.pm-q{flex:1 1 45%;min-width:0;font-size:16px;height:36px}
   .pm-tools .tbtn,.pm-tools label.tbtn{font-size:12px}
   .pm-sumrow{padding:8px 10px}table.pm-tbl .pm-nm{min-width:120px;max-width:150px}
-  table.pm-tbl .pm-c-l1,table.pm-tbl .pm-c-l2{display:none}
+  table.pm-tbl .pm-c-l1,table.pm-tbl .pm-c-l2,table.pm-tbl .pm-c-mat{display:none}
   table.pm-tbl .pm-c-brand{white-space:normal;max-width:78px;font-size:11.5px}
   table.pm-tbl .pm-act{position:static}   /* 폰: 대분류·중분류는 숨겨 상품명이 첫 화면에 (필터·엑셀엔 그대로) */
   .pm-dlg{width:100%}.pm-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.pm-grid input{font-size:16px}
   .vd-dbox{grid-template-columns:1fr}
 }
 
+.ad-matrow{margin-top:10px;max-width:280px}.ad-matrow select{width:100%}   /* 소재 (2026-12-01) · 다른 칸과 같은 모양(.fld) */
 .vd-pend{color:#8A94A0}.vd-pend b{color:#6B7280}.vd-pend ul{margin:2px 0 0 16px;padding:0}   /* 공급사 한눈에: 연결 필요 노션 견적 줄 = 회색 (2026-12-01) */
 .bcdlg-gone{margin:8px 0 2px;padding:8px 10px;background:#F8FAFC;border:1px dashed #CBD5E1;border-radius:8px;font-size:12px;line-height:1.7}.bcdlg-gone .tbtn{padding:1px 8px;font-size:11.5px}
 .bcdlg-bg{position:fixed;inset:0;z-index:3000;background:rgba(17,24,39,.42);display:flex;align-items:center;justify-content:center;padding:12px}
@@ -3262,6 +3263,8 @@ table.pm-tbl .pm-act .tbtn{padding:2px 8px;font-size:11.5px}
         </div>
         <div style="font-size:11px;color:var(--ink-soft);font-weight:700;margin:10px 0 4px">브랜드 <span style="color:var(--ink-faint);font-weight:400">· 이 제품을 파는 브랜드 (여러 개 선택 가능)</span></div>
         <div id="adBrands"></div>
+        <div id="adMatRow" class="fld ad-matrow" style="display:none"><label for="adMat">소재 <span style="color:var(--ink-faint);font-weight:400">· 수성 / 유성 / 아스팔트 (선택)</span></label>
+          <select id="adMat"><option value="">미지정</option><option value="수성">수성</option><option value="유성">유성</option><option value="아스팔트">아스팔트</option></select></div>
       </div>
       <div class="formgrid">
         <div class="fld"><label>제품명 *</label><input id="adName" placeholder="예: POUR 신규 코트재" autocomplete="off"></div>
@@ -10229,6 +10232,7 @@ function openAddModal(prefill){   // prefill: {l1,l2,l3,status} · 팀 화면에
   const pf=prefill||{};
   $('#adL1').value=pf.l1||'POUR공법'; $('#adL2').value=pf.l2||''; $('#adL3').value=pf.l3||'';
   renderAdBrands(pf.brands || [BRAND_FILTER||BRAND_DEFAULT]);
+  { const m=$('#adMat'), r=$('#adMatRow'); if(m) m.value=pf.mat||''; if(r) r.style.display=matCanEdit()?'':'none'; }
   $('#adPcode').value=''; $('#adPcode').dataset.manual='0'; $('#adP3pl').value=''; if($('#adBarcode'))$('#adBarcode').value='';   // 브랜드 필터를 켠 채 추가하면 그 브랜드로
   { const nc=$('#adNoCost'); if(nc) nc.checked=false; const ci=$('#adCpInfo'); if(ci){ ci.style.display='none'; ci.innerHTML=''; } }
   const isPkgCtx=((pf.l2||'').trim()==='패키지')||((pf.l1||'').trim()==='패키지');   // 패키지 분류에서 추가 → 기본 '세트'
@@ -10247,6 +10251,7 @@ function openEditModal(p){   // 기존 제품 수정: 분류(전체)·원가·�
   $('#adLaunchFld').style.display='none'; $('#adConceptFld').style.display='none';   // 상태는 출시 관리에서 바꾼다
   $('#adL1').value=c.l1; $('#adL2').value=c.l2; $('#adL3').value=c.l3;
   renderAdBrands(pbrand(p));
+  { const m=$('#adMat'), r=$('#adMatRow'); if(m) m.value=PMAT[pKey(p)]||''; if(r) r.style.display=matCanEdit()?'':'none'; }
   $('#adPcode').value=pcodeOf(p); $('#adPcode').dataset.manual='1'; $('#adP3pl').value=p3plOf(p); if($('#adBarcode'))$('#adBarcode').value=pbarcodeOf(p);
   { const hint=$('#adPcodeHint'); if(hint) hint.textContent='바꾸면 오픈마켓 판매자관리코드도 같이 고쳐야 해요'; const nc=$('#adNoCost'); if(nc) nc.checked=false; }
   $('#adName').value=p.name; $('#adSpec').value=p.spec||'';
@@ -10271,7 +10276,7 @@ function openEditModal(p){   // 기존 제품 수정: 분류(전체)·원가·�
 /* 기존 제품(단품/세트)을 복사해 새로 등록 */
 function openCopyModal(p){
   if(!p)return; const c=pcat(p), isSet=isPackage(p);
-  openAddModal({l1:c.l1,l2:c.l2,l3:c.l3,brands:pbrand(p)});      // add 모드로 초기화
+  openAddModal({l1:c.l1,l2:c.l2,l3:c.l3,brands:pbrand(p),mat:PMAT[pKey(p)]||''});      // add 모드로 초기화 · 소재도 복사
   AD_COPY_FROM=pKey(p);                        // 저장하면 원본 바로 아래에 놓는다
   $('#adType').value=isSet?'세트':'단품';
   $('#adName').value=(p.name||'')+' 복사'; $('#adSpec').value=p.spec||'';
@@ -10306,6 +10311,10 @@ async function renameProduct(p, newName, newSpec){
   const _oldBc=PBARCODE[oldKey], _oldBcSt=(BCST_OK&&!TEAM_MODE)?PBCST[oldKey]:undefined;
   const _dCost=(oldKey in DCOST)?DCOST[oldKey]:undefined, _dCostSrc=DCOSTSRC[oldKey];   // 개정안의 원가 요청은 saveDraft 가 안 쓰는 칸 → 아래에서 따로 옮김
   const _shipMoved=(oldKey in PSHIP);
+  /* 소재(2026-12-01) · 상품 마스터 규격·중량도 새 이름으로 (옛 열쇠 칸은 옮긴 뒤 비움 · 값은 그대로) */
+  const _matMv=(typeof PMAT!=='undefined')&&((oldKey in PMAT)||(oldKey in PMAT_HIST)), _matV=_matMv?PMAT[oldKey]:undefined, _matH=_matMv?PMAT_HIST[oldKey]:undefined;
+  const _lgMv=(typeof PLOGI!=='undefined')&&(oldKey in PLOGI), _lgV=_lgMv?PLOGI[oldKey]:undefined;
+  if(_matMv){ move(PMAT); move(PMAT_HIST); } if(_lgMv) move(PLOGI);
   [VBASE,VRETAIL,PCOST,PSHIP,PFIX,PKGSET,PTYPE,PCAT,PDEL,DVBASE,DRETAIL,DCOST,DCOSTSRC,PBRAND,PGHLINK,PCODE,P3PL,PBARCODE].forEach(move);
   if(_oldBcSt!==undefined) move(PBCST);
   const _mfgMoved=(oldKey in MFG_MAP)||(oldKey in MFG_ALIAS); move(MFG_MAP); move(MFG_ALIAS);
@@ -10337,6 +10346,10 @@ async function renameProduct(p, newName, newSpec){
   if(_oldBcSt!==undefined){ try{ const del=firebase.firestore.FieldValue.delete();
       await db.collection('product-meta').doc('prod-barcode-st').set({map:{[oldKey]:del,[newKey]:_oldBcSt}, updatedAt:new Date().toISOString(), updatedBy:(curUser&&curUser.email)||''},{merge:true}); }
     catch(e){ console.warn('[prod-barcode-st] 이름 변경 따라 옮기기 실패', e.code||e); } }
+  if(_matMv||_lgMv){ const FV=firebase.firestore.FieldValue, at=new Date().toISOString(), by=(curUser&&curUser.email)||'';
+    if(_matMv) try{ const o={map:{[oldKey]:FV.delete()}, hist:{[oldKey]:FV.delete()}, updatedAt:at, updatedBy:by}; if(_matV!==undefined) o.map[newKey]=_matV; if(_matH!==undefined) o.hist[newKey]=_matH;
+        await db.collection('product-meta').doc('prod-material').set(o,{merge:true}); }catch(e){ console.warn('[prod-material] 이름 변경 따라 옮기기 실패', e.code||e); }
+    if(_lgMv) try{ await db.collection('product-meta').doc('prod-logi').set({map:{[oldKey]:FV.delete(), [newKey]:_lgV}, updatedAt:at, updatedBy:by},{merge:true}); }catch(e){ console.warn('[prod-logi] 이름 변경 따라 옮기기 실패', e.code||e); } }
   if(draftCount()) await saveDraft();
   if(_dCost!==undefined){ try{ const FV=firebase.firestore.FieldValue, FP=firebase.firestore.FieldPath;
       await db.collection('product-meta').doc('pricing-draft').set({cost:{[oldKey]:FV.delete(),[newKey]:_dCost}, costSrc:{[oldKey]:FV.delete(),[newKey]:_dCostSrc===undefined?FV.delete():_dCostSrc}},
@@ -10420,6 +10433,7 @@ async function submitAddProduct(){
         if(!isPackage(AD_EDIT)) patch.cost=cost;
         await db.collection('products-added').doc(AD_EDIT.docId).set(patch,{merge:true}); }
       else { refreshAll(); }   // RAW: config만 저장됨 → onSnapshot 없으니 직접 갱신
+      await matFromModal(pKey(AD_EDIT));   // 소재 (이름을 바꿨으면 새 열쇠로)
       logAct('제품수정', `${AD_EDIT.name}${AD_EDIT.spec?' ('+AD_EDIT.spec+')':''}`, `유형 ${type} · 분류 ${[l1,l2,l3].filter(Boolean).join('›')}`);
       await clearNeedCost(AD_EDIT); cpScheduleSync();
       closeAddModal(); return;
@@ -10471,6 +10485,7 @@ async function submitAddProduct(){
         if(type!=='세트') patch.cost=cost;
         await db.collection('products-added').doc(dup.docId).set(patch,{merge:true}); }
       else { recalcVendor(); refreshAll(); }
+      await matFromModal(key);
       logAct('제품덮어쓰기', line, `유형 ${type} · 분류 ${[l1,cat,l3].filter(Boolean).join('›')}`);
       closeAddModal(); return;
     }
@@ -10502,6 +10517,7 @@ async function submitAddProduct(){
     if(type!=='세트') await setShip(key);
     if(type==='세트'){ PKGSET[key]=setItemsStr(); await savePkgSet(); }
     if(vbase>0){ VBASE[key]=vbase; await saveVendorPrices(); }
+    await matFromModal(key);
     logAct('제품추가', `${name}${spec&&spec!=='-'?' ('+spec+')':''}`, `유형 ${type} · 분류 ${[l1,cat,l3].filter(Boolean).join('›')}${launchSt==='출시준비'?' · 출시준비':''}`);
     closeAddModal();   // onSnapshot(products-added)이 대시보드에 실시간 반영
     const onProd=['sh-launch','sh-reg'].some(id=>{ const el=$('#'+id); return el&&el.classList.contains('on'); });
@@ -12363,7 +12379,7 @@ async function saveChannelMarkup(){ try{ await db.collection('product-meta').doc
 async function loadVendorConfig(){
   /* 폰에서 느리던 부팅: 문서 29개를 하나씩 기다리던 것을 한꺼번에 요청(처리 순서·실패 처리는 그대로) */
   const PM_PRE={}; const pmGet=n=>PM_PRE[n]||(PM_PRE[n]=db.collection('product-meta').doc(n).get());
-  ['vendor-prices','retail-prices','price-overrides','price-todo','price-fixed','prod-cost','prod-ship','crm-map','channel-markup','cat-config','prod-order','chan-order','custom-channels','prod-cat','pkg-set','prod-type','prod-deleted','prod-rename','prod-code','prod-3pl','prod-barcode','prod-brand','brands','prod-status','promo-types','mfg-alias','prod-eol','promo-plans','launch-plans','chan-deleted'].forEach(n=>{ pmGet(n).catch(()=>{}); });   // 먼저 모두 출발 — 실패는 아래 각 줄에서 그대로 처리
+  ['vendor-prices','retail-prices','price-overrides','price-todo','price-fixed','prod-cost','prod-ship','crm-map','channel-markup','cat-config','prod-order','chan-order','custom-channels','prod-cat','pkg-set','prod-type','prod-deleted','prod-rename','prod-code','prod-3pl','prod-barcode','prod-brand','brands','prod-status','promo-types','mfg-alias','prod-eol','promo-plans','launch-plans','chan-deleted','prod-material'].forEach(n=>{ pmGet(n).catch(()=>{}); });   // 먼저 모두 출발 — 실패는 아래 각 줄에서 그대로 처리
   try{ const d=await pmGet('vendor-prices'); if(d.exists&&d.data().map) VBASE=d.data().map; }catch(e){ console.warn('[vendor-prices] 로드 실패', e.code||e); }
   try{ const d=await pmGet('retail-prices'); if(d.exists&&d.data().map) VRETAIL=d.data().map; }catch(e){ console.warn('[retail-prices] 로드 실패', e.code||e); }
   try{ const d=await pmGet('price-overrides'); if(d.exists&&d.data().map) POVR=d.data().map; console.log(`[price-overrides] 직접 조정 ${Object.keys(POVR).length}칸`); }catch(e){ console.warn('[price-overrides] 로드 실패', e.code||e); }
@@ -12389,6 +12405,8 @@ async function loadVendorConfig(){
   try{ const d=await pmGet('prod-code'); PCODE=(d.exists&&d.data().map&&typeof d.data().map==='object')?{...d.data().map}:{}; PCODE_RULE=(d.exists&&d.data().rule)||''; PCODE_LOADED=true; console.log(`[prod-code] 자체상품코드 ${Object.keys(PCODE).length}개`); }catch(e){ console.warn('[prod-code] 로드 실패 — 자동 부여 보류', e.code||e); }
   try{ const d=await pmGet('prod-3pl'); P3PL=(d.exists&&d.data().map&&typeof d.data().map==='object')?{...d.data().map}:{}; console.log(`[prod-3pl] 3PL 코드 ${Object.keys(P3PL).length}개`); }catch(e){ console.warn('[prod-3pl] 로드 실패', e.code||e); }
   if(typeof pmLoadLogi==='function') await pmLoadLogi();   // 상품 마스터 규격·중량 · 같은 업체 묶기 (2026-12-01)
+  try{ const d=await pmGet('prod-material'); const x=(d.exists&&d.data())||{}; PMAT=(x.map&&typeof x.map==='object')?{...x.map}:{}; PMAT_HIST=(x.hist&&typeof x.hist==='object')?{...x.hist}:{}; PMAT_OK=true; console.log(`[prod-material] 소재 ${Object.values(PMAT).filter(Boolean).length}개`); }
+  catch(e){ PMAT_OK=false; console.warn('[prod-material] 소재 못 읽음 — 팀원 계정이면 팀용 단가표로 봄', e.code||e); }
   try{ const d=await pmGet('prod-barcode-st'); PBCST=(d.exists&&d.data().map&&typeof d.data().map==='object')?{...d.data().map}:{}; BCST_OK=true; console.log(`[prod-barcode-st] 바코드 상태 ${Object.keys(PBCST).length}개`); }
   catch(e){ BCST_OK=false; PBCST={}; console.warn('[prod-barcode-st] 바코드 상태 못 읽음 — 상태 칸 숨김 (팀원 계정이면 규칙상 정상)', e.code||e); }
   try{ const d=await pmGet('prod-barcode'); PBARCODE=(d.exists&&d.data().map&&typeof d.data().map==='object')?{...d.data().map}:{}; console.log(`[prod-barcode] 바코드 ${Object.keys(PBARCODE).length}개`); }catch(e){ console.warn('[prod-barcode] 로드 실패', e.code||e); }
@@ -15376,7 +15394,7 @@ function applyTeamCatalog(c){
     if(p.brand&&p.brand.length) PBRAND[k]=p.brand; if(p.code) PCODE[k]=p.code; if(p.gh) PGHLINK[k]=p.gh;
     if(p.status&&p.status!=='출시') PSTATUS[k]=p.status; if(p.group==='단종예정') PEOL[k]={at:p.eolAt||'1970',by:''};
     if(p.bc && !TEAM_BC_LIVE) PBARCODE[k]=p.bc; if(p.l1) PCAT[k]={l1:p.l1,l2:p.cat,l3:''}; PTYPE[k]=p.type==='세트'?'세트':'단품';
-    if(p.p3) P3PL[k]=p.p3; if(p.logi&&typeof PLOGI!=='undefined') PLOGI[k]=p.logi; });   // 상품 마스터 팀원 보기 (2026-12-01)
+    if(p.p3) P3PL[k]=p.p3; if(p.logi&&typeof PLOGI!=='undefined') PLOGI[k]=p.logi; if(p.mat&&typeof PMAT!=='undefined') PMAT[k]=p.mat; });   // 상품 마스터 팀원 보기 (2026-12-01)
   if(typeof applyBrandList==='function') applyBrandList([...new Set((TEAMCAT.products||[]).flatMap(p=>p.brand||[]))]);
 }
 /* 팀원이 '고치기(update)'만 할 수 있는 문서 — 서버에 없으면 팀원의 첫 저장이 '새로 만들기'가 되어 규칙에 막힌다 (2026-11-04)
@@ -15454,6 +15472,7 @@ function teamCatalogPayload(){
     if(o.group==='단종예정'&&PEOL[k]) o.eolAt=PEOL[k].at||'';
     if(isPackage(p)){ const si=pkgSetItems(p); if(si) o.items=si; }                 // 상품 마스터 팀원 보기 (2026-12-01): 세트 구성 · 3PL 코드 · 규격·중량
     if(P3PL[k]) o.p3=P3PL[k];
+    if(typeof PMAT!=='undefined'&&PMAT[k]) o.mat=PMAT[k];   // 소재 (2026-12-01)
     { const lg=(typeof PLOGI!=='undefined'&&PLOGI[k])||null; if(lg&&['dim','wt','box','inq','bwt','memo'].some(f=>String(lg[f]??'')!=='')){ o.logi={}; ['dim','wt','box','inq','bwt','memo'].forEach(f=>{ if(String(lg[f]??'')!=='') o.logi[f]=lg[f]; }); } }                  // 제조사 가칭은 2026-11-03 부터 안 보냄(팀원은 몰라도 됨)
     return o; });
   return {channels:chs, products};
@@ -15738,7 +15757,7 @@ function pmRows(){
   const idx=pmCardIdx(), seeCost=pmSeeCost(), real=pmSeeReal(), out=[];
   P.filter(p=>!isDeletedProd(p)).forEach(p=>{
     const k=pKey(p), set=isPackage(p), pc=pcat(p), lg=pmLogiOf(k), chk=new Set(), note=[];
-    const r={k, p, brand:pbrand(p).join('/'), l1:pc.l1||PM_E.unm, l2:pc.l2||PM_E.unm, name:p.name, spec:(p.spec&&p.spec!=='-')?p.spec:PM_E.na, type:set?'세트':'단품'};
+    const r={k, p, brand:pbrand(p).join('/'), l1:pc.l1||PM_E.unm, l2:pc.l2||PM_E.unm, mat:PMAT[k]||PM_E.unm, name:p.name, spec:(p.spec&&p.spec!=='-')?p.spec:PM_E.na, type:set?'세트':'단품'};
     // 구성품/수량
     if(set){ const items=parseSetItems(pkgSetItems(p)||''), cs=pkgComps(p);
       r.comp=items.length?items.map(it=>{ const f=findProd(it.name); return `${f?compLabel(f):it.name} × ${it.qty}`; }).join(', '):PM_E.unm;
@@ -15783,7 +15802,7 @@ function pmRows(){
 }
 /* 칸 목록 — 화면·엑셀 ② 같은 순서 (송희님 양식) · cost = 원가 볼 수 있는 계정만 · who = 제조사·공급처 칸 */
 const PM_COLS=[
-  ['brand','브랜드',12],['l1','대분류',12],['l2','중분류',12],['name','상품명',26,'name'],['spec','규격',10],['type','단품/세트',8],['comp','구성품/수량',30],
+  ['brand','브랜드',12],['l1','대분류',12],['l2','중분류',12],['mat','소재',8],['name','상품명',26,'name'],['spec','규격',10],['type','단품/세트',8],['comp','구성품/수량',30],
   ['mfg','제조사',16,'who'],['sup','공급처',16,'who'],['method','생산 방식',12,'cost'],['origin','국내/수입',9,'cost'],
   ['unit','개당 원가(부가세 별도)',13,'cost','n'],['cp','상품원가',11,'cost','n'],['cs','부자재원가',11,'cost','n'],['cl','물류·통관·1회 비용',12,'cost','n'],
   ['basis','원가 근거',10,'cost'],['st','확정/임시',9,'cost'],['pt','가격정책표 원가',12,'cost','n'],['diff','차이',10,'cost','n'],
@@ -15791,7 +15810,7 @@ const PM_COLS=[
 function pmColsFor(){ const sc=pmSeeCost(), who=!TEAM_MODE&&costAllowed; return PM_COLS.filter(c=>(c[3]!=='cost'||sc)&&(c[3]!=='who'||who)); }
 function pmFilter(rows){ const f=PMS.f, q=String(f.q||'').trim().toLowerCase();
   return rows.filter(r=>(!f.brand||r.brand.split('/').includes(f.brand))&&(!f.st||r.sale===f.st)&&(!f.type||r.type===f.type)&&(!f.basis||r.basis===f.basis)&&(!f.chk||r.anyChk||PM_COLS.some(c=>r[c[0]]===PM_E.chk))
-    &&(!q||[r.name,r.spec,r.brand,r.code,r.bc,r.l1,r.l2].some(v=>String(v||'').toLowerCase().includes(q)))
+    &&(!q||[r.name,r.spec,r.brand,r.code,r.bc,r.l1,r.l2,r.mat].some(v=>String(v||'').toLowerCase().includes(q)))
     &&(PMS.only!=='bc'||r.bc!==PM_E.unm)&&(PMS.only!=='logi'||r.logiOn)); }
 const pmFmt=(v,n)=>typeof v==='number'?(n?Math.round(v).toLocaleString('ko-KR'):String(v)):String(v??'');   // 화면 = 원 단위(가격정책표와 같음) · 엑셀은 소수 그대로
 function renderMaster(){
@@ -16063,6 +16082,47 @@ function xlsxBook(sheets){
     ...media.map(m=>({name:`xl/media/image${m.n}.${m.ext}`, data:m.bytes}))];
   return new Blob([_zip(files)],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
 }
+/* ══ 소재 (2026-12-01 송희님 카테고리 개편) — product-meta/prod-material {map: 제품키 → '수성'|'유성'|'아스팔트'|'', hist: 제품키 → [{at,by,from,to,via}], updatedAt, updatedBy}
+   · 마스터·부마스터 고치기 · 팀원은 팀용 단가표(team-catalog.mat)로 봄 · 지우기 = 빈 값 + 이력(문서·칸 지우지 않음) · 이름 바꾸면 따라감(renameProduct)
+   · 분류(PCAT)·p.cat·가격 계산과는 따로 */
+const MAT_OPTS=['수성','유성','아스팔트'];
+let PMAT={}, PMAT_HIST={}, PMAT_OK=false;
+const matCanEdit=()=>costAllowed&&!TEAM_MODE;
+async function matSave(patch, via){   // 바뀐 제품만 · 저장 1번 · 반환 = 바뀐 수
+  if(!matCanEdit()) throw new Error('마스터·부마스터만 소재를 바꿀 수 있어요');
+  const at=new Date().toISOString(), by=(curUser&&curUser.email)||'', map={}, hist={}; let n=0;
+  Object.entries(patch||{}).forEach(([k,v])=>{ const nv=MAT_OPTS.includes(String(v||'').trim())?String(v).trim():'', ov=PMAT[k]||''; if(nv===ov) return;
+    map[k]=nv; hist[k]=[{at,by,from:ov,to:nv,via:via||''}, ...(Array.isArray(PMAT_HIST[k])?PMAT_HIST[k]:[])].slice(0,30); n++; });
+  if(!n) return 0;
+  await db.collection('product-meta').doc('prod-material').set({map, hist, updatedAt:at, updatedBy:by},{merge:true});
+  Object.assign(PMAT,map); Object.assign(PMAT_HIST,hist); PMAT_OK=true;
+  logAct('소재', n===1?idLabel(Object.keys(map)[0]):`${n}개 제품`, `${via||''}${n===1?` · ${Object.values(hist)[0][0].from||'없음'} → ${Object.values(map)[0]||'없음'}`:''}`);
+  if(typeof scheduleTeamCatalog==='function') scheduleTeamCatalog();
+  return n;
+}
+async function matFromModal(k){   // 제품 등록·수정 창의 소재 칸 → 저장 (바뀐 경우만)
+  const el=$('#adMat'); if(!el||!matCanEdit()||!k) return; const v=el.value||''; if((PMAT[k]||'')===v) return;
+  try{ await matSave({[k]:v}, '제품 수정 창'); }catch(e){ console.error('[prod-material] 저장 실패', e); uiToast('소재 저장 실패: '+(e.code||e.message||e),'err'); }
+}
+/* 한꺼번에 넣기 (마스터 · 콘솔/Aside): await prodMaterial.apply({'분류|이름|규격':'수성', ...}, {dry:true}) → {set, same, notFound, bad, changes}
+   · 값 = '수성'·'유성'·'아스팔트' 또는 '' (비우기 = 빈 값 + 이력) · dry = 미리 보기(저장 안 함) · 저장은 1번 · prodMaterial.list() = 제품키 목록 */
+window.prodMaterial={
+  options:MAT_OPTS.slice(),
+  list(){ return P.filter(p=>!isDeletedProd(p)).map(p=>{ const c=pcat(p); return {k:pKey(p), name:p.name, spec:p.spec||'', l1:c.l1||'', l2:c.l2||'', mat:PMAT[pKey(p)]||''}; }); },
+  async apply(input, opt){ opt=opt||{};
+    if(!(secAllowed&&!TEAM_MODE)) return {err:'마스터 계정으로 로그인해야 해요'};
+    if(!PMAT_OK) return {err:'소재 문서를 아직 못 읽었어요 — 화면을 다시 불러온 뒤 해 주세요'};
+    const keys=new Set(P.map(pKey)), res={set:0, same:0, notFound:[], bad:[], changes:[], dry:!!opt.dry}, patch={};
+    Object.entries(input||{}).forEach(([k,v])=>{ const nv=v==null?'':String(v).trim();
+      if(nv && !MAT_OPTS.includes(nv)){ res.bad.push(`${k} = '${nv}'`); return; }
+      if(!keys.has(k)){ res.notFound.push(k); return; }
+      if((PMAT[k]||'')===nv){ res.same++; return; }
+      patch[k]=nv; res.set++; res.changes.push([k, PMAT[k]||'', nv]); });
+    if(!res.dry && res.set){ try{ await matSave(patch, opt.via||'한꺼번에 넣기'); }catch(e){ console.error('[prod-material] 한꺼번에 넣기 실패', e); return {...res, err:String(e.code||e.message||e)}; }
+      if(typeof renderMaster==='function'&&$('#sh-master')&&$('#sh-master').classList.contains('on')) renderMaster(); }
+    console.log(`[prod-material] ${res.dry?'미리 보기':'넣음'} · 바뀜 ${res.set} · 그대로 ${res.same} · 못 찾음 ${res.notFound.length} · 값 틀림 ${res.bad.length}`);
+    return res; }
+};
 const PM_IMG=new Map(), PM_PHOTO={w:8.5, px:64, ht:36, hpx:48};   // 사진 칸: 폭 8.5(약 64px) · 행 높이 36pt(48px)
 function pmImgOf(url){   // 분해원가 카드·구성요소에 이미 저장된 썸네일(data URL)만 — 원본(KV)은 안 받음 · 엑셀이 못 여는 webp 등은 JPEG 로(긴 변 200px)
   if(!url||typeof url!=='string'||!/^data:image\//.test(url)) return Promise.resolve(null);
@@ -16113,6 +16173,7 @@ async function pmExportBook(){
       ['브랜드','가격정책표 › 브랜드 (product-meta/prod-brand · 앱 등록 제품은 등록 값)',tot,tot,'지정 안 한 제품은 기본 브랜드로 보임'],
       ['상품명','가격정책표 제품 목록 (products · products-added)',filled(rows,'name'),tot,''],
       ['규격','가격정책표 제품 목록 · 규격 칸',filled(rows,'spec'),tot,"규격이 '-'인 제품 = 해당 없음"],
+      ['소재','상품 마스터 · 제품 수정 창 (product-meta/prod-material · 2026-12-01 새로)',filled(rows,'mat'),tot,'수성·유성·아스팔트'],
       ['단품/세트','가격정책표 › 유형 (product-meta/prod-type · 세트 구성 있음)',tot,tot,`단품 ${sing.length} · 세트 ${sets.length}`],
       ['구성품/수량','가격정책표 › 세트 구성 (product-meta/pkg-set)',sets.filter(r=>!r.chk.has('comp')).length,sets.length,'단품은 해당 없음'],
       ...(seeCost?[['제조사','가격정책표 › 제조사 (보안 구역 · 마스터 · product-meta/mfg-*)',filled(sing,'mfg'),sing.length,real?'':'부마스터 화면 = 가칭 기준으로 셈'],
@@ -16134,7 +16195,7 @@ async function pmExportBook(){
     const s1=[[{v:'상품 마스터 — 1차 현황조사(AS-IS) 작성 기준',s:3}],[],H(['구분','내용']),
       ...[['기준일',dTxt+' (이 파일을 받은 날 · 가격·마진 대시보드 그대로)'],['받은 사람',`${who} · ${role}`],
         ['조회 대상 수',`제품 ${tot}개 (단품 ${sing.length} · 세트 ${sets.length}) · 휴지통 제품 제외${seeCost?` · 분해 완료 ${sing.filter(r=>r.done).length} · 분해 전 ${sing.filter(r=>!r.done).length}`:''}`],
-        ['출처','가격정책표(제품·브랜드·분류·유형·세트 구성·바코드·자체상품코드·3PL 코드·판매 상태·완제품 원가) · 분해원가 카드(생산 방식·국내/수입·개당 원가 3분류·확정/임시) · 보안 구역(제조사·공급처) · 상품 마스터 규격·중량(새 입력) · 노션 공급사(매일 가져오기)'],
+        ['출처','가격정책표(제품·브랜드·분류·유형·세트 구성·바코드·자체상품코드·3PL 코드·판매 상태·완제품 원가) · 분해원가 카드(생산 방식·국내/수입·개당 원가 3분류·확정/임시) · 보안 구역(제조사·공급처) · 상품 마스터 규격·중량(새 입력) · 소재(수성·유성·아스팔트 · 새 입력) · 노션 공급사(매일 가져오기)'],
         ['개당 원가','분해 완료 = 분해원가 카드의 구성요소 개당 금액 합(적용 업체 · 부가세 별도) / 분해 전 = 가격정책표 매입원가 / 세트 = 구성 단품 개당 원가 × 수량 합'],
         ['원가 3분류','상품원가 = 내용물·충전·OEM 단가·향료·공임·간접비(+ 완제품 매입 줄) / 부자재원가 = 용기·캡·라벨·단상자·파우치·구성품·아웃박스 / 물류·통관·1회 = 수입 물류·관세·입고 이동·1회 비용·기타'],
         ['분해 전 처리',"'분해 필요' 카드·카드 없는 제품 = 가격정책표 매입원가를 상품원가 칸에 · 부자재·물류 = 확인 필요"],

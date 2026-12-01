@@ -9369,10 +9369,11 @@ function recalcVendor(){
       /* 총판(사다리 0%)은 정의상 '업체단가와 같은 칸'이다. 고정 제품이라도 이 칸만은
          업체단가를 따라가게 둔다 — 안 그러면 업체단가를 바꿔도 총판이 옛 값으로 남는다. */
       const tw=(typeof vbaseTwin==='function')?vbaseTwin():null;
-      if(tw && !effTodo(k+'|'+tw.uid)){
+      /* 숨긴 총판(사다리 0%)도 같은 규칙 (2026-12-02 · 위 설명과 같은 이유) */
+      const tws=[...(tw?[tw]:[]), ...CHANNELS.filter(c=>!c.col && !isDeletedChan(c.uid) && (()=>{ const cf=coeffFor(c.code); return cf.a==='ladder' && (+cf.f||0)===0; })())];
+      tws.forEach(t=>{ if(effTodo(k+'|'+t.uid)) return;
         const v=vbTodo?null:effVbase(k);
-        if(v>0) p.pr[tw.uid]=Math.round(v); else if(vbTodo) delete p.pr[tw.uid];
-      }
+        if(v>0) p.pr[t.uid]=Math.round(v); else if(vbTodo) delete p.pr[t.uid]; });
       return;
     }
     const vb=vbTodo?null:effVbase(k), own=(rUid&&!rtTodo)?p.pr[rUid]:null;
@@ -9381,7 +9382,11 @@ function recalcVendor(){
        단, 미정으로 '표시한' 쪽은 짐작하지 않는다 — 안 정한 값을 근거로 숫자를 만들면 안 된다. */
     const bottom = hasVb ? vb : ((!vbTodo && hasOwn) ? own*base : null);
     const top    = hasOwn ? own : ((!rtTodo && hasVb) ? vb/base : null);
-    CHANNELS.forEach(c=>{ if(!c.col) return; const cf=coeffFor(c.code);
+    CHANNELS.forEach(c=>{ const cf=coeffFor(c.code);
+      /* 숨긴 채널도 규칙(사다리·업체단가·정가 기준)이면 계산한다 (2026-12-02) — 예전엔 숨기면 계산을 건너뛰어,
+         값이 그 브라우저에 남은 옛 기억(localStorage)에 따라 달라졌다(총판 P2: 어떤 브라우저는 업체단가, 새 브라우저는 파일 원본).
+         수동 채널·삭제한 채널은 그대로 건너뜀 */
+      if(!c.col && (!['ladder','vbase','retail'].includes(cf.a) || isDeletedChan(c.uid))) return;
       const cTodo=effTodo(k+'|'+c.uid);
       /* 사다리 채널은 '계산되는 값'이라 미정 표시가 계산을 막지 않는다.
          업체단가·정가가 채워지면 곧바로 계산해 넣는다. 앵커가 없을 때만 빈칸으로 둔다.

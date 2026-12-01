@@ -273,6 +273,10 @@ table.vt{border-collapse:separate;border-spacing:0;font-size:12px;background:#ff
   .grid.lst td.stk{min-width:150px!important;max-width:170px}
 }
 
+/* 1개당 원가 한 줄 (2026-12-01) */
+.unitline{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px;margin:0 0 10px;padding:10px 14px;background:var(--gl2);border:1px solid var(--gline);border-radius:8px;font-size:14px;color:var(--ink)}
+.unitline .ul-l{font-weight:700;color:var(--gdeep)}.unitline .ul-t{font-size:20px;color:var(--gdeep)}.unitline b{font-weight:800}.unitline .ul-eq{color:var(--mute)}
+@media (max-width:700px){.unitline{font-size:13px;padding:8px 10px}.unitline .ul-t{font-size:17px}}
 /* 수출 판매 국가 (2026-11-25) */
 .xbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 10px;padding:8px 10px;background:#fff;border:1px solid var(--grid);border-radius:8px}
 .xbar .xlb{font-size:12px;font-weight:700;color:var(--ink2);margin-right:2px}
@@ -472,12 +476,20 @@ table.vt{border-collapse:separate;border-spacing:0;font-size:12px;background:#ff
   function validity(d, today) { const s = parseDate(d); if (!s) return ""; const left = days(s, today); return left < 0 ? "over" : left <= 30 ? "soon" : "ok"; }
 
   const roundNo = (r) => { const m = String(r ?? "").match(/\d+/); return m ? +m[0] : 0; };
+  // 원가 3분류 (2026-12-01 송희님 '상품 마스터') — 줄 구분(kind)으로 나눔 · 개당 금액(적용 업체 · 부가세 별도) 합
+  //  상품원가 = 내용물·충전 · OEM 단가 · 향료 · 공임 · 간접비 (+ '기타'인데 이름에 '완제품'이 든 줄 = 완제품 매입)
+  //  부자재원가 = 용기 · 캡 · 라벨 · 단상자 · 파우치 · 구성품 · 아웃박스
+  //  물류·통관·1회 = 수입 물류 · 관세 · 입고 이동 · 1회 비용 · 기타
+  const CLS_P = ["내용물·충전", "OEM 단가", "향료", "공임", "간접비"], CLS_S = ["용기", "캡", "라벨", "단상자", "파우치", "구성품", "아웃박스"];
+  const CLS_NAME = { p: "상품원가", s: "부자재원가", l: "물류·통관·1회" };
+  function clsOf(r) { const k = (r && r.kind) || "기타"; if (CLS_P.includes(k)) return "p"; if (CLS_S.includes(k)) return "s"; if (k === "기타" && /완제품/.test(String((r && r.name) || ""))) return "p"; return "l"; }
+  function classSums(c, x0) { const x = x0 || cardCalc(c), o = { p: 0, s: 0, l: 0 }; ((c && c.rows) || []).forEach((r, i) => { if (rowEmpty(r)) return; o[clsOf(r)] += (x.rows[i] && x.rows[i].per) || 0; }); return { p: o.p, s: o.s, l: o.l, unit: x.unit }; }
   // 가격정책표에 보낼 한 줄 요약 (cost-ref/cards.map[id]) — 실제 이름 없음
   function summaryOf(c) {
     const x = cardCalc(c), r2 = (v) => (v == null ? null : Math.round(v * 100) / 100);
     const ap = c.applied && c.applied.v != null && c.applied.v !== "" ? +c.applied.v : null;
     return { k: c.prodKey || "", b: c.brand || "", i: c.item || "", s: c.spec || "", r: c.round || "", unit: r2(x.unit), first: r2(x.first), need: !!c.need, inc: c.include !== false, at: c.updatedAt || c.createdAt || "",
-      m: c.method || "", o: c.origin || "", st: cardStatus(c), ap, vu: validFirst(c) };
+      m: c.method || "", o: c.origin || "", st: cardStatus(c), ap, vu: validFirst(c), kc: (() => { const k = classSums(c, x); return [r2(k.p), r2(k.s), r2(k.l)]; })() };   // kc = [상품, 부자재, 물류·통관·1회] (2026-12-01)
   }
   // 한 제품에 카드가 여럿이면(1차·2차…) 차수가 높은 것 → 최근 것
   function pickForProduct(map, key) {
@@ -798,7 +810,7 @@ table.vt{border-collapse:separate;border-spacing:0;font-size:12px;background:#ff
     EXPORT_CC, INCOTERMS, EXP_STEP_TPL, T3_TPL, exportOf, exportRows, exportCard, exportMargin,
     HOLIDAYS_KR, CERT_OPTS, STEP_TPL, SCHED_DEF, PROD_KINDS, NONMAT_KINDS, leadDays, bdCal, schedSteps, schedule, swapDays,
     VF, vRole, nextVid, vendorsOf, selOf, withVendor, syncRow, vendorPriced, vendorCompare, cheapestCard, cardStatus, validFirst, templateRows,
-    parseDate, days, validity, roundNo, summaryOf, pickForProduct, badgeOf, aliasNext, logiCalc, salePrice, marginCalc, parseV7, compareXl, sheetSkip, diffCard, seedCard, seedId };
+    parseDate, days, validity, roundNo, summaryOf, CLS_P, CLS_S, CLS_NAME, clsOf, classSums, pickForProduct, badgeOf, aliasNext, logiCalc, salePrice, marginCalc, parseV7, compareXl, sheetSkip, diffCard, seedCard, seedId };
 })(typeof window !== "undefined" ? window : globalThis);
 </script>
 <script>
@@ -1501,7 +1513,7 @@ async function copyNotionFiles(ctx, payload, opt = {}) {
 async function applyNotionImport(ctx, payload, opt = {}) {
   if (!payload || payload.source !== "notion" || !Array.isArray(payload.quotes)) return { added: 0, updated: 0, unchanged: 0, deleted: 0, unmatched: [], errors: ["payload 모양이 달라요 (source:'notion', quotes:[…])"] };
   const suppliers = {};   // 공급사 정보(유형·지역·결제 조건·이동비 부담·점수 …) → 업체 칸에 보임 (마스터·경영 열람)
-  (payload.suppliers || []).forEach((s) => { if (s && s.notionId) suppliers[s.notionId] = clone({ name: str(s.name).trim(), region: str(s.region), type: str(s.type), pay: str(s.payTerms || s.pay), move: str(s.moveBy || s.move), quality: s.quality ?? "", onTime: s.onTime ?? "", moq: s.moq ?? "", moqUnit: str(s.moqUnit), lead: s.leadTime ?? "", items: str(s.items), note: str(s.note) }); });
+  (payload.suppliers || []).forEach((s) => { if (s && s.notionId) suppliers[s.notionId] = clone({ name: str(s.name).trim(), region: str(s.region), type: str(s.type), pay: str(s.payTerms || s.pay), move: str(s.moveBy || s.move), quality: s.quality ?? "", onTime: s.onTime ?? "", moq: s.moq ?? "", moqUnit: str(s.moqUnit), lead: s.leadTime ?? "", items: str(s.items), note: str(s.note), brand: Array.isArray(s.brand) ? s.brand.map(str).join(", ") : str(s.brand), address: str(s.address), status: str(s.status) }); });   // brand·address·status = 2026-12-01 (없으면 빈칸)
   const fc = await copyNotionFiles(ctx, payload, opt);
   const r = await applyLineOps(ctx, notionOps(payload), { ...opt, src: "notion", partial: payload.partial === true || opt.partial === true, syncedAt: payload.syncedAt, suppliers });
   const { lines, newCards, ...out } = r; return { ...out, files: fc };
@@ -2291,6 +2303,8 @@ function CardSheet({ id, ctx, onClose, onSaved }) {
     ${tab === "t3" && X && html`<${T3Tab} X=${X} setX=${setX} ro=${ro} cc=${cc} />`}
     ${tab === "cost" && X && html`<${ExportSale} X=${X} setX=${setX} x=${x} live=${live} ro=${ro} cc=${cc} />`}
     ${tab === "cost" && html`<${React.Fragment}>
+      ${(() => { const k = C.classSums(live, x), w0 = (v) => W(v, 0);   /* 1개당 원가 한 줄 (2026-12-01 송희님 '개당 원가가 바로 보이게') */
+        return html`<div class="unitline" title="개당 금액(적용 업체 · 부가세 별도) 합 — 상품원가 = 내용물·충전·OEM 단가·향료·공임·간접비 · 부자재 = 용기·캡·라벨·단상자·파우치·구성품·아웃박스 · 물류·1회 = 수입 물류·관세·입고 이동·1회 비용·기타"><span class="ul-l">1개당 원가${cc ? ` (${cc})` : ""}</span> <b class="ul-t">${w0(x.unit)}</b> <span class="ul-eq">=</span> 상품 <b>${w0(k.p)}</b> <span class="ul-eq">+</span> 부자재 <b>${w0(k.s)}</b> <span class="ul-eq">+</span> 물류·1회 <b>${w0(k.l)}</b>${live.need ? html` <span class="tag need">분해 필요</span>` : ""}</div>`; })()}
       ${!X && html`<${ResultBar} ctx=${ctx} card=${card} d=${d} setD=${setD} live=${live} x=${x} prod=${prod} pt=${pt} ro=${ro} dirty=${dirty} cheap=${cheap} multiN=${multiN} goCmp=${() => setTab("cmp")} />`}
       ${card && (card.nsamples || []).length > 0 && html`<div class="pl-line" style=${{ background: "#fff" }}><b>샘플 ${card.nsamples.length}건</b> <span class="dim">원가에 안 들어가요</span>${card.nsamples.map((sm, k) => html`<${React.Fragment} key=${k}><i>·</i><span>${sm.name} ${sm.price === "" || sm.price == null ? "" : fmt(sm.price, 4) + (sm.cur ? " " + sm.cur : "원")}${seeNames && sm.nsid && S.notion && (S.notion.suppliers || {})[sm.nsid] ? ` (${S.notion.suppliers[sm.nsid].name})` : ""}</span><//>`)}</div>`}
       ${seedRow >= 0 && hasNotion && html`<div class="pl-line" style=${{ background: "#fff" }}>구성요소가 들어왔어요. 처음 넣은 <b>'완제품 매입'(가격정책표 기존 값)</b> 줄이 같이 있으면 두 번 더해져요.${isM ? html` <button type="button" class="tbtn sm" onClick=${() => rmRow(seedRow)}>그 줄 빼기</button> (뺀 뒤 [저장])` : ""}</div>`}

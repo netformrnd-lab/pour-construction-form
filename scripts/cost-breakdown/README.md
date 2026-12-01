@@ -63,3 +63,12 @@ node schedule_test.js
 - 업체를 바꾸면 = `swapDays` (업체 비교 '바꾸면 상차 가능일')
 - 설정 = `cost-ref/schedule` (마스터만 고침 · 기존 규칙 안) · 카드의 단계·시작함 = 카드 `sched`
 - 사진 = 화면에서 긴 변 320px · 30KB 이하 WebP/JPEG 로 줄여 카드 문서(`img` · 줄 `img` · 업체 `img`)에 — 카드 1MB 넘으면 저장 막음 · 750KB 넘으면 '용량' 표시
+
+## 두 화면 계산 코어 같음 · 개당 원가 3분류 (2026-12-01 상품 마스터)
+
+```bash
+node core_sync_test.js
+```
+
+- 분해원가(`pourstore-cost.html`)와 가격·마진 대시보드(`pourstore-pricing-dashboard.html`)의 `<script id="pcc-core">` 블록이 글자 하나까지 같은지 봄 — 한쪽만 고치면 실패
+- 상품원가(내용물·충전·OEM 단가·향료·공임·간접비) + 부자재(용기·캡·라벨·단상자·파우치·구성품·아웃박스) + 물류·통관·1회(수입 물류·관세·입고 이동·1회 비용·기타) = 완제품 원가인지 가짜 카드로 확인

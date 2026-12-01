@@ -2008,6 +2008,7 @@ table.pm-tbl .pm-act .tbtn{padding:2px 8px;font-size:11.5px}
   .vd-dbox{grid-template-columns:1fr}
 }
 
+table.pm-tbl .pm-src{font-size:10.5px;font-weight:400;color:#8A94A0}   /* (분해원가) 가져온 값 표시 (2026-12-01) */
 .ad-matrow{margin-top:10px;max-width:280px}.ad-matrow select{width:100%}   /* 소재 (2026-12-01) · 다른 칸과 같은 모양(.fld) */
 .vd-pend{color:#8A94A0}.vd-pend b{color:#6B7280}.vd-pend ul{margin:2px 0 0 16px;padding:0}   /* 공급사 한눈에: 연결 필요 노션 견적 줄 = 회색 (2026-12-01) */
 .bcdlg-gone{margin:8px 0 2px;padding:8px 10px;background:#F8FAFC;border:1px dashed #CBD5E1;border-radius:8px;font-size:12px;line-height:1.7}.bcdlg-gone .tbtn{padding:1px 8px;font-size:11.5px}
@@ -2672,7 +2673,8 @@ table.pm-tbl .pm-act .tbtn{padding:2px 8px;font-size:11.5px}
     <div class="pm-sumrow"><div id="pmSum" class="pm-sum"></div><span id="pmMeta" class="pm-meta"></span></div>
     <div class="sheet-pad pm-pad"><div id="pmBody"></div>
       <p class="footnote">· 한 줄 = 가격정책표 제품 1개(세트 포함 · 휴지통 제외) · 개당 원가 = 분해원가 카드의 구성요소 개당 금액 합(적용 업체 · 부가세 별도) — 분해 전 = 가격정책표 매입원가 · 세트 = 구성 단품 × 수량 합
-        <br>· 빈 값: <b>기준 없음</b> 비교할 기준이 없음 · <b>미관리</b> 관리하는 자리는 있지만 비어 있음 · <b class="pm-flag-t">확인 필요</b> 값이 없거나 맞는지 봐야 함 · <b>해당 없음</b> 그 제품엔 없는 칸
+        <br>· 빈 값: <b>기준 없음</b> 비교할 기준이 없음 · <b>입력 전</b> 칸은 있으나 아직 안 넣음 · <b class="pm-flag-t">확인 필요</b> 값이 없거나 맞는지 봐야 함 · <b>해당 없음</b> 그 제품엔 없는 칸
+        <br>· <span style="color:#8A94A0">(분해원가)</span> = 가격정책표의 제조사·공급처가 비어 있어 분해원가 카드(완제품 제조사 → OEM 단가·내용물·충전 줄 / 완제품·완제품 매입 줄의 적용 업체)에서 가져와 보여 준 값 — 저장은 안 해요
         <br>· 규격·중량은 [규격·중량]이나 엑셀로 넣어요(마스터·부마스터) — 지우면 빈 값이 되고 전 값은 기록에 남아요</p></div>
   </section>
   <section class="sheet" id="sh-vendors">
@@ -15711,9 +15713,9 @@ auth.onAuthStateChanged(async user=>{
        상품원가 = 내용물·충전·OEM 단가·향료·공임·간접비 / 부자재원가 = 용기·캡·라벨·단상자·파우치·구성품·아웃박스 / 물류·통관·1회 = 수입 물류·관세·입고 이동·1회 비용·기타
        '분해 필요' 카드·카드 없음 = 가격정책표 매입원가를 상품원가에 · 부자재·물류는 '확인 필요' / 세트 = 구성 단품 × 수량 합(구성 단품이 모두 분해 완료면 분류별 합도)
    · 새 입력 = 상품 규격·중량·출고박스 규격·입수·박스 중량·비고 → product-meta/prod-logi {map: 제품키 → {dim, wt, box, inq, bwt, memo, at, by, hist[]}} (지금 규칙 · 지우기 = 빈 값 + 이력)
-   · 빈 값 표기: 기준 없음 · 미관리 · 확인 필요 · 해당 없음
+   · 빈 값 표기: 기준 없음 · 입력 전(칸은 있으나 아직 안 넣음 · 예전 '미관리') · 확인 필요 · 해당 없음
    · 권한(지금 규칙 그대로): 원가 칸 = 마스터·부마스터 · 제조사·공급처 실명 = 마스터 (부마스터 = 가칭 · 공급처 = 마스터 전용) · 열람·팀원 = 원가·제조사·공급처 칸 없음 */
-const PM_E={none:'기준 없음', unm:'미관리', chk:'확인 필요', na:'해당 없음'};
+const PM_E={none:'기준 없음', unm:'입력 전', chk:'확인 필요', na:'해당 없음'};   // 2026-12-01 송희님 '미관리 뭐야?' → '입력 전'
 let PLOGI={}, PLOGI_OK=false, VALIAS={}, VALIAS_OK=false;
 const PMS={cards:null, names:null, notion:null, at:'', busy:false, err:'', f:{q:'',brand:'',st:'',type:'',basis:'',chk:false}, sort:'', kl:'', only:''};
 const PM_SALE={'출시':'판매중','출시준비':'준비중','단종':'단종','단종예정':'단종예정'};
@@ -15723,7 +15725,7 @@ const pmSeeReal=()=>!TEAM_MODE && secAllowed;            // 제조사·공급처
 async function pmLoadLogi(){   // 관리자 화면 처음 열 때 (열람·부마스터·마스터 모두 읽기 · 지금 규칙)
   if(TEAM_MODE) return;
   try{ const d=await db.collection('product-meta').doc('prod-logi').get(); PLOGI=(d.exists&&d.data().map&&typeof d.data().map==='object')?{...d.data().map}:{}; PLOGI_OK=true; console.log(`[prod-logi] 규격·중량 ${Object.keys(PLOGI).length}개`); }
-  catch(e){ PLOGI_OK=false; console.warn('[prod-logi] 못 읽음 — 규격·중량은 미관리로 보임', e.code||e); }
+  catch(e){ PLOGI_OK=false; console.warn('[prod-logi] 못 읽음 — 규격·중량은 입력 전으로 보임', e.code||e); }
   try{ const d=await db.collection('product-meta').doc('vendor-alias').get(); VALIAS=(d.exists&&d.data().map&&typeof d.data().map==='object')?{...d.data().map}:{}; VALIAS_OK=true; console.log(`[vendor-alias] 같은 업체 묶기 ${Object.keys(VALIAS).length}개`); }
   catch(e){ VALIAS_OK=false; console.warn('[vendor-alias] 못 읽음', e.code||e); }
 }
@@ -15746,6 +15748,20 @@ function pmCardIdx(){ const idx={}, rn=x=>{ const m=String(x||'').match(/\d+/); 
 const pmN=v=>(v==null||v===''||!isFinite(+v))?null:+v;
 function pmLogiOf(k){ return PLOGI[k]||{}; }
 function pmDimTxt(s){ return String(s||'').trim(); }
+/* 제조사·공급처가 비었을 때 분해원가 카드에서 가져와 보여 주기 (2026-12-01 송희님 · 저장 안 함 · 화면·엑셀만)
+   제조사 = 카드 '완제품 제조사' → 없으면 OEM 단가·내용물·충전 줄의 적용 업체 / 공급처 = 카드 '완제품'·'완제품 매입' 줄의 적용 업체
+   실명 = 마스터(cost-names) · 부마스터 = 가칭(카드 mfgAlias · 업체 가칭) */
+function pmCardWho(card, real){
+  const o={mfg:'', sup:''}; if(!card) return o;
+  const nm=(PMS.names||{})[card.id]||{}, sups=(PMS.notion&&PMS.notion.suppliers)||{};
+  const vOf=r=>{ const vs=window.PCC?PCC.vendorsOf(r):(r.vendors||[]); return vs.find(v=>v.vid===(r.sel||'A'))||null; };
+  const who=r=>{ const v=vOf(r); if(!v) return ''; if(real){ const m=(nm.vsup||{})[r.id]||{}; return String(m[v.vid]||(v.nsid&&sups[v.nsid]&&sups[v.nsid].name)||'').trim(); } return String(v.alias||'').trim(); };
+  const rows=(card.rows||[]).filter(r=>!(window.PCC&&PCC.rowEmpty(r)));
+  o.mfg=String(real?(nm.mfg||''):(card.mfgAlias||'')).trim();
+  if(!o.mfg) for(const kd of ['OEM 단가','내용물·충전']){ const r=rows.find(x=>x.kind===kd&&who(x)); if(r){ o.mfg=who(r); break; } }
+  const rs=rows.find(x=>/완제품/.test(String(x.name||''))&&who(x)); if(rs) o.sup=who(rs);
+  return o;
+}
 /* 단품 하나의 원가 묶음 (세트 계산에도 씀) */
 function pmCost(p, idx){
   const k=pKey(p), card=idx[k], pt=unitCost(p), ptOk=pt!=null&&isFinite(pt)&&pt>0;
@@ -15757,7 +15773,7 @@ function pmRows(){
   const idx=pmCardIdx(), seeCost=pmSeeCost(), real=pmSeeReal(), out=[];
   P.filter(p=>!isDeletedProd(p)).forEach(p=>{
     const k=pKey(p), set=isPackage(p), pc=pcat(p), lg=pmLogiOf(k), chk=new Set(), note=[];
-    const r={k, p, brand:pbrand(p).join('/'), l1:pc.l1||PM_E.unm, l2:pc.l2||PM_E.unm, mat:PMAT[k]||PM_E.unm, name:p.name, spec:(p.spec&&p.spec!=='-')?p.spec:PM_E.na, type:set?'세트':'단품'};
+    const r={k, p, src:{}, brand:pbrand(p).join('/'), l1:pc.l1||PM_E.unm, l2:pc.l2||PM_E.unm, mat:PMAT[k]||PM_E.unm, name:p.name, spec:(p.spec&&p.spec!=='-')?p.spec:PM_E.na, type:set?'세트':'단품'};
     // 구성품/수량
     if(set){ const items=parseSetItems(pkgSetItems(p)||''), cs=pkgComps(p);
       r.comp=items.length?items.map(it=>{ const f=findProd(it.name); return `${f?compLabel(f):it.name} × ${it.qty}`; }).join(', '):PM_E.unm;
@@ -15768,6 +15784,9 @@ function pmRows(){
     else { r.mfg=real?(mfgOf(p)||PM_E.unm):(mfgAliasOf(p)||PM_E.unm); r.sup=real?(unlocked?(p.sup||PM_E.unm):'잠김'):'마스터 전용'; }
     // 원가
     const c=set?null:pmCost(p, idx);
+    if(!set&&c&&c.card&&(r.mfg===PM_E.unm||r.sup===PM_E.unm)){ const fb=pmCardWho(c.card, real);   // 비었을 때만 · 부마스터 공급처는 그대로 '마스터 전용'
+      if(r.mfg===PM_E.unm&&fb.mfg){ r.mfg=fb.mfg; r.src.mfg='분해원가'; }
+      if(r.sup===PM_E.unm&&fb.sup){ r.sup=fb.sup; r.src.sup='분해원가'; } }
     if(set){ const comps=pkgComps(p), parts=comps.map(x=>({q:x.qty, c:pmCost(x.prod, idx)}));
       const allDone=parts.length>0&&parts.every(x=>x.c.done), allUnit=parts.length>0&&parts.every(x=>x.c.unit!=null);
       const sum=f=>parts.reduce((a,x)=>a+(x.c[f]||0)*x.q,0), pt=pkgCost(p);
@@ -15834,7 +15853,7 @@ function renderMaster(){
   const sorted=PMS.sort?rows.slice().sort((a,b)=>{ const [c,d]=PMS.sort.split(':'), x=a[c], y=b[c], dir=d==='d'?-1:1; if(typeof x==='number'&&typeof y==='number') return (x-y)*dir; if(typeof x==='number') return -1; if(typeof y==='number') return 1; return String(x).localeCompare(String(y),'ko')*dir; }):rows;
   const MAX=400, cell=(r,c)=>{ const v=r[c[0]], isE=typeof v==='string'&&Object.values(PM_E).includes(v), flag=r.chk.has(c[0])||v===PM_E.chk;
     const t=c[0]==='diff'&&typeof v==='number'?(Math.round(v)>0?'+':'')+pmFmt(v,true):c[4]==='n'&&typeof v==='number'?pmFmt(v,true):pmFmt(v);
-    return `<td class="pm-c-${c[0]} ${c[4]==='n'?'num':''}${c[3]==='name'?' pm-nm':''}${isE?' pm-e':''}${flag?' pm-flag':''}${c[0]==='memo'||c[0]==='comp'?' pm-wrap':''}">${c[0]==='basis'&&r.cardId?`<a class="pm-lnk" href="pourstore-cost.html#card=${encodeURIComponent(r.cardId)}" data-costcard="${esc(r.cardId)}">${esc(t)}</a>`:esc(t)}</td>`; };
+    return `<td class="pm-c-${c[0]} ${c[4]==='n'?'num':''}${c[3]==='name'?' pm-nm':''}${isE?' pm-e':''}${flag?' pm-flag':''}${c[0]==='memo'||c[0]==='comp'?' pm-wrap':''}">${c[0]==='basis'&&r.cardId?`<a class="pm-lnk" href="pourstore-cost.html#card=${encodeURIComponent(r.cardId)}" data-costcard="${esc(r.cardId)}">${esc(t)}</a>`:esc(t)}${r.src&&r.src[c[0]]?` <small class="pm-src" title="가격정책표 칸이 비어 분해원가 카드에서 가져와 보여 줌 (저장은 안 함)">(${esc(r.src[c[0]])})</small>`:''}</td>`; };
   box.innerHTML=!rows.length?'<div class="pm-load">조건에 맞는 제품이 없어요.</div>':`<div class="pm-wrap-t"><table class="grid pm-tbl"><thead><tr>${cols.map(c=>`<th class="pm-c-${c[0]} ${c[4]==='n'?'num':''}${c[3]==='name'?' pm-nm':''}" data-pmsort="${c[0]}" title="눌러서 정렬">${esc(c[1])}${PMS.sort.startsWith(c[0]+':')?(PMS.sort.endsWith(':d')?' ▼':' ▲'):''}</th>`).join('')}${pmCanEdit()?'<th class="pm-act"></th>':''}</tr></thead><tbody>
     ${sorted.slice(0,MAX).map(r=>`<tr data-pmk2="${esc(r.k)}">${cols.map(c=>cell(r,c)).join('')}${pmCanEdit()?`<td class="pm-act"><button type="button" class="tbtn" data-pmedit="${esc(r.k)}" title="상품 규격·중량·박스·입수·비고">규격·중량</button></td>`:''}</tr>`).join('')}</tbody></table></div>
     ${sorted.length>MAX?`<div class="footnote">${sorted.length-MAX}개 더 있어요 — 찾기·필터로 좁히거나 [상품 마스터 엑셀 받기]로 전체를 보세요</div>`:''}`;
@@ -15875,7 +15894,7 @@ function pmEditOpen(k){
     <label class="bcdlg-l">비고<input id="pmL_memo" value="${esc(lg.memo||'')}" placeholder="예: 박스 실측 전 · 공장 확인 필요"></label>
     <div id="pmLChk" class="bcdlg-chk"></div>
     <div class="bcdlg-btns"><span style="flex:1"></span><button type="button" class="tbtn primary" id="pmLSave">저장</button></div>
-    <div class="bcdlg-note">빈칸 = 미관리 · 지우면 빈 값으로 바뀌고 전 값은 아래 기록에 남아요${lg.at?` · 마지막 ${esc(String(lg.by||'').split('@')[0])} ${fmtTs(lg.at)}`:''}</div>
+    <div class="bcdlg-note">빈칸 = 입력 전 · 지우면 빈 값으로 바뀌고 전 값은 아래 기록에 남아요${lg.at?` · 마지막 ${esc(String(lg.by||'').split('@')[0])} ${fmtTs(lg.at)}`:''}</div>
     ${hist.length?`<div class="bcdlg-gone"><b>바뀌기 전 기록</b>${hist.map(h=>`<div class="dim">${fmtTs(h.at)} ${esc(String(h.by||'').split('@')[0])} · ${esc(pmLogiTxt(h.v||{}))}</div>`).join('')}</div>`:''}
   </div></div>`;
   document.body.appendChild(el);
@@ -16151,7 +16170,7 @@ async function pmExportBook(){
     const PH={v:'',s:0};
     // ② 상품 마스터 — 상품명 왼쪽 '사진' (세트는 비움)
     const iNm=cols0.findIndex(c=>c[0]==='name'), cols=[...cols0.slice(0,iNm), ['photo','사진',PM_PHOTO.w], ...cols0.slice(iNm)], im2=[], ht2={};
-    const s2=[H(cols.map(c=>c[1])), ...rows.map((r,i)=>{ photoAt(im2,ht2,i+1,iNm,pmCardPhoto(cardOf(r))); return cols.map(c=>{ if(c[0]==='photo') return PH; const v=r[c[0]], c2=pmCell(v,c[0]==='memo'||c[0]==='comp'?'wrap':''); if(r.chk.has(c[0])) c2.s=typeof c2.v==='number'?9:4; return c2; }); })];
+    const s2=[H(cols.map(c=>c[1])), ...rows.map((r,i)=>{ photoAt(im2,ht2,i+1,iNm,pmCardPhoto(cardOf(r))); return cols.map(c=>{ if(c[0]==='photo') return PH; const v0=r[c[0]], v=(r.src&&r.src[c[0]])?`${v0} (${r.src[c[0]]})`:v0, c2=pmCell(v,c[0]==='memo'||c[0]==='comp'?'wrap':''); if(r.chk.has(c[0])) c2.s=typeof c2.v==='number'?9:4; return c2; }); })];
     // ③ 개당 원가 한눈에 · ④ 개당 원가 분해 (분해 완료 단품)
     const done=rowsDone, names=PMS.names||{}, im3=[], ht3={}, im4=[], ht4={};
     const vName=(card,r)=>{ const v=(window.PCC?PCC.vendorsOf(r):[]).find(x=>x.vid===(r.sel||'A'))||{}; if(real){ const m=((names[card.id]||{}).vsup||{})[r.id]||{}; return m[v.vid]||v.alias||''; } return v.alias||''; };
@@ -16167,8 +16186,9 @@ async function pmExportBook(){
     vds.forEach(v=>s5.push([pmCell(v.name),pmCell(v.region),pmCell(v.type),pmCell(v.status),pmCell(v.prodTxt,'wrap'),pmCell([v.quoteTxt, v.pendTxt?`${v.pendTxt} (연결 필요 ${v.pend.length}줄 · 원가 비교 제외)`:''].filter(Boolean).join(' / ')||PM_E.unm,'wrap'),pmCell(v.brands,'wrap'),pmCell(v.sale),pmCell(v.prep),pmCell(v.last),pmCell(v.addr)]));
     // ⑥ 항목별 관리 현황
     const tot=rows.length, sing=rows.filter(r=>r.type==='단품'), sets=rows.filter(r=>r.type==='세트'), filled=(arr,f)=>arr.filter(r=>{ const v=r[f]; return !(typeof v==='string'&&Object.values(PM_E).includes(v)); }).length;
+    const fbN=f=>rows.filter(r=>r.src&&r.src[f]).length;
     const bcOk=rows.filter(r=>r.bc!==PM_E.unm&&!r.chk.has('bc')).length, bcBad=rows.filter(r=>r.chk.has('bc')).length;
-    const st6=(n,d)=>d?(n>=d?'관리 중':n>0?'일부 관리':'미관리'):'해당 없음';
+    const st6=(n,d)=>d?(n>=d?'관리 중':n>0?'일부 관리':'입력 전'):'해당 없음';
     const it=[
       ['브랜드','가격정책표 › 브랜드 (product-meta/prod-brand · 앱 등록 제품은 등록 값)',tot,tot,'지정 안 한 제품은 기본 브랜드로 보임'],
       ['상품명','가격정책표 제품 목록 (products · products-added)',filled(rows,'name'),tot,''],
@@ -16176,8 +16196,8 @@ async function pmExportBook(){
       ['소재','상품 마스터 · 제품 수정 창 (product-meta/prod-material · 2026-12-01 새로)',filled(rows,'mat'),tot,'수성·유성·아스팔트'],
       ['단품/세트','가격정책표 › 유형 (product-meta/prod-type · 세트 구성 있음)',tot,tot,`단품 ${sing.length} · 세트 ${sets.length}`],
       ['구성품/수량','가격정책표 › 세트 구성 (product-meta/pkg-set)',sets.filter(r=>!r.chk.has('comp')).length,sets.length,'단품은 해당 없음'],
-      ...(seeCost?[['제조사','가격정책표 › 제조사 (보안 구역 · 마스터 · product-meta/mfg-*)',filled(sing,'mfg'),sing.length,real?'':'부마스터 화면 = 가칭 기준으로 셈'],
-        ['공급처','가격정책표 › 공급업체 (보안 구역 · 마스터 전용)',real?filled(sing,'sup'):0,sing.length,real?'':'마스터만 셈'],
+      ...(seeCost?[['제조사','가격정책표 › 제조사 (보안 구역 · 마스터 · product-meta/mfg-*) · 비면 분해원가 카드',filled(sing,'mfg'),sing.length,[real?'':'부마스터 화면 = 가칭 기준으로 셈', fbN('mfg')?`분해원가에서 가져온 ${fbN('mfg')}개 포함(저장 안 함)`:''].filter(Boolean).join(' · ')],
+        ['공급처','가격정책표 › 공급업체 (보안 구역 · 마스터 전용) · 비면 분해원가 카드',real?filled(sing,'sup'):0,sing.length,[real?'':'마스터만 셈', real&&fbN('sup')?`분해원가에서 가져온 ${fbN('sup')}개 포함(저장 안 함)`:''].filter(Boolean).join(' · ')],
         ['상품원가/부자재원가','분해원가 (cost-cards · 구성요소 개당 금액 · 적용 업체)',sing.filter(r=>r.done).length,sing.length,'분해 전 제품 = 가격정책표 매입원가만(부자재 확인 필요)'],
         ['가격정책표 원가','가격정책표 › 완제품 원가 (product-meta/prod-cost · products.cost)',filled(rows,'pt'),tot,'']]:[]),
       ['바코드','가격정책표 › 바코드 (product-meta/prod-barcode · GTIN-13 검사)',bcOk,tot,bcBad?`번호 확인 필요 ${bcBad}개`:''],
@@ -16201,7 +16221,7 @@ async function pmExportBook(){
         ['분해 전 처리',"'분해 필요' 카드·카드 없는 제품 = 가격정책표 매입원가를 상품원가 칸에 · 부자재·물류 = 확인 필요"],
         ['세트','구성 단품 × 수량 합 · 구성 단품이 모두 분해 완료면 분류별 합도 · 아니면 분류 칸 = 확인 필요 · 확정/임시 = 구성 단품이 모두 확정이면 확정'],
         ['차이','개당 원가 − 가격정책표 원가 (분해 완료만 · + = 분해원가가 더 큼)'],
-        ['표기 규칙','기준 없음 = 비교·판단할 기준 값이 없음(예: 가격정책표 원가 없이 분해만 있음, 카드 없는 제품의 확정/임시) · 미관리 = 관리하는 자리는 있지만 비어 있음(바코드·코드·규격·중량·제조사 등) · 확인 필요 = 값이 없거나 맞는지 봐야 함(분해 전 부자재·물류, 생산 방식, 바코드 검사 오류 · 노란 칸) · 해당 없음 = 그 제품엔 없는 칸(단품의 구성품, 세트의 제조사·생산 방식 등)'],
+        ['표기 규칙','기준 없음 = 비교·판단할 기준 값이 없음(예: 가격정책표 원가 없이 분해만 있음, 카드 없는 제품의 확정/임시) · 입력 전 = 칸은 있으나 아직 안 넣음(바코드·코드·규격·중량·제조사 등) · (분해원가) = 가격정책표 칸이 비어 분해원가 카드에서 가져와 보여 준 값(저장은 안 함) · 확인 필요 = 값이 없거나 맞는지 봐야 함(분해 전 부자재·물류, 생산 방식, 바코드 검사 오류 · 노란 칸) · 해당 없음 = 그 제품엔 없는 칸(단품의 구성품, 세트의 제조사·생산 방식 등)'],
         ['사진','② ③ = 분해원가 카드 사진(썸네일) · ④ = 구성요소 줄 사진(없으면 적용 업체 사진) · 분해원가에 저장된 작은 사진만 넣음(원본 아님) · 세트·사진 없는 줄 = 빈칸 · 분해원가 카드를 못 읽는 계정(열람·팀원)은 사진 칸이 비어요'],
         ['시트','① 작성 기준 · ② 상품 마스터 · ③ 개당 원가 한눈에(분해 완료) · ④ 개당 원가 분해(구성요소 줄 + 소계) · ⑤ 공급사별 보기 · ⑥ 항목별 관리 현황']].map(([a,b])=>[pmCell(a),pmCell(b,'wrap')])];
     const W2=cols.map(c=>c[2]);

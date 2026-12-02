@@ -5604,7 +5604,7 @@ function probSet(){ const s=new Set(); detectAlerts().forEach(a=>{ if(a.p) s.add
   P.forEach(p=>{ if(!isDeletedProd(p)&&!isPackage(p)&&!(effCost(p)>0)) s.add(pKey(p)); }); return s; }
 /* 완제품 원가 칸 꼬리표: 분해원가에서 반영한 값이면 생산 방식(자체·OEM·수입·매입) · 아니면 '분해 전' */
 function costSrcTag(p){
-  if(!COSTIDX) return '';
+  if(!COSTIDX||!costAllowed||TEAM_MODE) return '';   // 팀 전용·일반계정·팀원 보기엔 '분해 ✓'·1개당 원가 안 보임 (2026-12-02)
   const s=COSTIDX[pKey(p)], c=effCost(p), href=`pourstore-cost.html${s?'#card='+encodeURIComponent(s.id):''}`, dc=` data-costcard="${s?esc(s.id):''}"`;
   const kc=s&&Array.isArray(s.kc)?`1개당 ${won(s.unit)}원 = 상품 ${won(s.kc[0])} · 부자재 ${won(s.kc[1])} · 물류·1회 ${won(s.kc[2])}`:`1개당 ${s?won(s.unit):'—'}원 (상품·부자재·물류 나눔은 분해원가 화면을 한 번 열면 보여요)`;   // 2026-12-01 '개당 원가가 바로 보이게'
   if(s&&!s.need&&s.ap!=null&&c!=null&&Math.round(+s.ap)===Math.round(c))
@@ -5615,7 +5615,7 @@ function costSrcTag(p){
   return `<a class="mrate csrc pre"${dc} href="${href}" target="_blank" rel="noopener" title="아직 분해 전 — 지금 값은 매입원가 그대로 · 눌러서 분해원가 열기">분해 전</a>`;
 }
 function costSrcText(p){   // 글자만 (줄 정보·산식 칸)
-  if(!COSTIDX) return ''; const s=COSTIDX[pKey(p)], c=effCost(p);
+  if(!COSTIDX||!costAllowed||TEAM_MODE) return ''; const s=COSTIDX[pKey(p)], c=effCost(p);
   const kc=s&&Array.isArray(s.kc)?` · 상품 ${won(s.kc[0])} · 부자재 ${won(s.kc[1])} · 물류·1회 ${won(s.kc[2])}`:'';
   if(s&&!s.need&&s.ap!=null&&c!=null&&Math.round(+s.ap)===Math.round(c)) return `· 분해원가 반영 (${METHOD_SHORT[s.m]||'분해'})${kc}`;
   if(s&&!s.need) return `· 분해원가 ${won(s.unit)} · 반영 전${kc}`;
@@ -7211,9 +7211,20 @@ $('#ibSend')&&$('#ibSend').addEventListener('click',sendInbound);
 /* ══════════ 제조사·제품·상품 등록 ══════════ */
 let activeGrp='price';
 /* 일반계정(원가 미열람)에 보이는 탭: 가격정책표(판매가) + 계정 관리만 */
-const GEN_TABS=['sh-price','sh-master','sh-access','sh-mkt','sh-mktlink','sh-mktpromo','sh-launch','sh-expiry'];   // 유통기한: 일반 팀원은 보기만(원가·폐기 손실·프로모션·올리기·연결 숨김)   // 출시 관리 목록은 원가 없이 모두에게(원가·마진·검토는 숨김)
-const TEAM_TABS=['sh-tprice','sh-master','sh-sales','sh-mktpromo','sh-mktlink','sh-mkt','sh-access'];
+const GEN_TABS=['sh-price','sh-access','sh-mkt','sh-mktlink','sh-mktpromo','sh-launch','sh-expiry'];   // 유통기한: 일반 팀원은 보기만(원가·폐기 손실·프로모션·올리기·연결 숨김)   // 출시 관리 목록은 원가 없이 모두에게(원가·마진·검토는 숨김)
+const TEAM_TABS=['sh-tprice','sh-sales','sh-mktpromo','sh-mktlink','sh-mkt','sh-access'];
+/* 2026-12-02 송희님 '팀원은 원가·제조사 정보 노출 안 되게': 상품 마스터·공급사 한눈에 = 마스터·부마스터만(팀 전용·일반계정·팀원 보기 X)
+   · 메뉴에서 숨기고, 바로가기·주소로 들어와도 가격정책표로 돌려보냄(tabBlocked → gotoTab) · 팀 화면의 단가표·매출·프로모션·링크·계정은 그대로 */
+const pmAllowed=()=>costAllowed&&!TEAM_MODE;
+const TEAM_BLOCK=['sh-master','sh-vendors','sh-reg','sh-cost','sh-dash','sh-chman','sh-data','sh-match','sh-items','sh-pl','sh-fixed','sh-inbound'];
+function tabBlocked(sh){
+  if(sh==='sh-master'||sh==='sh-vendors') return !pmAllowed();
+  if(TEAM_MODE) return TEAM_BLOCK.includes(sh);
+  if(!costAllowed) return !GEN_TABS.includes(sh);   // 일반계정·팀원 보기: 가격정책표·계정(+ 숨긴 메뉴의 판매가 화면)만
+  return false;
+}
 function tabHidden(b){
+  if((b.dataset.sh==='sh-master'||b.dataset.sh==='sh-vendors') && !pmAllowed()) return true;
   if(TEAM_MODE) return !TEAM_TABS.includes(b.dataset.sh);
   if(b.dataset.sh==='sh-tprice') return true;
   if((b.dataset.sh==='sh-match'||b.dataset.sh==='sh-items'||b.dataset.sh==='sh-reg') && !secAllowed) return true;   // 보안탭(매칭·온라인 상품·제조사): 마스터만
@@ -7418,6 +7429,7 @@ function gotoTab(sh){
     const p=(SEL_ROW!=null&&P.find(x=>String(x.id)===SEL_ROW))||P.find(x=>x.id===pvCur)||P.find(x=>!isDeletedProd(x));
     gotoTab('sh-price'); if(p&&costAllowed) openDetail(p, sh==='sh-channel'?'ch':'pv'); return;
   }
+  if(tabBlocked(sh)){ console.warn(`[권한] ${sh} 은(는) 이 계정에서 볼 수 없어요 → ${TEAM_MODE?'단가표':'가격정책표'}`); sh=TEAM_MODE?'sh-tprice':'sh-price'; }
   const b=document.querySelector('.stab[data-sh="'+sh+'"]');
   if(b) activeGrp=b.dataset.grp;
   $$('.stab').forEach(x=>x.classList.toggle('on',x.dataset.sh===sh));
@@ -12618,7 +12630,19 @@ async function approveDraft(){
 async function rejectDraft(){ if(!isApprover()){ alert('반려는 상급자(마스터)만 가능합니다.'); return; } if(!confirm('이 개정안을 반려(폐기)할까요?'))return; draftKeep('반려'); draftDiscard(); await saveDraft(); refreshAll(); }
 async function appendHistory(rev){ try{ const d=await db.collection('product-meta').doc('pricing-history').get(); const arr=(d.exists&&Array.isArray(d.data().revisions))?d.data().revisions:[]; arr.push(rev); await db.collection('product-meta').doc('pricing-history').set({revisions:arr.slice(-500)}); }catch(e){ console.warn('[pricing-history] 저장 실패',e.code||e); } }
 /* ── 미리보기: 팀원(일반)/부마스터 화면으로 보기 ── */
-function setViewAs(mode){ VIEW_AS=mode||''; if(VIEW_AS)PREVIEW=false; recomputeSecAllowed(); recomputeCostAllowed(); recomputeDataAllowed(); refreshAll(); }
+function setViewAs(mode){ VIEW_AS=mode||''; if(VIEW_AS)PREVIEW=false; recomputeSecAllowed(); recomputeCostAllowed(); recomputeDataAllowed();
+  /* 보기 모드를 바꾸면 지금 화면을 그 역할로 다시 그림 · 못 보는 화면이면 가격정책표로 · 못 보는 화면의 이전 내용은 비움 (2026-12-02) */
+  clearHiddenScreens(); refreshAll();
+  const cur=(document.querySelector('#sheetwrap .sheet.on')||document.querySelector('.sheet.on')||{}).id||'';
+  if(cur&&tabBlocked(cur)) gotoTab(TEAM_MODE?'sh-tprice':'sh-price');
+  else if(cur==='sh-master'&&typeof renderMaster==='function') renderMaster();
+  else if(cur==='sh-vendors'&&typeof renderVendors==='function') renderVendors();
+  renderSide(); if(window.__appTabsPaint) window.__appTabsPaint();
+}
+function clearHiddenScreens(){
+  if(!pmAllowed()) ['#pmBody','#pmSum','#pmMeta','#pmFilters','#vdBody','#vdMeta'].forEach(q=>{ const e=$(q); if(e) e.innerHTML=''; });
+  if(!costAllowed){ const fb=$('#costFrameBox'); if(fb) fb.innerHTML=''; COST_KPI=null; }
+}
 function renderViewChrome(){
   const ctl=$('#viewAsCtl');
   if(ctl){
@@ -15833,6 +15857,7 @@ function pmFilter(rows){ const f=PMS.f, q=String(f.q||'').trim().toLowerCase();
     &&(PMS.only!=='bc'||r.bc!==PM_E.unm)&&(PMS.only!=='logi'||r.logiOn)); }
 const pmFmt=(v,n)=>typeof v==='number'?(n?Math.round(v).toLocaleString('ko-KR'):String(v)):String(v??'');   // 화면 = 원 단위(가격정책표와 같음) · 엑셀은 소수 그대로
 function renderMaster(){
+  if(!pmAllowed()){ clearHiddenScreens(); return; }   // 팀 전용·일반계정·팀원 보기 = 못 봄 (2026-12-02)
   const box=$('#pmBody'); if(!box) return;
   { const eo=$('#sh-master .pm-edit-only'); if(eo) eo.style.display=pmCanEdit()?'':'none'; }
   const seeCost=pmSeeCost();
@@ -15883,7 +15908,7 @@ const PM_LF=[['dimW','상품 가로','mm'],['dimD','상품 세로','mm'],['dimH'
 const pmSplit=s=>{ const m=String(s||'').split(/[×xX*]/).map(x=>x.trim()); return [m[0]||'',m[1]||'',m[2]||'']; };
 const pmJoin=(a,b,c)=>[a,b,c].every(x=>String(x).trim()==='')?'':[a,b,c].map(x=>String(x).trim()||'?').join('×');
 function pmEditOpen(k){
-  if(!pmCanEdit()) return;
+  if(!pmCanEdit()||!pmAllowed()) return;
   const p=P.find(x=>pKey(x)===k); if(!p) return; const lg=pmLogiOf(k), d=pmSplit(lg.dim), b=pmSplit(lg.box);
   const val={dimW:d[0],dimD:d[1],dimH:d[2],wt:lg.wt??'',boxW:b[0],boxD:b[1],boxH:b[2],inq:lg.inq??'',bwt:lg.bwt??''};
   let el=$('#pmDlg'); if(el) el.remove();
@@ -15927,6 +15952,7 @@ async function pmLogiSave(patch, via){
 /* 엑셀 양식 받기 / 올리기 (마스터·부마스터) — 칸에 값이 있는 것만 바꿈 · '지움' = 빈 값 */
 const PM_TPL=['제품키(고치지 마세요)','자체상품코드','브랜드','상품명','규격','상품 가로(mm)','상품 세로(mm)','상품 높이(mm)','상품 중량(g)','박스 가로(mm)','박스 세로(mm)','박스 높이(mm)','입수(개/박스)','박스 중량(kg)','비고'];
 function pmLogiTemplate(){
+  if(!pmAllowed()) return;
   const H=PM_TPL.map(h=>({v:h,s:1})), rows=P.filter(p=>!isDeletedProd(p)).map(p=>{ const k=pKey(p), lg=pmLogiOf(k), d=pmSplit(lg.dim), b=pmSplit(lg.box), nv=x=>x===''||x==null?'':(isFinite(+x)?+x:x);
     return [k, pcodeOf(p)||p.ghCode||'', pbrand(p).join('/'), p.name, p.spec||'', nv(d[0]),nv(d[1]),nv(d[2]),nv(lg.wt),nv(b[0]),nv(b[1]),nv(b[2]),nv(lg.inq),nv(lg.bwt), lg.memo||''].map(v=>({v,s:typeof v==='number'?2:0})); });
   const guide=[[{v:'규격·중량 넣기 양식 — 숫자만 · 칸이 빈 줄은 그대로 · 지우려면 그 칸에 \'지움\' · 제품키 칸은 고치지 마세요 (같은 제품 찾기용)',s:3}]];
@@ -16011,7 +16037,7 @@ function vdBuild(){
     .sort((a,b)=>(b.sale-a.sale)||(b.prods.length-a.prods.length)||a.name.localeCompare(b.name,'ko'));
 }
 function renderVendors(){
-  const box=$('#vdBody'); if(!box) return;
+  const box=$('#vdBody'); if(!box) return; if(!pmAllowed()){ clearHiddenScreens(); return; }
   if(!PMS.cards){ box.innerHTML='<div class="pm-load">분해원가 카드·노션 공급사 불러오는 중…</div>'; pmLoadCards().then(renderVendors); return; }
   const all=vdBuild(), q=VD.q.trim().toLowerCase(), list=all.filter(v=>(!q||[v.name,...v.alias,v.prodTxt,v.brands,v.type].some(s=>String(s).toLowerCase().includes(q)))&&(!VD.f||v.region===VD.f||v.type.includes(VD.f)));
   const real=pmSeeReal();
@@ -16157,6 +16183,7 @@ function pmCardPhoto(card){ return (card&&card.img)||''; }
 function pmRowPhoto(row){ if(!row) return ''; if(row.img) return row.img; const v=(window.PCC?PCC.vendorsOf(row):(row.vendors||[])).find(x=>x.vid===(row.sel||'A')); return (v&&v.img)||''; }   // 구성요소 줄 사진 · 없으면 적용 업체 사진
 function pmCell(v,kind){ if(typeof v==='number') return {v:Math.round(v*100)/100, s:kind==='dec'?8:2}; const s=String(v??''); return {v:s, s:s===PM_E.chk?4:kind==='wrap'?7:0}; }
 async function pmExportBook(){
+  if(!pmAllowed()){ uiToast('상품 마스터 엑셀은 마스터·부마스터만 받을 수 있어요','warn'); return; }
   try{
     const seeCost=pmSeeCost(), real=pmSeeReal();
     if(seeCost) await pmLoadCards();

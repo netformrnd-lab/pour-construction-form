@@ -7211,8 +7211,8 @@ $('#ibSend')&&$('#ibSend').addEventListener('click',sendInbound);
 /* ══════════ 제조사·제품·상품 등록 ══════════ */
 let activeGrp='price';
 /* 일반계정(원가 미열람)에 보이는 탭: 가격정책표(판매가) + 계정 관리만 */
-const GEN_TABS=['sh-price','sh-master','sh-access','sh-mkt','sh-mktlink','sh-mktpromo','sh-launch','sh-expiry'];   // 유통기한: 일반 팀원은 보기만(원가·폐기 손실·프로모션·올리기·연결 숨김)   // 출시 관리 목록은 원가 없이 모두에게(원가·마진·검토는 숨김)
-const TEAM_TABS=['sh-tprice','sh-master','sh-sales','sh-mktpromo','sh-mktlink','sh-mkt','sh-access'];
+const GEN_TABS=['sh-price','sh-access'];   // 팀원(일반계정): 가격정책표(판매가)만 + 계정 — 상품 마스터·매출·마케팅·재고·출시 전부 숨김 (2026-12-02 송희님: 원가·제조사·공급처는 어느 경우든 노출 금지)
+const TEAM_TABS=['sh-tprice','sh-access'];   // 실제 팀원 로그인: 팀용 단가표(판매가만) + 계정만
 function tabHidden(b){
   if(TEAM_MODE) return !TEAM_TABS.includes(b.dataset.sh);
   if(b.dataset.sh==='sh-tprice') return true;

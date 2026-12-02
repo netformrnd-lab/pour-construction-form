@@ -54,7 +54,7 @@
 - **빼기**(견적서): '뺀 파일'로 내려가고(기한 없음) [저장]하면 파일 보관에 휴지통 '표시'만 → 언제든 [되살리기] · 파일은 그대로 · 다른 카드가 같은 파일을 쓰면 표시 안 함
 - **사진**: 썸네일은 카드 안, 원본은 KV · 크게 보기 › [원본 보기]·[내려받기] · 바꾸거나 빼면 옛 사진은 카드 '뺀 것'에 남고 원본은 휴지통 표시만(파일 그대로)
 - **노션 파일**: 노션 파일 주소는 1시간짜리 임시 주소 → 서버가 노션 파일 서버에서 직접 받아 보관(브라우저 CORS 없음)
-  - 받는 주소: `https://file.notion.so` · `https://prod-files-secure.s3.<지역>.amazonaws.com` · `https://s3.<지역>.amazonaws.com/secure.notion-static.com/…` 만 (넘김(redirect)도 매번 검사) · 마스터만
+  - 받는 주소: `https://file.notion.so` · `https://file.notion.com` · `https://prod-files-secure(-지역 코드).s3.<지역>.amazonaws.com`(예: 서울 `prod-files-secure-apne2.s3.ap-northeast-2…` · 2026-12-02 추가) · `https://s3.<지역>.amazonaws.com/secure.notion-static.com/…` · `https://s3.<지역>.amazonaws.com/prod-files-secure(-지역 코드)/…` 만 (넘김(redirect)도 매번 검사 · 지역 코드 = 영문 2~6자 + 숫자 · `-evil` 같은 비슷한 이름은 막음) · 마스터만
   - `window.costImport.copyNotionFile({ quoteNotionId, name, url })` → `{ fileId, size, dedup }`
   - `applyNotion(payload)` 의 `quotes[].files[].url`(임시 주소)이 있으면 자동으로 복사해 그 견적의 📎 에 연결 · 임시 주소는 저장 안 함(노션 페이지 주소 + 보관 열쇠만) · 다음 동기화 때 같은 파일(주소의 ? 앞부분이 같음)은 다시 안 받음
   - 결과 `r.files = { copied, dedup, reused, skipped, failed, errors }` · 파일 보관이 꺼져 있으면 skipped(노션 링크만)

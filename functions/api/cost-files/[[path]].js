@@ -25,7 +25,7 @@
  *   · 역할 = 그 사람 토큰으로 Firestore config/access 를 읽어 보안 규칙과 같은 식으로 판정
  *       마스터 = 이메일 인증 + (masterEmail 또는 masterEmails) · 부마스터 = 이메일 인증 + subMasterEmails · 경영 열람 = 이메일 인증 + mgmtEmails
  *   · 파일 내용 첫 바이트로 종류 확인(PDF·JPEG·PNG·GIF·WebP·HEIC만) · 열쇠 = 내용의 SHA-256 (이름·경로를 사용자가 못 정함)
- *   · 노션 복사는 노션 파일 서버 주소만(https · file.notion.so · prod-files-secure.s3.*.amazonaws.com · s3.*.amazonaws.com/secure.notion-static.com/…)
+ *   · 노션 복사는 노션 파일 서버 주소만(https · file.notion.so · file.notion.com · prod-files-secure(-지역 코드 예: apne2).s3.*.amazonaws.com · s3.*.amazonaws.com/secure.notion-static.com/… · s3.*.amazonaws.com/prod-files-secure(-지역)/…)
  *     — 다른 주소로 넘기는(redirect) 것도 매번 같은 검사
  *
  * 설정 (Pages 프로젝트 pour-construction-form · 프로덕션·미리보기 둘 다)
@@ -235,16 +235,19 @@ async function store(kv, kind, buf, name, user) {
 function notionHostOk(u) {
   if (u.protocol !== 'https:' || u.username || u.password || (u.port && u.port !== '443')) return false;
   const h = u.hostname.toLowerCase();
-  if (h === 'file.notion.so' || h === 'secure.notion-static.com') return true;
-  if (/^prod-files-secure\.s3(\.[a-z0-9-]+)?\.amazonaws\.com$/.test(h)) return true;
-  if (/^s3([.-][a-z0-9-]+)?\.amazonaws\.com$/.test(h) && u.pathname.startsWith('/secure.notion-static.com/')) return true;
+  if (h === 'file.notion.so' || h === 'file.notion.com' || h === 'secure.notion-static.com') return true;
+  /* 노션 S3 버킷: prod-files-secure(미국) + 지역 꼬리표가 붙은 이름 prod-files-secure-apne2(서울) 등 (2026-12-02 · 서울 리전 노션 파일 복사 2건 실패)
+     꼬리표는 지역 코드 모양(영문 2~6자 + 숫자 1~2자)만 — prod-files-secure-evil 같은 비슷한 이름은 막음 */
+  const NB = 'prod-files-secure(-[a-z]{2,6}[0-9]{1,2})?';
+  if (new RegExp('^' + NB + '\\.s3([.-][a-z0-9-]+){0,2}\\.amazonaws\\.com$').test(h)) return true;                               // 버킷.s3.지역.amazonaws.com
+  if (/^s3([.-][a-z0-9-]+){0,2}\.amazonaws\.com$/.test(h) && (u.pathname.startsWith('/secure.notion-static.com/') || new RegExp('^/' + NB + '/').test(u.pathname))) return true;   // s3.지역.amazonaws.com/버킷/…
   return false;
 }
 async function fetchNotion(url0) {
   let url = url0;
   for (let hop = 0; hop < 4; hop++) {
     let u; try { u = new URL(url); } catch (e) { throw new HttpError(400, '노션 파일 주소가 올바르지 않아요'); }
-    if (!notionHostOk(u)) throw new HttpError(400, hop ? '노션 파일이 다른 주소로 넘어가요 (노션 파일 서버만 받아요)' : '노션 파일 서버 주소만 받을 수 있어요 (file.notion.so · prod-files-secure.s3…amazonaws.com)');
+    if (!notionHostOk(u)) throw new HttpError(400, hop ? '노션 파일이 다른 주소로 넘어가요 (노션 파일 서버만 받아요)' : '노션 파일 서버 주소만 받을 수 있어요 (file.notion.so · file.notion.com · prod-files-secure(-지역).s3…amazonaws.com)');
     const r = await fetch(u.toString(), { redirect: 'manual', headers: { 'User-Agent': 'pour-cost-files/1' } });
     if (r.status >= 300 && r.status < 400 && r.headers.get('Location')) { url = new URL(r.headers.get('Location'), u).toString(); continue; }
     if (r.status === 403 || r.status === 400) throw new HttpError(410, '노션 파일 주소가 만료됐어요 (1시간짜리) · 노션에서 다시 보내 주세요');

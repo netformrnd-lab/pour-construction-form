@@ -176,6 +176,16 @@ await ok("prod-files-secure.s3…amazonaws.com · file.notion.so → 견적서�
 await ok("file.notion.so → S3 로 넘김(redirect)은 따라감 · 다른 주소로 넘기면 400", async () => {
   assert.equal((await nc(T.owner, { url: "https://file.notion.so/f/to-s3/x.pdf" })).s, 200);
   const r = await nc(T.owner, { url: "https://file.notion.so/f/to-evil/x.pdf" }); assert.equal(r.s, 400); assert.ok(!notionHits.some((h) => h.startsWith("evil.example.com"))); });
+await ok("서울 리전 노션 파일(prod-files-secure-apne2.s3.ap-northeast-2…) · file.notion.com · s3 경로형 = 받음 · 비슷한 이름(-evil · securex · 뒤에 .evil.com) = 400 (2026-12-02)", async () => {
+  for (const u of ["https://prod-files-secure-apne2.s3.ap-northeast-2.amazonaws.com/ws-1/file-2/" + encodeURIComponent("견적.pdf") + "?X-Amz-Signature=x",
+    "https://file.notion.com/f/f/space/file-3/a.pdf?id=3", "https://s3.ap-northeast-2.amazonaws.com/prod-files-secure-apne2/ws-1/file-4/a.pdf"]) {
+    const r = await nc(T.owner, { quoteNotionId: "q-apne2", url: u }); assert.equal(r.s, 200, u + " " + JSON.stringify(r.d)); assert.match(r.d.fileId, /^quote\/[0-9a-f]{64}\.pdf$/); }
+  const before = notionHits.length;
+  for (const u of ["https://prod-files-secure-evil.s3.ap-northeast-2.amazonaws.com/a.pdf", "https://prod-files-securex.s3.ap-northeast-2.amazonaws.com/a.pdf",
+    "https://prod-files-secure-apne2.s3.ap-northeast-2.amazonaws.com.evil.com/a.pdf", "http://prod-files-secure-apne2.s3.ap-northeast-2.amazonaws.com/a.pdf",
+    "https://s3.ap-northeast-2.amazonaws.com/other-bucket/a.pdf", "https://file.notion.com.evil.com/a.pdf"])
+    assert.equal((await nc(T.owner, { url: u })).s, 400, u);
+  assert.equal(notionHits.length, before); });
 await ok("노션 파일 서버가 아닌 주소 · http · 다른 버킷 = 400 (받으러 가지도 않음)", async () => {
   const before = notionHits.length;
   for (const u of ["https://evil.example.com/a.pdf", "http://file.notion.so/a.pdf", "https://other-bucket.s3.us-west-2.amazonaws.com/a.pdf", "https://s3.us-west-2.amazonaws.com/other/a.pdf", "https://file.notion.so.evil.com/a.pdf", "https://user:pw@file.notion.so/a.pdf"])

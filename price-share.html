@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#107C41">
+<title>POUR 판매가 단가표 · 팀원용</title>
+<link rel="icon" type="image/png" sizes="192x192" href="icons/pour-dash-192.png">
+<!--
+  팀원용 판매가 단가표 (2026-12-02 송희님 5) — 로그인 없이 읽기 전용
+  · 주소: price-share.html#t=<긴 무작위 열쇠> — 마스터가 가격·마진 대시보드 › 가격정책표 › [🔗 팀원용 링크]에서 만들고 새로 고침
+  · 데이터: /api/price-share/view (functions/api/price-share) — 판매가만 (원가·마진·제조사·공급처·메모 없음 · 서버가 정해 둔 칸만 보관)
+  · 새로 고치면 옛 링크는 '바뀌었어요' 안내만
+-->
+<style>
+:root{--g:#107C41;--gd:#0B5C30;--gdeep:#0A4A27;--gl:#E3EDE6;--sel:#CDE8D8;--grid:#D5D9DE;--head:#F3F5F7;--ink:#1F2733;--soft:#5A6572;--faint:#8A94A0;--blue:#1B6AC9;--amber:#B45309;--mono:'D2Coding','Consolas','SF Mono',monospace}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%}
+body{font-family:'Pretendard','Malgun Gothic','Apple SD Gothic Neo','Segoe UI',sans-serif;background:#EDEFF2;color:var(--ink);font-size:13px;display:flex;flex-direction:column}
+button{font-family:inherit;cursor:pointer}
+header{background:linear-gradient(180deg,var(--g),var(--gd));color:#fff;padding:12px 16px 10px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header .t b{font-size:16px;letter-spacing:-.3px;display:block}
+header .t span{font-size:11.5px;opacity:.85}
+header .xl{margin-left:auto;background:#fff;color:var(--gd);border:0;border-radius:6px;padding:8px 14px;font-weight:800;font-size:13px}
+.bar{background:#fff;border-bottom:1px solid var(--grid);padding:8px 12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.seg{display:inline-flex;border:1px solid var(--grid);border-radius:8px;overflow:hidden;background:#F6F8F9}
+.seg button{border:0;background:none;padding:7px 12px;font-size:12.5px;font-weight:700;color:var(--soft);min-height:36px}
+.seg button.on{background:var(--g);color:#fff}
+.seg button .n{font-size:10.5px;font-weight:600;opacity:.8;margin-left:3px}
+.q{flex:1 1 200px;min-width:160px;border:1px solid var(--grid);border-radius:8px;padding:8px 10px;font-size:13px;min-height:36px}
+.cnt{font-size:12px;color:var(--soft)}
+.wrap{flex:1 1 auto;overflow:auto;background:#fff;-webkit-overflow-scrolling:touch}
+table{border-collapse:separate;border-spacing:0;width:max-content;min-width:100%;font-variant-numeric:tabular-nums}
+th,td{border-right:1px solid var(--grid);border-bottom:1px solid var(--grid);padding:0 8px;height:30px;font-size:12.5px;white-space:nowrap;background:#fff}
+thead th{position:sticky;top:0;z-index:5;background:var(--head);font-size:11.5px;font-weight:700;color:var(--soft);text-align:center}
+thead tr.g th.grp{height:22px;background:var(--gl);color:var(--gd);font-family:var(--mono);font-weight:800;font-size:11.5px}
+thead tr.g th.grp.empty{background:var(--head)}
+thead tr.s th{top:var(--g1h,23px);line-height:1.15;padding-top:4px;padding-bottom:4px;white-space:normal;min-width:82px;max-width:118px}
+thead th.nm{position:sticky;left:0;z-index:7;text-align:left;min-width:190px}
+td.nm{position:sticky;left:0;z-index:3;min-width:190px;max-width:280px;white-space:normal;line-height:1.3;padding-top:4px;padding-bottom:4px;box-shadow:2px 0 0 var(--grid)}
+td.nm b{font-weight:600}
+td.nm .sp{font-size:11px;color:var(--faint)}
+td.nm .pc{font-size:10.5px;color:var(--faint);font-family:var(--mono);margin-left:4px}
+td.nm .set{font-size:10px;color:var(--gd);font-weight:700;margin-left:4px}
+td.n{text-align:right}
+td.vb,th.vb{background:var(--sel)}
+td.dim{color:var(--faint);text-align:center}
+tr.c1 td{background:var(--gdeep);color:#fff;font-weight:800;height:26px}
+tr.c2 td{background:var(--g);color:#fff;font-weight:700;height:24px;font-size:12px}
+tr.c1 td span,tr.c2 td span{position:sticky;left:8px}
+.vat{font-size:10px;font-weight:800;margin-left:2px}
+.vat.inc{color:var(--blue)}.vat.ex{color:var(--gd)}.vat.zero{color:#7C3AED}.vat.na{color:var(--amber)}
+.foot{background:#fff;border-top:1px solid var(--grid);padding:7px 12px;font-size:11.5px;color:var(--soft);line-height:1.6}
+.foot summary{cursor:pointer;list-style:none}.foot summary::-webkit-details-marker{display:none}.foot summary u{color:var(--gd);margin-left:4px}
+.msg{margin:40px auto;max-width:420px;background:#fff;border-radius:12px;padding:26px 20px;text-align:center;box-shadow:0 6px 24px rgba(0,0,0,.08)}
+.msg h2{font-size:17px;margin:8px 0}
+.msg p{color:var(--soft);line-height:1.6}
+@media(max-width:700px){
+  header{padding:10px 12px 8px}
+  header .t b{font-size:15px}
+  header .xl{padding:8px 11px;font-size:12px}
+  .bar{padding:8px}
+  .seg button{padding:7px 9px;font-size:12px}
+  th,td{padding:0 6px;font-size:12px}
+  thead th.nm,td.nm{min-width:128px;max-width:128px;width:128px}
+  thead tr.s th{min-width:76px}
+}
+</style>
+</head>
+<body>
+<header><div class="t"><b>💰 POUR 판매가 단가표</b><span id="sub">팀원용 · 판매가만 · 읽기 전용</span></div><button class="xl" id="xl" type="button" hidden>⬇ 엑셀 받기</button></header>
+<div class="bar" id="bar" hidden>
+  <div class="seg" id="brands"></div>
+  <input class="q" id="q" type="search" placeholder="🔍 찾기 (상품명·규격·코드)" autocomplete="off">
+  <span class="cnt" id="cnt"></span>
+</div>
+<div class="wrap" id="wrap"><div class="msg" id="msg"><div style="font-size:40px">⏳</div><h2>단가표를 불러오는 중…</h2></div></div>
+<div class="foot" id="foot" hidden></div>
+<script>
+'use strict';
+const $=s=>document.querySelector(s);
+const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const won=v=>v==null||!isFinite(v)?'—':Math.round(v).toLocaleString('ko-KR');
+const VS={ex:'V-',inc:'V+',zero:'영세','':'V?'}, VN={ex:'부가세 별도',inc:'부가세 포함',zero:'영세율','':'부가세 미지정'};
+const vatTag=v=>`<span class="vat ${v||'na'}" title="${VN[v||'']}">(${VS[v||'']})</span>`;
+let D=null, BR='', Q='';
+function fail(icon,title,text){ $('#wrap').innerHTML=`<div class="msg"><div style="font-size:40px">${icon}</div><h2>${esc(title)}</h2><p>${esc(text)}</p></div>`; }
+async function load(){
+  const t=(new URLSearchParams(location.hash.slice(1))).get('t')||'';
+  if(!/^[A-Za-z0-9_-]{43}$/.test(t)){ fail('🔗','링크 주소가 올바르지 않아요','받은 링크 전체(# 뒤까지)를 다시 열어 주세요.'); return; }
+  let r, j;
+  try{ r=await fetch('/api/price-share/view',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({t}),cache:'no-store'}); j=await r.json(); }
+  catch(e){ console.error('[단가표] 불러오기 실패',e); fail('📶','단가표를 불러오지 못했어요','인터넷 연결을 확인하고 새로고침해 주세요.'); return; }
+  if(!r.ok||!j||!Array.isArray(j.products)){ const gone=r.status===410;
+    fail(gone?'🔄':'⚠️', gone?'이 링크는 바뀌었어요':'단가표를 열 수 없어요', (j&&j.error)||(gone?'마스터에게 새 링크를 받아 주세요.':'잠시 뒤 다시 열어 주세요.')); return; }
+  D=j; console.log(`[단가표] 제품 ${D.products.length}개 · 채널 ${D.channels.length}개 · ${D.at}`);
+  const at=new Date(D.at); $('#sub').textContent=`팀원용 · 판매가만 · ${isNaN(at)?'':at.toLocaleString('ko-KR',{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'})+' 발행'}`;
+  const saved=sessionStorage.getItem('ps-brand'); BR=saved!=null&&(saved===''||(D.brands||[]).includes(saved))?saved:((D.brands||[])[0]||'');
+  $('#bar').hidden=false; $('#xl').hidden=false; $('#foot').hidden=false; render();
+}
+const prodsOf=b=>D.products.filter(p=>!b||(p.b||[]).includes(b));
+const chansOf=b=>D.channels.filter(c=>!b||(c.brands||[]).includes(b));
+function view(){
+  const chs=chansOf(BR), q=Q.trim().toLowerCase();
+  const list=prodsOf(BR).filter(p=>!q||`${p.name} ${p.spec} ${p.pc}`.toLowerCase().includes(q));
+  return {chs,list};
+}
+function headRows(chs){   // 1줄 = 화면 코드 묶음(같은 코드 합침) · 2줄 = 채널명(V±) · 업체단가는 두 줄 한 칸
+  let g='', s='';
+  for(let i=0;i<chs.length;){ const c=chs[i];
+    if(c.kind==='vbase'){ g+=`<th class="vb" rowspan="2">${esc(c.name)}${vatTag(c.vat)}</th>`; i++; continue; }
+    let n=1; while(c.code&&i+n<chs.length&&chs[i+n].kind!=='vbase'&&chs[i+n].code===c.code) n++;
+    g+=`<th class="grp${c.code?'':' empty'}"${n>1?` colspan="${n}"`:''}>${esc(c.code)}</th>`;
+    for(let k=0;k<n;k++){ const x=chs[i+k]; s+=`<th>${esc(x.name)}${vatTag(x.vat)}</th>`; }
+    i+=n; }
+  return {g,s};
+}
+function render(){
+  const tabs=[...(D.brands||[]).map(b=>[b,b]),['','전체']];
+  $('#brands').innerHTML=tabs.map(([v,l])=>`<button type="button" data-b="${esc(v)}" class="${v===BR?'on':''}">${esc(l)}<span class="n">${prodsOf(v).length}</span></button>`).join('');
+  const {chs,list}=view(), h=headRows(chs), N=1+chs.length;
+  let body='', l1=null, l2=null;
+  list.forEach(p=>{
+    if(!Q.trim()){ if(p.l1!==l1){ l1=p.l1; l2=null; body+=`<tr class="c1"><td colspan="${N}"><span>▣ ${esc(p.l1||'미분류')}</span></td></tr>`; }
+      if(p.l2!==l2){ l2=p.l2; body+=`<tr class="c2"><td colspan="${N}"><span>▸ ${esc(p.l2||'중분류 없음')}</span></td></tr>`; } }
+    body+=`<tr><td class="nm"><b>${esc(p.name)}</b>${p.set?'<span class="set">세트</span>':''}<div><span class="sp">${esc(p.spec)}</span>${p.pc?`<span class="pc">${esc(p.pc)}</span>`:''}</div></td>`
+      +chs.map(c=>{ const v=p.pr&&p.pr[c.uid]; return v==null?`<td class="dim${c.kind==='vbase'?' vb':''}">—</td>`:`<td class="n${c.kind==='vbase'?' vb':''}">${won(v)}</td>`; }).join('')+'</tr>';
+  });
+  if(!list.length) body=`<tr><td colspan="${N}" style="padding:22px;text-align:center;color:var(--faint)">찾는 제품이 없어요</td></tr>`;
+  $('#wrap').innerHTML=`<table><thead><tr class="g"><th class="nm" rowspan="2">상품명 <span style="font-weight:500;color:var(--faint)">· 규격 · 코드</span></th>${h.g}</tr><tr class="s">${h.s}</tr></thead><tbody>${body}</tbody></table>`;
+  const g1=$('#wrap thead tr.g th.grp'); if(g1) $('#wrap table').style.setProperty('--g1h', g1.offsetHeight+'px');
+  $('#cnt').textContent=`${list.length}개 · 채널 ${chs.filter(c=>c.kind!=='vbase').length}개`;
+  $('#foot').innerHTML=`<details><summary>판매가만 (원가·마진 없음) · <b>(V-)</b> 부가세 별도 · <b>(V+)</b> 부가세 포함 <u>자세히</u></summary><div>· ${esc(vatNote(chs))}<br>· 판매중 제품만 · 가격이 바뀌면 마스터가 새 링크를 보내요</div></details>`;
+}
+function vatNote(chs){ const g={ex:[],inc:[],zero:[],'':[]}; chs.forEach(c=>g[c.vat||''].push(c.name));
+  return '부가세: '+[['ex','별도(V-)'],['inc','포함(V+)'],['zero','영세율'],['','미지정(V?)']].filter(([k])=>g[k].length).map(([k,l])=>`${l} = ${g[k].join('·')}`).join(' / '); }
+$('#brands').addEventListener('click',e=>{ const b=e.target.closest('[data-b]'); if(!b) return; BR=b.dataset.b; try{ sessionStorage.setItem('ps-brand',BR); }catch(x){} render(); });
+let qt=null; $('#q').addEventListener('input',e=>{ clearTimeout(qt); qt=setTimeout(()=>{ Q=e.target.value; render(); },150); });
+/* ── 엑셀 받기 (화면과 같은 내용 · 외부 라이브러리 없음 · .xlsx) ── */
+const _ct=(()=>{ const t=new Uint32Array(256); for(let n=0;n<256;n++){ let c=n; for(let k=0;k<8;k++) c=(c&1)?(0xEDB88320^(c>>>1)):(c>>>1); t[n]=c>>>0; } return t; })();
+const crc32=b=>{ let c=0xFFFFFFFF; for(let i=0;i<b.length;i++) c=_ct[(c^b[i])&0xFF]^(c>>>8); return (c^0xFFFFFFFF)>>>0; };
+function zip(files){ const parts=[], cen=[]; let off=0; const u16=v=>[v&255,(v>>8)&255], u32=v=>[v&255,(v>>8)&255,(v>>16)&255,(v>>24)&255], enc=new TextEncoder();
+  files.forEach(f=>{ const nm=enc.encode(f.name), crc=crc32(f.data), n=f.data.length;
+    const lh=new Uint8Array([...u32(0x04034b50),...u16(20),...u16(0x0800),...u16(0),...u16(0),...u16(0),...u32(crc),...u32(n),...u32(n),...u16(nm.length),...u16(0)]);
+    parts.push(lh,nm,f.data); cen.push(new Uint8Array([...u32(0x02014b50),...u16(20),...u16(20),...u16(0x0800),...u16(0),...u16(0),...u16(0),...u32(crc),...u32(n),...u32(n),...u16(nm.length),...u16(0),...u16(0),...u16(0),...u16(0),...u32(0),...u32(off)]),nm);
+    off+=lh.length+nm.length+n; });
+  let cl=0; cen.forEach(c=>cl+=c.length);
+  const all=[...parts,...cen,new Uint8Array([...u32(0x06054b50),...u16(0),...u16(0),...u16(files.length),...u16(files.length),...u32(cl),...u32(off),...u16(0)])];
+  let t=0; all.forEach(a=>t+=a.length); const out=new Uint8Array(t); let p=0; all.forEach(a=>{ out.set(a,p); p+=a.length; }); return out; }
+const xe=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c])).replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g,'');
+const col=i=>{ let s=''; i++; while(i>0){ const m=(i-1)%26; s=String.fromCharCode(65+m)+s; i=(i-m-1)/26; } return s; };
+function xlsx(rows,widths,merges){
+  const E=s=>new TextEncoder().encode(s);
+  const body=rows.map((r,ri)=>`<row r="${ri+1}">${r.map((c,ci)=>{ if(c==null||c==='') return ''; const o=typeof c==='object'?c:{v:c}, ref=col(ci)+(ri+1), st=o.s?` s="${o.s}"`:'';
+    return typeof o.v==='number'&&isFinite(o.v)?`<c r="${ref}"${st}><v>${o.v}</v></c>`:`<c r="${ref}"${st} t="inlineStr"><is><t xml:space="preserve">${xe(o.v)}</t></is></c>`; }).join('')}</row>`).join('');
+  const sheet=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane xSplit="3" ySplit="6" topLeftCell="D7" activePane="bottomRight" state="frozen"/></sheetView></sheetViews><cols>${widths.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${body}</sheetData>${merges.length?`<mergeCells count="${merges.length}">${merges.map(m=>`<mergeCell ref="${m}"/>`).join('')}</mergeCells>`:''}</worksheet>`;
+  const styles=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0"/></numFmts><fonts count="4"><font><sz val="11"/><name val="맑은 고딕"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="맑은 고딕"/></font><font><b/><sz val="14"/><name val="맑은 고딕"/></font><font><b/><sz val="11"/><name val="맑은 고딕"/></font></fonts><fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF107C41"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE3EDE6"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FFBFC7CF"/></left><right style="thin"><color rgb="FFBFC7CF"/></right><top style="thin"><color rgb="FFBFC7CF"/></top><bottom style="thin"><color rgb="FFBFC7CF"/></bottom><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="5"><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1"/><xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf><xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"/><xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="0" fontId="3" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/></cellXfs></styleSheet>`;
+  const files=[
+    {name:'[Content_Types].xml',data:E(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`)},
+    {name:'_rels/.rels',data:E(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`)},
+    {name:'xl/workbook.xml',data:E(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="단가표" sheetId="1" r:id="rId1"/></sheets></workbook>`)},
+    {name:'xl/_rels/workbook.xml.rels',data:E(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`)},
+    {name:'xl/styles.xml',data:E(styles)},{name:'xl/worksheets/sheet1.xml',data:E(sheet)}];
+  return new Blob([zip(files)],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+}
+$('#xl').addEventListener('click',()=>{
+  if(!D) return;
+  const {chs,list}=view(), N=3+chs.length, last=col(N-1), rows=[], merges=[];
+  const span=(t,s)=>{ merges.push(`A${rows.length+1}:${last}${rows.length+1}`); rows.push([{v:t,s}]); };
+  const at=new Date(D.at), ymd=isNaN(at)?'':`${at.getFullYear()}.${String(at.getMonth()+1).padStart(2,'0')}.${String(at.getDate()).padStart(2,'0')}`;
+  span(`POUR 판매가 단가표 · ${BR||'전체'} (팀원용 · 판매가만)`,3);
+  span(`${ymd} 발행 · ${list.length}개 제품 · 원가·마진 없음`,0);
+  span(vatNote(chs)+' — (V-) 부가세 별도 · (V+) 부가세 포함',0);
+  rows.push([]);
+  // 머리 2줄: 화면 코드 묶음 / 채널명(V±)
+  const g=[{v:'상품명',s:1},{v:'규격',s:1},{v:'자체상품코드',s:1}], s=[{v:'',s:1},{v:'',s:1},{v:'',s:1}], r1=rows.length+1;
+  ['A','B','C'].forEach(c=>merges.push(`${c}${r1}:${c}${r1+1}`));
+  for(let i=0;i<chs.length;){ const c=chs[i];
+    if(c.kind==='vbase'){ g.push({v:c.name+`(${VS[c.vat||'']})`,s:1}); s.push({v:'',s:1}); merges.push(`${col(3+i)}${r1}:${col(3+i)}${r1+1}`); i++; continue; }
+    let n=1; while(c.code&&i+n<chs.length&&chs[i+n].kind!=='vbase'&&chs[i+n].code===c.code) n++;
+    for(let k=0;k<n;k++){ g.push({v:k?'':c.code,s:1}); s.push({v:chs[i+k].name+`(${VS[chs[i+k].vat||'']})`,s:1}); }
+    if(n>1) merges.push(`${col(3+i)}${r1}:${col(3+i+n-1)}${r1}`);
+    i+=n; }
+  rows.push(g,s);
+  let l1=null,l2=null;
+  list.forEach(p=>{ if(p.l1!==l1){ l1=p.l1; l2=null; span('▣ '+(p.l1||'미분류'),4); } if(p.l2!==l2){ l2=p.l2; span('▸ '+(p.l2||'중분류 없음'),4); }
+    rows.push([{v:p.name+(p.set?' (세트)':''),s:0},{v:p.spec||'',s:0},{v:p.pc||'',s:0},...chs.map(c=>{ const v=p.pr&&p.pr[c.uid]; return v==null?{v:'—',s:0}:{v,s:2}; })]); });
+  const blob=xlsx(rows,[34,12,14,...chs.map(()=>12)],merges);
+  const a=document.createElement('a'), u=URL.createObjectURL(blob); a.href=u; a.download=`POUR_판매가_단가표_${(BR||'전체').replace(/[\\/:*?"<>|\s]/g,'')}_${ymd.replace(/\./g,'')}.xlsx`;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u),4000);
+});
+window.addEventListener('hashchange',()=>location.reload());
+load();
+</script>
+</body>
+</html>

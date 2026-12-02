@@ -132,8 +132,15 @@ table.grid thead th{
    툴바 높이만큼 내려와 데이터 줄 한가운데에 떠 있었다. */
 #priceGrid thead th{ position:sticky; top:var(--toolh,49px); z-index:18 }
 #priceGrid thead th.frz{ z-index:26 }   /* 고정 열 머리칸은 가격 머리칸보다 위 */   /* 스크롤 시 본문(고정 열 z16·분류줄)보다 위 */
-#priceGrid thead tr.chgrp th{top:49px;height:24px;background:#E7ECEF;color:var(--ink);font-size:11px}
-#priceGrid thead tr.chsub th{top:73px}
+/* 머리 2줄 (2026-12-02): 1줄 = 화면 코드 묶음(P1~P4) · 2줄 = 채널명(V±) — 2줄 높이(--grph)는 그린 뒤 재서 넣음 */
+#priceGrid thead tr.chgrp th.chgrp-c{height:22px;background:#E3EDE6;color:var(--xl-green-dark);font-size:11.5px;font-weight:800;font-family:var(--mono);letter-spacing:.3px;border-bottom:1px solid #C9D6CD}
+#priceGrid thead tr.chgrp th.chgrp-c.empty{background:var(--xl-head)}
+#priceGrid thead tr.chsub th{top:calc(var(--toolh,49px) + var(--grph,23px))}
+#priceGrid th.frz-cost .chn{display:block}
+#priceGrid th.frz-cost .chc{display:block;font-size:9.5px;color:var(--ink-faint);font-weight:500;margin-top:1px}
+.vatg{font-size:10px;font-weight:700;margin-left:2px;letter-spacing:-.2px;color:var(--ink-faint)}
+.vatg.vat-inc{color:#1B6AC9}.vatg.vat-ex{color:var(--xl-green-dark)}.vatg.vat-zero{color:#7C3AED}.vatg.vat-na{color:var(--amber)}
+i.vatq{font-style:normal;font-weight:800;color:var(--amber);margin-left:1px}
 table.grid thead tr.chgrp th{height:24px;background:#E7ECEF;color:var(--ink);font-size:11px}
 td.num,th.num{text-align:right}
 td.name{min-width:220px;font-weight:500}
@@ -993,6 +1000,9 @@ body.ui-modal #uiBack{display:block;animation:uiFade .15s ease}
 /* PC에서도 입력 창(행사·링크 만들기·신제품 검토)이 열려 있으면 떠 있는 버튼을 숨긴다 */
 /* 창·패널이 열려 있거나 폰에서 입력 중이면 떠 있는 버튼(💬 AI · fx 계산기)을 숨긴다 (판단: fabSync) */
 body.fab-hide :is(#daiFab,#calcFab){display:none!important}
+/* 2026-12-02 송희님 1): 오른쪽 아래 떠 있는 'AI 챗봇'·'ƒx 계산기' 버튼은 모든 화면에서 숨김 (기능 코드는 그대로 · 다시 보이려면 이 줄만 빼면 됨) */
+:is(#daiFab,#calcFab){display:none!important}
+#appTabs button.ai{display:none!important}   /* 폰 아래 탭 가운데 💬 AI 도 같은 챗봇 입구 → 같이 숨김 (2026-12-02) */
 @media(max-width:700px){
   body.kb-open :is(#daiFab,#calcFab){display:none!important}
   #daiFab{padding:11px 13px!important}
@@ -1140,7 +1150,7 @@ body.fab-hide :is(#daiFab,#calcFab){display:none!important}
   #sh-price .toolrow>.ttl{display:none!important}
   #pzFilt{display:inline-flex;align-items:center;gap:4px;flex:0 0 auto;min-height:40px;max-width:52%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
   #pzFilt b{font-weight:800;color:var(--xl-green-dark);overflow:hidden;text-overflow:ellipsis}
-  #sh-price .toolrow:not(.flt-open)>:is(#catSel,#brandSeg,#statusSeg,#viewSeg,#btnAddProd,#btnDeal,#btnPsXl,#btnProbOnly,#btnViewCfg,#trTools,#btnPriceInfo){display:none!important}
+  #sh-price .toolrow:not(.flt-open)>:is(#catSel,#brandSeg,#statusSeg,#viewSeg,#btnAddProd,#btnDeal,#btnPsXl,#btnShareLink,#btnProbOnly,#btnViewCfg,#trTools,#btnPriceInfo){display:none!important}
   #sh-price .toolrow .findbox{flex:1 1 0!important;min-width:0}
   #sh-price .toolrow.flt-open #pzFilt{background:#E8F5EE;border-color:var(--xl-green)}
   /* 행 정보: 아래에서 올라오는 시트 */
@@ -2217,6 +2227,7 @@ table.pm-tbl .pm-src{font-size:10.5px;font-weight:400;color:#8A94A0}   /* (분�
       <button class="tbtn" id="btnProbOnly" title="원가 없음 · 역마진 · 가격역전인 제품만">🔎 문제만 보기</button>
       <button class="tbtn" id="btnViewCfg" title="보일 열(자체상품코드·공급업체·바코드)과 가격 칸(채널) 고르기 — 내 계정에만 저장">▦ 열·채널 설정</button>
       <button class="tbtn" id="btnPsXl" title="거래처 배포용 단가표 엑셀 — 브랜드·제품(화면·체크·전체)·상태 골라서 받기 · 원가 없음">📥 단가표 엑셀<b id="psChkN" style="font-weight:700;color:var(--xl-green-dark)"></b></button>
+      <button class="tbtn" id="btnShareLink" style="display:none" title="팀원용 판매가 링크 — 로그인 없이 보는 읽기 전용 단가표 (판매가만 · 원가·마진·제조사 없음)">🔗 팀원용 링크</button>
             <div class="tr-tools" id="trTools"><button type="button" class="tbtn tr-tbtn" id="btnTools">도구 ▾</button><div class="tr-menu" id="toolMenu">
         <button class="tbtn" title="엑셀 양식 받기 · 작성한 파일 올리기(단가 반영은 이 안에서) · 단가표·판매가 내려받기" id="btnCsv">📊 엑셀 받기·올리기</button>
         <button class="tbtn" id="btnPcode" style="display:none" title="POUR스토어 자체상품코드(옵션 단위) 보기·수정·내보내기 — 오픈마켓 판매자관리코드에 넣는 값입니다">🏷 자체상품코드</button>
@@ -2240,7 +2251,7 @@ table.pm-tbl .pm-src{font-size:10.5px;font-weight:400;color:#8A94A0}   /* (분�
       </div>
       <button type="button" class="tbtn tr-info" id="btnPriceInfo" title="사용법">ⓘ</button>
       <div id="rowInfo" hidden></div>
-      <span class="hint" id="priceHint" hidden>업체단가·자사몰정가·알리바바: 더블클릭 수정 (Enter 확정) · 총판~쿠팡: 자동계산 · 원가: 제품 수정(✏️)<span id="twinNote"></span></span>
+      <span class="hint" id="priceHint" hidden>업체단가·정가(자사몰): 더블클릭 수정 (Enter 확정) · P2~P4 사다리 채널: 자동계산 · 원가: 제품 수정(✏️)<br><b>부가세 기준</b>: 원가·업체단가 = 별도(V-) · 판매가 = 채널마다 (V+) 포함 / (V-) 별도 · 마진 = 부가세 뺀 판매가 − 원가 (V+ 채널만 ÷1.1 · (V?) 미지정은 판매가 그대로) · 머리 1줄 = 화면 코드(P1~P4) — 설정 › 채널·브랜드에서 바꿈<span id="twinNote"></span></span>
     </div>
     <div id="pricingBanner"></div>
     <table class="grid" id="priceGrid"></table>
@@ -2274,6 +2285,7 @@ table.pm-tbl .pm-src{font-size:10.5px;font-weight:400;color:#8A94A0}   /* (분�
           <p class="footnote">"가격열 표시"를 켜면 가격정책표·채널분석·손익 시트에 해당 채널 열이 즉시 생기고, 제품별 공급가를 입력할 수 있습니다.</p>
         </div>
       </div>
+      <div id="vatCheckBox"></div>
       <div id="chGroups"></div>
       <p class="footnote">· <span class="pill g">정가 기준</span> = 소비자가 기준(채널 마진·이익배분 계산의 100%), <span class="pill a">MOQ 하한</span> = 수량구간 할인의 하한가. 역할은 각 행의 "역할" 선택으로 옮길 수 있습니다.<br>· 채널을 삭제하면 그 채널에 입력된 제품별 가격도 함께 삭제됩니다. "채널 설정 저장"을 눌러야 브라우저에 유지됩니다.</p>
     </div>
@@ -3709,12 +3721,25 @@ table.pm-tbl .pm-src{font-size:10.5px;font-weight:400;color:#8A94A0}   /* (분�
   //  판매가 = (원가+물류비) ÷ ( ((1−할인) − 마진율) ÷ 1.1 − (1−할인) × 수수료 )
   //  → 마진율 = (1−할인) − 1.1 × ( (원가+물류비) ÷ 판매가 + (1−할인) × 수수료 )
   //  → 마진액 = 판매가 × 마진율 ÷ 1.1  (= 판매가÷1.1×(1−할인) − 판매가×(1−할인)×수수료 − 원가 − 물류비)
-  //  가격정책표 방식 = (판매가 − 원가) ÷ 판매가   · 계산기 화면은 할인 0 (넣은 판매가 = 실제 판매가)
+  //  가격정책표 방식 = (부가세 뺀 판매가 − 원가) ÷ 부가세 뺀 판매가   · 계산기 화면은 할인 0 (넣은 판매가 = 실제 판매가)
+  //  o.vat = 채널 부가세 기준 (2026-12-02 송희님) — 'ex' 별도 · 'zero' 영세율 · '' 미지정(가격정책표처럼 판매가 그대로)이면 ÷1.1 안 함 · 'inc' 포함 · 안 넘기면(직접 입력) 예전처럼 포함
   function marginCalc(o) {
     const P = z(o.price), d = z(o.disc), f = z(o.fee), C = z(o.cost), L = z(o.logi);
     if (!(P > 0)) return null;
-    const rate = (1 - d) - 1.1 * ((C + L) / P + (1 - d) * f);
-    return { rate, amt: (P * rate) / 1.1, ptRate: (P - C) / P, ptAmt: P - C };
+    const k = o.vat === "ex" || o.vat === "zero" || o.vat === "" ? 1 : 1.1, n = P / k;
+    const rate = (1 - d) - k * ((C + L) / P + (1 - d) * f);
+    return { rate, amt: (P * rate) / k, ptRate: (n - C) / n, ptAmt: n - C, net: n, vat: k > 1 ? "inc" : o.vat };
+  }
+  // ── 부가세 기준 하나로 (2026-12-02 송희님 · 회사 손익 판단 기준) ──
+  //  원가(업체 견적·매입원가·완제품 원가) = 늘 부가세 별도 · 판매가 = 채널 기준(ex 별도 · inc 포함 · zero 영세율 · '' 미지정)
+  //  마진 = 부가세 뺀 판매가 − 원가(별도) · 마진율 = 마진 ÷ 부가세 뺀 판매가 · 포함 채널만 판매가 ÷ 1.1 · 미지정은 판매가 그대로(화면에 '?')
+  const VAT_BASIS = [["ex", "별도"], ["inc", "포함"], ["zero", "영세율"], ["", "미지정"]];
+  const vatName = (v) => (VAT_BASIS.find((x) => x[0] === (v || "")) || VAT_BASIS[3])[1];
+  function vatNet(price, vat) { const p = typeof price === "number" ? price : num(price); if (p == null || !isFinite(p)) return null; return vat === "inc" ? p / 1.1 : p; }
+  function vatMargin(price, cost, vat) {
+    const n = vatNet(price, vat), c = typeof cost === "number" ? cost : num(cost);
+    if (n == null || c == null || !isFinite(c)) return null;
+    const amt = n - c; return { net: n, amt, rate: n ? amt / n : null, vat: vat || "" };
   }
 
   // ── 엑셀 v7 품목 시트 읽기 (aoa = 시트를 2차원 배열로 · 0부터 셈) ──
@@ -3985,7 +4010,8 @@ table.pm-tbl .pm-src{font-size:10.5px;font-weight:400;color:#8A94A0}   /* (분�
     EXPORT_CC, INCOTERMS, EXP_STEP_TPL, T3_TPL, exportOf, exportRows, exportCard, exportMargin,
     HOLIDAYS_KR, CERT_OPTS, STEP_TPL, SCHED_DEF, PROD_KINDS, NONMAT_KINDS, leadDays, bdCal, schedSteps, schedule, swapDays,
     VF, vRole, nextVid, vendorsOf, selOf, withVendor, syncRow, vendorPriced, vendorCompare, cheapestCard, cardStatus, validFirst, templateRows,
-    parseDate, days, validity, roundNo, summaryOf, CLS_P, CLS_S, CLS_NAME, clsOf, classSums, pickForProduct, badgeOf, aliasNext, logiCalc, salePrice, marginCalc, parseV7, compareXl, sheetSkip, diffCard, seedCard, seedId };
+    parseDate, days, validity, roundNo, summaryOf, CLS_P, CLS_S, CLS_NAME, clsOf, classSums, pickForProduct, badgeOf, aliasNext, logiCalc, salePrice, marginCalc, parseV7, compareXl, sheetSkip, diffCard, seedCard, seedId,
+    VAT_BASIS, vatName, vatNet, vatMargin };
 })(typeof window !== "undefined" ? window : globalThis);
 </script>
 <script>
@@ -4143,8 +4169,40 @@ const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const won=v=>v==null||isNaN(v)?'—':Math.round(v).toLocaleString('ko-KR');
 const wonU=v=>v==null||isNaN(v)?'—':Math.round(v).toLocaleString('ko-KR')+'원';
 const pct=v=>v==null||!isFinite(v)?'—':(v*100).toFixed(1)+'%';
-const margin=(price,cost)=>(price==null||cost==null)?null:price-cost;
-const mrate=(price,cost)=>{const m=margin(price,cost);return(m==null||!price)?null:m/price;};
+/* ══ 화면 코드·이름 + 부가세 기준 (2026-12-02 송희님 14시 '판매채널 코드·부가세 정리' · 7번) ══
+   · 계산 코드(c.code: P3·P4·P5·P6·P8·OWN …)는 그대로 — 사다리 계수(channel-markup)·수수료(config/calc.chVar)·엑셀 올리기·CRM 연결이 이 코드를 열쇠로 씀
+     → 판매가 숫자는 하나도 안 바뀜 · 화면에만 '화면 코드'(dcode)·'화면 이름'(dname)을 따로 둠
+   · 기본 (저장값이 없을 때 · 채널·브랜드에서 고치면 product-meta/custom-channels patch 에 dcode·dname·vat 로 저장)
+       P1 정가(자사몰)        ← 지금 OWN · 부가세 포함(V+)
+       P2 대리점·오프라인몰   ← 지금 P3 · 별도(V-)
+       P3 시공업체 파트너사   ← 지금 P4 · 별도(V-)
+       P4 위탁판매 ← P5 · 도매꾹 ← P6 · 쿠팡 위너가 ← P8 (모두 포함 V+) · 나비엠알오 ← NAVI 새 채널 (별도 V-)
+       업체단가 = 별도(V-) · 그로홈 G 채널 = 포함(V+) · 수출 = 영세율 · 그 밖 POUR 채널(숨긴 수출·총판·POUR공법·관리주체·시온산업·마켓·쇼룸 …) = 화면 코드 비움 · 부가세 미지정(?)
+   · 마진 = 부가세 뺀 판매가 − 원가(늘 별도) · 마진율 = 마진 ÷ 부가세 뺀 판매가 · 포함(V+) 채널만 ÷1.1 · 미지정은 판매가 그대로 계산하고 '?' (계산 = pcc-core vatMargin 하나) */
+const CH_DISP_DEF={ OWN:{dc:'P1',dn:'정가(자사몰)',vat:'inc'}, P3:{dc:'P2',dn:'대리점·오프라인몰',vat:'ex'}, P4:{dc:'P3',dn:'시공업체 파트너사',vat:'ex'},
+  P5:{dc:'P4',dn:'위탁판매',vat:'inc'}, P6:{dc:'P4',dn:'도매꾹',vat:'inc'}, P8:{dc:'P4',dn:'쿠팡 위너가',vat:'inc'}, NAVI:{dc:'P4',dn:'나비엠알오',vat:'ex'} };
+const VAT_KEYS=['ex','inc','zero',''];
+const VBASE_VAT='ex';                       // 업체단가 = 부가세 별도
+const QUOTE_VAT='ex';                       // MOQ 납품가·견적서 단가 = 부가세 별도(기본)
+const VAT_SHORT={ex:'V-',inc:'V+',zero:'영세','':'V?'};
+const _chOnlyGh=c=>{ const b=chBrands(c); return b.includes('GROHOME')&&!b.includes('POUR스토어'); };
+function chDispDef(c){ if(!c) return null; const d=CH_DISP_DEF[String(c.code||'').trim().toUpperCase()]; if(d&&!_chOnlyGh(c)) return d; return c.role==='retail'?CH_DISP_DEF.OWN:null; }
+function chCode(c){   // 화면 코드 (저장값 → 기본 → 그로홈 채널은 원래 코드 → 그 밖 빈칸)
+  if(!c) return ''; if(typeof c.dcode==='string') return c.dcode.trim();
+  const d=chDispDef(c); if(d) return d.dc; return _chOnlyGh(c)?String(c.code||''):''; }
+function chDisp(c){ if(!c) return ''; if(typeof c.dname==='string'&&c.dname.trim()) return c.dname.trim(); const d=chDispDef(c); return d?d.dn:(c.short||c.name||c.code||''); }
+function chVatDefault(c){ if(!c) return ''; if(c.role==='export') return 'zero'; const d=chDispDef(c); if(d) return d.vat; if(_chOnlyGh(c)) return 'inc'; return ''; }
+function chVat(c){ return (c&&typeof c.vat==='string'&&VAT_KEYS.includes(c.vat))?c.vat:chVatDefault(c); }
+function uidVat(uid){ return uid===VBASE_COL?VBASE_VAT:chVat(chByUid(uid)); }
+function vatTag(v){ v=v||''; return `<span class="vatg vat-${v||'na'}" title="부가세 ${PCC.vatName(v)}${v?'':' — 설정 › 채널·브랜드에서 정해 주세요 (그 전엔 판매가 그대로 계산)'}">(${VAT_SHORT[v]})</span>`; }
+const vatTxt=v=>`(${VAT_SHORT[v||'']})`;
+const chLabelV=c=>`${chDisp(c)}${vatTxt(chVat(c))}`;            // 단가표·공유 링크 머리: '위탁판매(V+)'
+const chCodeName=c=>{ const k=chCode(c); return (k?k+' ':'')+chLabelV(c); };
+/* 화면 순서: 업체단가 → P1 → P2 → P3 → P4(묶음) → 그 밖(지금 순서 그대로) · 같은 화면 코드끼리 붙여야 머리 칸을 합칠 수 있음 */
+function chGrpRank(c){ const m=/^P(\d+)$/i.exec(chCode(c)); return m?+m[1]:1000; }
+function dispSortCols(list,get){ get=get||(x=>x); return list.map((x,i)=>({x,i})).sort((a,b)=>{ const A=get(a.x), B=get(b.x); const ra=A==null?0:chGrpRank(A), rb=B==null?0:chGrpRank(B); return (ra-rb)||(a.i-b.i); }).map(o=>o.x); }
+const margin=(price,cost,vat)=>{ const r=PCC.vatMargin(price,cost,vat); return r?r.amt:null; };
+const mrate=(price,cost,vat)=>{ const r=PCC.vatMargin(price,cost,vat); return (r&&r.net)?r.rate:null; };
 const esc=t=>String(t??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
 
 /* ══════════ 상태 ══════════ */
@@ -4173,6 +4231,9 @@ let uidSeq=100;
 const GH_CH_BUILTIN=[['ghc-smart','GH1','스마트스토어'],['ghc-coupang','GH2','쿠팡'],['ghc-ohou','GH3','오늘의집'],['ghc-11st','GH4','11번가'],
   ['ghc-auction','GH5','옥션·지마켓'],['ghc-domeggook','GH6','도매꾹·도매매'],['ghc-kakao','GH7','카카오쇼핑'],['ghc-consign','GH8','위탁판매'],['ghc-offline','GH9','오프라인']]
   .map(([uid,code,name],i)=>({uid,g:'그로홈',code,name,short:name,st:'운영',tgt:null,desc:'그로홈 판매 채널 · 매출 화면과 같은 이름 · 가격 직접 입력',col:true,role:'',ord:900+i,brands:['GROHOME']}));
+/* POUR스토어 나비엠알오 (2026-12-02 송희님) — P4 묶음 · 부가세 별도 · 값은 비워 둠(가격 직접 입력) · 그로홈 G 채널 '나비엠알오'와 따로
+   · 그로홈 기본 채널처럼 화면이 늘 넣어 주는 채널(서버에 새로 쓰지 않음) · 고치면 custom-channels.patch 에 저장 */
+const POUR_CH_BUILTIN=[{uid:'pcb-navi',g:'KR2',code:'NAVI',name:'나비엠알오',short:'나비엠알오',st:'운영',tgt:null,desc:'POUR스토어 나비엠알오 판매가 · 가격 직접 입력 · 그로홈 나비엠알오와 따로',col:true,role:'',ord:880,brands:['POUR스토어'],dcode:'P4',dname:'나비엠알오',vat:'ex'}];
 let P=[];
 let BASE_N=0;                        // 원본(로드) 제품 수 — 이 뒤로는 직접 추가한 제품
 let M=[];                            // 상품명 매칭 — 잠금 해제 후
@@ -4334,6 +4395,7 @@ function migrateLocalChannels(localCH){
   const add=localCH.filter(c=>c&&c.uid
     && !CH_DEF.some(d=>d.uid===c.uid)
     && !GH_CH_BUILTIN.some(d=>d.uid===c.uid)     // 그로홈 판매 채널은 기본 제공 — 올릴 필요 없음
+    && !POUR_CH_BUILTIN.some(d=>d.uid===c.uid)   // 나비엠알오(POUR)도 기본 제공 (2026-12-02)
     && !String(c.uid).startsWith('ghp-')          // GroHome 에서 읽어 오는 채널 — 올리지 않음
     && !CHCUSTOM.some(d=>d.uid===c.uid)
     && !CHDEL[c.uid]);
@@ -4356,9 +4418,10 @@ function chBrands(c){ const b=Array.isArray(c&&c.brands)?c.brands.filter(x=>BRAN
 function chHasBrand(c,b){ return !b || chBrands(c).includes(b); }
 function noteChannelEdit(c){
   const cu=CHCUSTOM.find(x=>x.uid===c.uid), isDef=CH_DEF.some(d=>d.uid===c.uid);
-  if(cu){ Object.assign(cu,{g:c.g,code:c.code,name:c.name,short:c.short,st:c.st,tgt:c.tgt,desc:c.desc,col:c.col,role:c.role,ord:c.ord,brands:c.brands||null}); }
+  const dv={}; ['dcode','dname','vat'].forEach(f=>{ if(typeof c[f]==='string') dv[f]=c[f]; });   // 화면 코드·이름·부가세 (2026-12-02 · 고친 것만)
+  if(cu){ Object.assign(cu,{g:c.g,code:c.code,name:c.name,short:c.short,st:c.st,tgt:c.tgt,desc:c.desc,col:c.col,role:c.role,ord:c.ord,brands:c.brands||null},dv); }
   /* 시딩 채널은 화면이 CH_DEF + patch 로 그리므로 늘 patch 에도 기록 — 예전엔 list 에 같은 uid 가 있으면 list 만 고쳐 화면에 반영이 안 됐다 (2026-11-03) */
-  if(!cu || isDef){ CHPATCH[c.uid]={code:c.code,name:c.name,short:c.short,st:c.st,tgt:c.tgt,desc:c.desc,col:c.col,role:c.role,brands:c.brands||null}; }
+  if(!cu || isDef){ CHPATCH[c.uid]={code:c.code,name:c.name,short:c.short,st:c.st,tgt:c.tgt??null,desc:c.desc??'',col:c.col,role:c.role??'',brands:c.brands||null,...dv}; }
   saveCustomChannels([c.uid]);
 }
 /* 채널 열 사용자 지정 순서(가로 드래그). 없으면 chRank(단가순) 유지. 새 채널은 rank 위치에 삽입 */
@@ -4669,17 +4732,17 @@ function renderAccess(){
       const isP=String(e).toLowerCase()===String(master).toLowerCase();
       const isMe=String(e).toLowerCase()===email.toLowerCase();
       return `<tr><td class="name">${esc(e)}${isP?' <span class="pill g">소유자(기본)</span>':' <span class="pill a">마스터</span>'}${isMe?' <span class="pill">현재 계정</span>':''}</td>
-        <td style="text-align:center;width:80px">${(isPrimary&&!isP)?`<button class="tbtn" data-masterdel="${esc(e)}" style="color:var(--red);padding:2px 9px;font-size:11px">해제</button>`:'—'}</td></tr>`;
+        <td style="text-align:center;width:80px">${(isPrimary&&!isP)?`<button class="tbtn" data-masterdel="${esc(e)}" style="color:var(--red);padding:2px 9px;font-size:11px">빼기</button>`:'—'}</td></tr>`;
     }).join('');
-    mastersPanel=`<div class="panel"><h3>③ 마스터 계정 <span class="tag">여러 개 가능 · 보안구역까지 접근</span></h3><div class="bd">
+    mastersPanel=`<div class="panel"><h3>마스터 계정 <span class="tag">여러 개 가능 · 원가·제조사까지 모두</span></h3><div class="bd">
       ${isPrimary?`<div class="formgrid" style="grid-template-columns:minmax(220px,1fr) auto;align-items:end;margin-bottom:12px">
         <div class="fld"><label>마스터로 추가할 계정 이메일 (미리 Firebase Authentication에 계정 생성 필요)</label><input type="email" id="masterAddEmail" placeholder="comaster@netformrnd.com"></div>
         <button class="tbtn primary" id="btnMasterAdd" style="height:42px" ${verified?'':'disabled'}>마스터 추가</button>
       </div>`:`<p class="footnote" style="margin-bottom:10px">· 마스터 추가/해제는 <b>소유자(기본 마스터)</b> 계정만 할 수 있습니다.</p>`}
-      <table class="grid" style="width:100%"><thead><tr><th>마스터 계정</th><th style="width:80px">해제</th></tr></thead><tbody>${mrows}</tbody></table>
-      <p class="footnote">· 마스터 계정은 <b>공급업체·매입처·제품매칭(보안구역)</b>까지 접근합니다. 각 마스터는 본인 기기에서 <b>이메일 인증</b>을 완료해야 실제로 열립니다(서버 강제).
-      <br>· <b>소유자(기본) 마스터</b> 이전은 여기서 안 되고, 위 SMS-OTP 절차로만 가능합니다.
-      ${verified?'':'<br>· 편집하려면 먼저 이메일 인증이 필요합니다.'}</p>
+      <div style="overflow-x:auto"><table class="grid" style="width:100%"><thead><tr><th>마스터 계정</th><th style="width:80px">빼기</th></tr></thead><tbody>${mrows}</tbody></table></div>
+      <p class="footnote">· 마스터는 원가·마진·제조사·공급업체까지 모두 봅니다. 각 마스터는 본인 기기에서 <b>이메일 인증</b>을 마쳐야 실제로 열립니다.
+      <br>· 팀원은 로그인하지 않고 가격정책표의 <b>[🔗 팀원용 링크]</b>(판매가만)로 봅니다.
+      ${verified?'':'<br>· 추가·빼기는 이메일 인증 뒤에 돼요.'}</p>
     </div></div>`;
   }
   // 부마스터 관리 (원가·마진 열람) — 소유자만 추가/해제
@@ -4800,7 +4863,20 @@ function renderAccess(){
       ${canEditPhones?'':'<br>· 편집하려면 소유자(기본) 마스터 계정 + 이메일 인증이 필요합니다.'}</p>
     </div></div>`;
   }
+  /* 2026-12-02 송희님 4): 실제로 쓰는 것만 — 현재 로그인 계정(이메일 인증 작은 표시) + 마스터 계정 목록(추가·빼기)
+     · 그 밖(이메일 인증 큰 블록·소유자 이전(SMS·OTP)·부마스터·경영 열람·열람 허용·팀원·문자 로그인)은 아래 #accLegacy 에 넣어 숨김
+       (코드·버튼·config/access 데이터는 그대로 · 다시 보이려면 #accLegacy 의 hidden 만 빼면 됨) */
+  const vSmall=verified?'<span class="pill g" style="font-size:10.5px">✔ 이메일 인증됨</span>'
+    :'<span class="pill a" style="font-size:10.5px">이메일 미인증</span> <button class="tbtn" id="btnSendVerify2" style="padding:2px 8px;font-size:11px">인증메일 보내기</button> <button class="tbtn" id="btnRefreshVerify2" style="padding:2px 8px;font-size:11px">인증 후 새로고침</button>';
+  const roleTxt=isMaster?(isPrimary?'소유자 마스터':'마스터'):(_subMasterListLc().includes(email.toLowerCase())?'부마스터':'일반 계정');
   box.innerHTML=`
+    <div class="panel acc-me"><h3>현재 로그인 계정</h3><div class="bd">
+      <div style="font-size:15px;font-weight:800;word-break:break-all">${esc(email)}</div>
+      <div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;align-items:center"><span class="pill">${roleTxt}</span>${vSmall}</div>
+    </div></div>
+    ${master?'':actions}
+    ${mastersPanel}
+    <div id="accLegacy" hidden>
     <div class="cards" style="margin-bottom:14px">
       <div class="card"><h4>현재 로그인 계정</h4><div class="big" style="font-size:15px;word-break:break-all">${esc(email)}</div><div class="foot" style="margin-top:6px">${vBadge}</div></div>
       <div class="card"><h4>마스터 계정${allMasters.length>1?` (${allMasters.length})`:''}</h4><div class="big" style="font-size:15px;word-break:break-all">${master?esc(master):'미설정'}${allMasters.length>1?` <span class="pill a">+${allMasters.length-1}</span>`:''}</div><div class="foot" style="margin-top:6px">${mBadge}</div></div>
@@ -4814,13 +4890,13 @@ function renderAccess(){
         <button class="tbtn" id="btnRefreshVerify">인증 완료 후 새로고침</button>
       </div>
     </div></div>
-    ${actions}
-    ${mastersPanel}
+    ${master?actions:''}
     ${subPanel}
     ${mgmtPanel}
     ${allowPanel}
     ${teamPanel}
     ${smsPanel}
+    </div>
     <p id="accMsg" style="font-size:12px;margin-top:6px;min-height:16px"></p>
     <p class="footnote">· 이 접근 제어는 <b>서버(Firestore 보안규칙)</b>에서 강제됩니다. 클라이언트 HTML/JS 를 수정하거나 개발자도구로 화면을 열어도, 허용목록·마스터 계정이 아니면 데이터를 서버가 내려주지 않습니다.
     <br>· 권한은 <b>계정 기준</b>입니다(장소·IP·기기 제한 아님) — 허용된 계정으로 로그인하면 <b>어느 PC·어느 장소에서든</b> 동일하게 데이터가 보입니다. 데이터가 안 보이면 위 <b>이메일 인증 → 마스터 설정/허용목록</b> 상태를 확인하세요.
@@ -4842,6 +4918,8 @@ function renderAccess(){
       accMsg('SMS 로그인용 휴대폰을 저장했습니다. ('+Object.keys(map).length+'개 계정)',true);
     }catch(e){ accMsg('저장 실패: '+(e.code||e.message||e)+((e.code==='permission-denied')?' — 마스터 계정 + 이메일 인증을 확인하세요.':'')); }
   });
+  on('btnSendVerify2',()=>{ const b=$('#btnSendVerify'); if(b) b.click(); });
+  on('btnRefreshVerify2',()=>{ const b=$('#btnRefreshVerify'); if(b) b.click(); });
   on('btnSendVerify',async()=>{
     try{ await curUser.sendEmailVerification(); accMsg('인증메일을 보냈습니다. 메일의 링크를 클릭한 뒤 "인증 완료 후 새로고침"을 누르세요.',true); }
     catch(e){ accMsg('인증메일 발송 실패: '+(e.code||e.message||e)); }
@@ -5090,17 +5168,47 @@ document.addEventListener('click',async e=>{
     catch(err){ BRAND_REG=old; uiToast('저장 실패: '+(err.code||err.message||err),'err'); }
   }
 });
+/* 부가세 기준 점검 (2026-12-02 송희님 7-e) — 지금 데이터로 '예전 식(판매가 − 원가)' ↔ '부가세 뺀 판매가 − 원가' 비교 · 판매가 숫자는 안 바꿈 · 콘솔 vatCheck() */
+function vatCheck(){
+  const live=P.filter(p=>!isDeletedProd(p)), cols=COLS(), out={nProd:live.length, nCells:0, costSum:0, changed:0, byVat:{}, unset:[], ex:[], avgOld:null, avgNew:null};
+  live.forEach(p=>{ const c=effCost(p); if(c!=null&&isFinite(c)) out.costSum+=c; const vb=isPackage(p)?pkgVbase(p):effVbase(pKey(p)); if(vb!=null) out.nCells++;
+    cols.forEach(ch=>{ const v=effPrice(p,ch.uid); if(v==null) return; out.nCells++; const mc=mCost(p); if(mc==null) return;
+      const vt=chVat(ch), o=v-mc, nw=PCC.vatMargin(v,mc,vt);
+      if(nw&&Math.abs(nw.amt-o)>1e-9){ out.changed++; out.byVat[vt]=(out.byVat[vt]||0)+1;
+        if(out.ex.length<10&&!out.ex.some(x=>x.ch===chCode(ch)+' '+chDisp(ch))) out.ex.push({p:p.name+(p.spec?' ('+p.spec+')':''), ch:chCode(ch)+' '+chDisp(ch), v, cost:mc, before:o, after:nw.amt, rb:v?o/v:null, ra:nw.rate}); } }); });
+  cols.forEach(c=>{ if(!chVat(c)) out.unset.push((chCode(c)?chCode(c)+' ':'')+chDisp(c)); });
+  const rUid=retailUid(); let so=0,sn=0,n=0; live.forEach(p=>{ if(p.cat==='패키지') return; const v=gp(p,rUid); if(v==null||p.cost==null||!v) return; so+=(v-p.cost)/v; const r=mrate(v,p.cost,uidVat(rUid)); if(r!=null){ sn+=r; n++; } });
+  out.avgOld=n?so/n:null; out.avgNew=n?sn/n:null;
+  return out;
+}
+window.vatCheck=vatCheck;
+function renderVatCheck(){
+  const box=$('#vatCheckBox'); if(!box) return; if(!costAllowed){ box.innerHTML=''; return; }
+  const r=vatCheck();
+  box.innerHTML=`<div class="panel"><h3>부가세 기준 점검 <span class="tag">지금 데이터 · 판매가 숫자는 그대로 · 마진 계산만 바뀜</span></h3><div class="bd" style="font-size:12.5px;line-height:1.7">
+    제품 <b>${r.nProd.toLocaleString()}</b>개 · 가격 칸 <b>${r.nCells.toLocaleString()}</b>개 · 원가 합 <b>${won(r.costSum)}</b>원<br>
+    마진이 바뀌는 칸 <b>${r.changed.toLocaleString()}</b>개 (${Object.entries(r.byVat).map(([k,n])=>`${esc(PCC.vatName(k))} ${n.toLocaleString()}`).join(' · ')||'없음'}) — 부가세 포함(V+) 채널만 ÷1.1<br>
+    평균 마진(정가 · 단품) <b>${pct(r.avgOld)}</b> → <b>${pct(r.avgNew)}</b>${r.unset.length?`<br><span style="color:var(--amber)">부가세 미지정(V?) 채널 ${r.unset.length}개: ${esc(r.unset.join(' · '))} — 아래 표 '부가세'에서 정해 주세요</span>`:''}
+    ${r.ex.length?`<details style="margin-top:6px"><summary style="cursor:pointer;font-weight:700">바뀐 예 ${r.ex.length}개 (전 → 후)</summary><div style="overflow-x:auto"><table class="grid" style="margin-top:6px"><thead><tr><th>제품</th><th>채널</th><th class="num">판매가</th><th class="num">원가</th><th class="num">마진 전 → 후</th><th class="num">마진율 전 → 후</th></tr></thead><tbody>
+      ${r.ex.map(x=>`<tr><td class="name">${esc(x.p)}</td><td>${esc(x.ch)}</td><td class="num">${won(x.v)}</td><td class="num">${won(x.cost)}</td><td class="num">${won(x.before)} → <b>${won(x.after)}</b></td><td class="num">${pct(x.rb)} → <b>${pct(x.ra)}</b></td></tr>`).join('')}</tbody></table></div></details>`:''}
+  </div></div>`;
+}
 function renderChMan(){
-  renderBrandPanel();
+  renderBrandPanel(); renderVatCheck();
   const nb=$('#ncBrands'); if(nb) nb.innerHTML=BRAND_LIST.map(b=>{ const st=brandStyle(b); return `<label><input type="checkbox" value="${esc(b)}"${b===(BRAND_FILTER||BRAND_DEFAULT)?' checked':''}><span style="color:${st.fg};font-weight:700">${esc(b)}</span></label>`; }).join('');
   const live=CHANNELS.filter(c=>!isDeletedChan(c.uid));   // 삭제된 채널은 휴지통으로
   const groups=[...new Set(live.map(c=>c.g))];
   $('#grpList').innerHTML=groups.map(g=>`<option value="${esc(g)}">`).join('');
   $('#chGroups').innerHTML=groups.map(g=>{
     const list=live.filter(c=>c.g===g);
-    let rows=list.map(c=>`
+    let rows=list.map(c=>{ const v=chVat(c), vSet=typeof c.vat==='string', dcSet=typeof c.dcode==='string', dnSet=typeof c.dname==='string'&&!!c.dname.trim();
+      return `
       <tr data-uid="${c.uid}">
-        <td class="editable" data-cf="code" style="font-weight:700;color:var(--amber);font-family:var(--mono)">${esc(c.code)}</td>
+        <td class="editable" data-cf="dcode" style="font-weight:800;color:var(--xl-green-dark);font-family:var(--mono)" title="화면 코드 — 가격정책표 머리 1줄·단가표·공유 링크에 보임 (계산엔 안 씀)${dcSet?'':' · 지금은 기본값'}">${esc(chCode(c))||'<span class="dim">—</span>'}</td>
+        <td class="editable" data-cf="dname" title="화면 이름 — 가격정책표 머리 2줄·단가표·공유 링크${dnSet?'':' · 지금은 기본값'}">${esc(chDisp(c))}</td>
+        <td><select data-cs="vat" title="부가세 기준 — 마진 계산(포함 = 판매가 ÷ 1.1)${vSet?'':' · 지금은 기본값'}" style="border:1px solid var(--xl-grid);border-radius:3px;padding:2px 4px;font-size:11.5px;${v?'':'background:#FEF3C7'}">
+          ${PCC.VAT_BASIS.map(([k,l])=>`<option value="${k}" ${k===v?'selected':''}>${k?vatTxt(k)+' '+l:'(V?) 미지정'}</option>`).join('')}</select></td>
+        <td class="editable" data-cf="code" style="font-weight:700;color:var(--amber);font-family:var(--mono)" title="계산 코드 — 사다리 계수·수수료·엑셀 올리기가 이 코드를 씀 (바꾸면 계산이 달라질 수 있어요)">${esc(c.code)}</td>
         <td class="editable name" data-cf="name">${esc(c.name)}</td>
         <td class="editable dim" data-cf="short">${esc(c.short)}</td>
         <td class="num editable" data-cf="tgt">${c.tgt!=null?won(c.tgt):'—'}</td>
@@ -5116,13 +5224,13 @@ function renderChMan(){
         <td><div class="chb">${BRAND_LIST.map(b=>{ const st=brandStyle(b), on=chBrands(c).includes(b); return `<button type="button" data-chb="${esc(b)}" class="${on?'on':''}" style="${on?`background:${st.bg};color:${st.fg};border-color:${st.fg}`:''}" title="${esc(b)}">${esc(st.short)}</button>`; }).join('')}</div></td>
         <td class="editable dim" data-cf="desc" style="max-width:280px;overflow:hidden;text-overflow:ellipsis">${esc(c.desc)||'—'}</td>
         <td style="text-align:center"><button class="tbtn" data-cdel="${c.uid}" style="color:var(--red);padding:2px 9px;font-size:11px">삭제</button></td>
-      </tr>`).join('');
+      </tr>`; }).join('');
     return `<div class="panel">
       <h3>📁 ${esc(g)} <span class="tag">${list.length}개 채널 · 가격열 ${list.filter(c=>c.col).length}개 표시</span>
         <span style="margin-left:auto;font-size:11px;color:var(--ink-faint);font-weight:400">${g==='KR1'?'본사 직접 판매':g==='KR2'?'타업체 협업 판매':''}</span></h3>
       <div class="bd" style="padding:0;overflow-x:auto">
         <table class="grid" style="width:100%"><thead><tr>
-          <th style="min-width:56px">코드</th><th style="min-width:170px">채널명</th><th>짧은이름</th>
+          <th style="min-width:56px" title="가격정책표·단가표·공유 링크에 보이는 코드">화면 코드</th><th style="min-width:130px">화면 이름</th><th style="min-width:96px">부가세</th><th style="min-width:56px" title="계산에 쓰는 코드(사다리 계수·수수료·엑셀 올리기)">계산 코드</th><th style="min-width:150px">채널명(원래)</th><th>짧은이름</th>
           <th class="num" style="min-width:110px">목표 매출</th><th>상태</th><th>가격열</th><th style="min-width:100px">역할</th><th style="min-width:120px">브랜드</th><th>설명</th><th></th>
         </tr></thead><tbody>${rows}</tbody></table>
       </div></div>`;
@@ -5133,10 +5241,12 @@ document.addEventListener('dblclick',e=>{
   const td=e.target.closest('#chGroups td.editable'); if(!td||td.querySelector('input'))return;
   clearDblSel();
   const c=chByUid(td.closest('tr').dataset.uid), f=td.dataset.cf;
-  const isNum=f==='tgt';
-  td.innerHTML=`<input class="cellinput" style="text-align:${isNum?'right':'left'}" type="${isNum?'number':'text'}" value="${esc(c[f]==null?'':c[f])}">`;
+  const isNum=f==='tgt', cur=f==='dcode'?chCode(c):f==='dname'?chDisp(c):c[f];   // 화면 코드·이름은 지금 보이는 값(기본값 포함)부터 (2026-12-02)
+  td.innerHTML=`<input class="cellinput" style="text-align:${isNum?'right':'left'}" type="${isNum?'number':'text'}" value="${esc(cur==null?'':cur)}">`;
   const inp=td.querySelector('input'); inp.focus(); if(isNum)inp.select();
-  const commit=()=>{ c[f]=isNum?(inp.value===''?null:+inp.value):inp.value; noteChannelEdit(c); refreshAll(); };
+  const commit=()=>{ const v=isNum?(inp.value===''?null:+inp.value):inp.value;
+    if((f==='dcode'||f==='dname')&&String(v).trim()===String(cur||'').trim()){ renderChMan(); return; }   // 안 바꿨으면 저장 안 함(기본값 그대로)
+    c[f]=(f==='dcode'||f==='dname')?String(v).trim():v; noteChannelEdit(c); refreshAll(); };
   inp.addEventListener('keydown',ev=>{ if(ev.key==='Enter')commit(); if(ev.key==='Escape')renderChMan(); });
   inp.addEventListener('blur',commit);
 });
@@ -5199,9 +5309,9 @@ function detectAlerts(){
   P.forEach(p=>{
     if(p.cat==='패키지'||isDeletedProd(p))return;
     COLS().forEach(c=>{
-      const pr=gp(p,c.uid);
-      if(pr!=null&&p.cost!=null&&pr<p.cost)
-        out.push({type:'loss',p,msg:`${p.name} (${p.spec}) — [${c.code}] ${c.name} ${wonU(pr)} < 매입원가 ${wonU(p.cost)} · 역마진`});
+      const pr=gp(p,c.uid), vt=chVat(c), net=PCC.vatNet(pr,vt);   // 부가세 뺀 판매가 < 원가(별도) = 역마진 (2026-12-02)
+      if(pr!=null&&p.cost!=null&&net<p.cost)
+        out.push({type:'loss',p,msg:`${p.name} (${p.spec}) — [${chCode(c)||c.code}] ${chDisp(c)}${vatTxt(vt)} ${wonU(pr)}${vt==='inc'?` (부가세 뺀 ${wonU(net)})`:''} < 매입원가 ${wonU(p.cost)} · 역마진`});
     });
     for(let i=0;i<rankCols.length-1;i++){
       const a=rankCols[i],b=rankCols[i+1];
@@ -5223,7 +5333,8 @@ function detectAlerts(){
 function avgRate(uid){
   if(!uid)return null;
   let s=0,n=0;
-  P.forEach(p=>{ if(p.cat==='패키지'||isDeletedProd(p))return; const r=mrate(gp(p,uid),p.cost); if(r!=null){s+=r;n++;} });
+  const vt=uidVat(uid);   // 부가세 기준 (2026-12-02): 포함 채널은 ÷1.1
+  P.forEach(p=>{ if(p.cat==='패키지'||isDeletedProd(p))return; const r=mrate(gp(p,uid),p.cost,vt); if(r!=null){s+=r;n++;} });
   return n?s/n:null;
 }
 function renderRibbon(){
@@ -5283,12 +5394,13 @@ document.addEventListener('click',e=>{ const b=e.target.closest('#ribbonKpis [da
   PROB_ONLY=k==='prob'; TODO_FILTER=k==='nocost'?'nocost':''; GSORT={k:'',dir:1}; refreshAll(); });
 function renderDash(){
   const alerts=detectAlerts(), rUid=retailUid(), dc=chBy('dealer');
-  const rated=P.filter(p=>p.cat!=='패키지'&&!isDeletedProd(p)&&mrate(gp(p,rUid),mCost(p))!=null)
-               .map(p=>({p,r:mrate(gp(p,rUid),mCost(p)),m:margin(gp(p,rUid),mCost(p))}));
+  const rVat=uidVat(rUid);
+  const rated=P.filter(p=>p.cat!=='패키지'&&!isDeletedProd(p)&&mrate(gp(p,rUid),mCost(p),rVat)!=null)
+               .map(p=>({p,r:mrate(gp(p,rUid),mCost(p),rVat),m:margin(gp(p,rUid),mCost(p),rVat)}));
   rated.sort((a,b)=>b.r-a.r);
   const best=rated[0], worst=rated[rated.length-1];
   $('#dashCards').innerHTML=[
-    {h:'정가 평균 마진율',v:pct(avgRate(rUid)),f:'원가 대비 · 단품 '+rated.length+'개 평균'},
+    {h:'정가 평균 마진율',v:pct(avgRate(rUid)),f:'부가세 뺀 정가 − 원가(별도) · 단품 '+rated.length+'개 평균'},
     {h:(dc?dc.name:'대리점')+' 공급 평균 마진율',v:pct(avgRate(dealerUid())),f:'하한 공급가 기준에서도 확보되는 마진'},
     {h:'최고 마진 제품',v:best?pct(best.r):'—',f:best?`${best.p.name} · 개당 ${wonU(best.m)}`:''},
     {h:'최저 마진 제품',v:worst?pct(worst.r):'—',f:worst?`${worst.p.name} · 개당 ${wonU(worst.m)}`:''}
@@ -5297,8 +5409,8 @@ function renderDash(){
   $('#chAvgBars').innerHTML=COLS().map(c=>{
     const r=avgRate(c.uid); if(r==null)return'';
     const w=Math.max(0,Math.min(100,r*100));
-    return `<div class="bar-row"><span title="${esc(c.desc)}"><b style="font-family:var(--mono);font-size:10.5px;color:var(--amber)">${esc(c.code)}</b> ${esc(c.name)}</span><div class="bar-track"><div class="bar-fill ${c.role==='dealer'?'':'b2'}" style="width:${w}%"></div></div><span class="bar-val"><b>${pct(r)}</b></span></div>`;
-  }).join('')+`<p class="footnote">전 품목 단순평균 · 가격열이 켜진 채널만 표시됩니다. 공급 순서(P2→P3→…→OWN)로 갈수록 마진율이 높아지는 구조가 정상입니다.</p>`;
+    return `<div class="bar-row"><span title="${esc(c.desc)} · 계산 코드 ${esc(c.code)}"><b style="font-family:var(--mono);font-size:10.5px;color:var(--amber)">${esc(chCode(c))}</b> ${esc(chDisp(c))}${vatTag(chVat(c))}</span><div class="bar-track"><div class="bar-fill ${c.role==='dealer'?'':'b2'}" style="width:${w}%"></div></div><span class="bar-val"><b>${pct(r)}</b></span></div>`;
+  }).join('')+`<p class="footnote">전 품목 단순평균 · 가격열이 켜진 채널만 표시됩니다. 마진 = 부가세 뺀 판매가 − 원가(별도) · (V+) 포함 채널은 판매가 ÷ 1.1 · (V?) 미지정은 판매가 그대로.</p>`;
 
   $('#alertBox').innerHTML = alerts.length===0
     ? '<span class="pill g">이상 없음</span><p class="footnote">모든 채널 가격이 매입원가와 공급 순서를 만족합니다.</p>'
@@ -5315,17 +5427,17 @@ function renderDash(){
 
 /* ══════════ 가격정책표 그리드 ══════════ */
 let viewMode='price', selCell=null;
-function cellDisplay(p,uid,costIn,prIn){   // costIn·prIn: 표를 그릴 때 이미 계산한 값(같은 계산을 칸마다 되풀이하지 않게 · 2026-11-04)
+function cellDisplay(p,uid,costIn,prIn,vatIn){   // costIn·prIn: 표를 그릴 때 이미 계산한 값(같은 계산을 칸마다 되풀이하지 않게 · 2026-11-04)
   const pr=prIn!==undefined?prIn:effPrice(p,uid);       // 패키지는 구성 단품 채널가 합
   if(pr==null)return'—';
   if(!costVisible())return won(pr);                     // 일반계정 또는 '원가·제조사 접기' 상태: 판매가만
   const cost=costIn!==undefined?costIn:mCost(p);        // 택배비를 넣은 제품은 원가+택배비로 마진 계산
-  const m=(pr==null||cost==null)?null:pr-cost;
-  const r=(m==null||!pr)?null:m/pr;
-  if(viewMode==='margin')return m==null?won(pr)+'<span class="mrate">원가?</span>':won(m);
-  if(viewMode==='rate')  return m==null?'—':pct(r);
-  // 판매가 뷰: 판매가 + 마진%(원가 대비, 고정비·물류비 등 부대비 제외 = 판매가−매입원가)
-  return won(pr)+(m==null?'<span class="mrate">원가?</span>':`<span class="mrate">마진 ${pct(r)}</span>`);
+  const vt=vatIn!==undefined?vatIn:uidVat(uid), mm=PCC.vatMargin(pr,cost,vt);   // 부가세 기준 (2026-12-02): 포함(V+) 채널은 ÷1.1 · 원가는 늘 별도
+  const m=mm?mm.amt:null, r=mm?mm.rate:null, q=vt?'':'<i class="vatq" title="이 채널 부가세 기준이 미지정이라 판매가 그대로 계산했어요">?</i>';
+  if(viewMode==='margin')return m==null?won(pr)+'<span class="mrate">원가?</span>':won(m)+q;
+  if(viewMode==='rate')  return m==null?'—':pct(r)+q;
+  // 판매가 뷰: 판매가 + 마진%(부가세 뺀 판매가 − 원가 · 고정비·물류비 등 부대비 제외)
+  return won(pr)+(m==null?'<span class="mrate">원가?</span>':`<span class="mrate">마진 ${pct(r)}${q}</span>`);
 }
 /* 지금 표에 보이는 제품(검색어·분류 필터 적용). 일괄 전환에서 renderGrid 와 같은 조건을 쓴다. */
 function visibleProducts(){
@@ -5428,6 +5540,7 @@ function renderGrid(){   // 채널 열은 고른 브랜드의 채널만(계산�
   { const pb=$('#btnProbOnly'); if(pb){ pb.classList.toggle('on',PROB_ONLY); pb.style.display=costAllowed?'':'none'; } }
   const chanBtn=$('#btnAddChan'); if(chanBtn) chanBtn.style.display='none';    // 채널 추가는 설정 › 채널·브랜드 에서 (도구 메뉴 중복 정리)
   const psBtn=$('#btnPriceSheet'); if(psBtn) psBtn.style.display=costAllowed?'':'none';        // 단가표 PDF: 원가열람 계정만
+  { const sl=$('#btnShareLink'); if(sl) sl.style.display=shareCanPublish()?'':'none'; }        // 팀원용 링크: 마스터만 (2026-12-02)
   { const sh=$('#sh-price'); if(!sh||!sh.classList.contains('on')){ GRID_DIRTY=true; return; } }   // 안 보이는 화면은 그리지 않음 → 열 때 그림 (2026-11-04 속도)
   GRID_DIRTY=false;
   renderPsTabs();
@@ -5454,11 +5567,12 @@ function renderGrid(){   // 채널 열은 고른 브랜드의 채널만(계산�
     for(let i=allCols.length-1;i>=0;i--) if(allCols[i].t==='vbase') allCols.splice(i,1);
     const ri=allCols.findIndex(x=>x.t==='ch'&&x.c.uid===rUid); if(ri>0) allCols.unshift(allCols.splice(ri,1)[0]);
   }
-  window.__pvCols=allCols.filter(pc=>pc.t!=='gb').map(pc=>pc.t==='vbase'?{lb:'업체단가',code:'',vb:true}:{lb:pc.c.short||pc.c.name,code:pc.c.code,uid:pc.c.uid,retail:pc.c.uid===rUid});
+  window.__pvCols=dispSortCols(allCols.filter(pc=>pc.t!=='gb'),pc=>pc.t==='vbase'?null:pc.c).map(pc=>pc.t==='vbase'?{lb:'업체단가',code:'',vb:true,vat:VBASE_VAT}:{lb:(ghView&&pc.c.uid===rUid)?'기준가(정가)':chDisp(pc.c),code:chCode(pc.c),uid:pc.c.uid,retail:pc.c.uid===rUid,vat:chVat(pc.c)});
   // 계정별 '내 보기' 채널 (2026-11-25 송희님 가1): 저장한 게 없으면 기본(정가·자사몰·쿠팡·스마트스토어·대리점·온라인 도매)
   const viewSet=viewChanSet(allCols, rUid);
-  const priceCols=allCols.filter(pc=>viewSet.has(pc.t==='vbase'?VBASE_COL:pc.c.uid));
+  let priceCols=allCols.filter(pc=>viewSet.has(pc.t==='vbase'?VBASE_COL:pc.c.uid));
   if(!priceCols.length) priceCols.push(...allCols);
+  priceCols=dispSortCols(priceCols, pc=>pc.t==='vbase'?null:pc.c);   // 업체단가 → P1 → P2 → P3 → P4 묶음 → 그 밖 (2026-12-02 · 같은 화면 코드끼리 붙여 머리 칸 합침)
   const showCode=viewColOn('code');          // 자체상품코드 열 — 기본 숨김 · '열·채널 설정'에서 켜기 (계정별)
   const ccb=$('#btnCodeCol'); if(ccb){ ccb.style.display=''; ccb.textContent=showCode?'🏷 자체상품코드 열 숨기기':'🏷 자체상품코드 열 보이기'; }
   const showBc=viewColOn('bc'), canBc=canEditBarcode();   // 바코드 열 — 기본 숨김 · 넣기·고치기는 권한 있는 계정만
@@ -5468,19 +5582,31 @@ function renderGrid(){   // 채널 열은 고른 브랜드의 채널만(계산�
   const twin=vbaseTwin();   // 업체단가와 값이 같은 채널(사다리 0%)
   const twinTip=twin?`업체단가와 값이 같습니다 — [${twin.code}] ${twin.name}은 사다리 0%(하한)이라 업체단가 그대로입니다. 업체단가 칸이 '입력', 이 칸이 '결과'입니다.`:'';
   const sortI=k=>GSORT.k===k?`<i class="sorti">${GSORT.dir>0?'▲':'▼'}</i>`:'';
-  const thPrice=priceCols.map(pc=> pc.t==='gb' ? gbTh() : pc.t==='vbase'
-    ? `<th class="num pcol${canOrderCh?' chdrag':''}"${canOrderCh?` draggable="true" data-cuid="${VBASE_COL}"`:''} data-sort="${VBASE_COL}" style="background:var(--xl-sel)" title="${twin?esc(twinTip)+' · ':''}눌러서 정렬${canOrderCh?' · 좌우로 끌어 순서 변경':''}"><span class="chn">업체단가${sortI(VBASE_COL)}</span><span class="chc">${twin?`= ${esc(twin.code)}`:'입력칸'}</span></th>`
-    : `<th class="num pcol${canOrderCh?' chdrag':''}"${canOrderCh?` draggable="true" data-cuid="${esc(pc.c.uid)}"`:''} data-sort="${esc(pc.c.uid)}" title="[${esc(pc.c.code)}] ${esc(pc.c.name)}${(twin&&pc.c.uid===twin.uid)?' · '+esc(twinTip):''} · 눌러서 정렬${canOrderCh?' · 좌우로 끌어 순서 변경':''}${pc.c.desc?' · '+esc(pc.c.desc):''}"><span class="chn">${(ghView&&pc.c.uid===rUid)?'기준가(정가)':esc(pc.c.short||pc.c.name)}${sortI(pc.c.uid)}</span><span class="chc">${esc(pc.c.code)}${(twin&&pc.c.uid===twin.uid)?' = 업체단가':''}</span></th>`
-  ).join('');
-  let html=`<thead><tr>
-    <th class="frz frz-name${showCost?'':' frz-edge'}" data-sort="name">${costAllowed?'<input type="checkbox" id="pschkAll" class="pschk-all" title="보이는 제품 전체 체크 · 단가표 엑셀용 (저장 안 됨)" aria-label="보이는 제품 전체 체크">':''}제품명 <span class="dimh">· 규격</span>${sortI('name')}</th>
-    ${showCost?`<th class="frz frz-cost num frz-edge" data-sort="cost" title="완제품 원가 — 분해원가에서 [가격정책표에 반영]한 값 · 아직이면 지금 매입원가(분해 전) · 눌러서 정렬">완제품 원가${sortI('cost')}</th>`:''}
-    ${showCode?'<th class="c-code" title="자체상품코드(POUR스토어 PS-… · 그로홈 GH-…) · 아래 작은 글씨 = 3PL(물류센터) 코드">자체상품코드<button class="colx" id="codeColX" title="자체상품코드 열 숨기기">✕</button></th>':''}
-    ${showSup?'<th class="c-sup">공급업체</th>':''}
-    ${showBc?`<th class="bc-col" title="상품 바코드(GTIN-13) · ${canBc?'칸을 눌러 넣기·고치기·상태·그림':'칸을 눌러 그림 보기'}">바코드<button class="colx bcopt${BC_NOONLY?' on':''}" id="bcNoOnly" title="미발급(번호 없음)만 보기">미발급만</button><button class="colx bcopt" id="bcXl" title="바코드 목록 엑셀 (자체상품코드·제품명·규격·바코드·상태)">⤓엑셀</button><button class="colx" id="bcColX" title="바코드 열 숨기기">✕</button></th>`:''}
-    ${thPrice}
-    <th class="c-more" aria-label="줄 메뉴"></th>
-  </tr></thead><tbody>`;
+  /* 머리 2줄 (2026-12-02 송희님): 1줄 = 화면 코드 묶음(P1·P2·P3·P4 — 같은 코드 칸을 합침) · 2줄 = 채널명(V±) · 업체단가·고정 열은 두 줄을 합친 한 칸 */
+  const rs=' rowspan="2"';
+  const thCh=pc=>{ const c=pc.c, v=chVat(c), nm=(ghView&&c.uid===rUid)?'기준가(정가)':chDisp(c);
+    return `<th class="num pcol${canOrderCh?' chdrag':''}"${canOrderCh?` draggable="true" data-cuid="${esc(c.uid)}"`:''} data-sort="${esc(c.uid)}" title="${esc(chCode(c)||'')} ${esc(nm)} · 부가세 ${esc(PCC.vatName(v))} · 계산 코드 ${esc(c.code)}${(twin&&c.uid===twin.uid)?' · '+esc(twinTip):''} · 눌러서 정렬${canOrderCh?' · 좌우로 끌어 순서 변경':''}${c.desc?' · '+esc(c.desc):''}"><span class="chn">${esc(nm)}${vatTag(v)}${sortI(c.uid)}</span>${(twin&&c.uid===twin.uid)?'<span class="chc">= 업체단가</span>':''}</th>`; };
+  const thVb=()=>`<th class="num pcol${canOrderCh?' chdrag':''}"${rs}${canOrderCh?` draggable="true" data-cuid="${VBASE_COL}"`:''} data-sort="${VBASE_COL}" style="background:var(--xl-sel)" title="${twin?esc(twinTip)+' · ':''}업체단가 · 부가세 별도 · 눌러서 정렬${canOrderCh?' · 좌우로 끌어 순서 변경':''}"><span class="chn">업체단가${vatTag(VBASE_VAT)}${sortI(VBASE_COL)}</span><span class="chc">${twin?`= ${esc(chCode(twin)||twin.code)}`:'입력칸'}</span></th>`;
+  let thTop='', thSub='';
+  for(let i=0;i<priceCols.length;){
+    const pc=priceCols[i];
+    if(pc.t==='gb'){ thTop+=gbTh().replace('<th','<th'+rs); i++; continue; }
+    if(pc.t==='vbase'){ thTop+=thVb(); i++; continue; }
+    const code=chCode(pc.c); let n=1;
+    while(code && i+n<priceCols.length && priceCols[i+n].t==='ch' && chCode(priceCols[i+n].c)===code) n++;
+    thTop+=`<th class="chgrp-c${code?'':' empty'}"${n>1?` colspan="${n}"`:''} title="${code?esc(code)+' — '+priceCols.slice(i,i+n).map(x=>esc(chLabelV(x.c))).join(' · '):'화면 코드 없음 (설정 › 채널·브랜드에서 넣을 수 있어요)'}">${esc(code)}</th>`;
+    for(let k=0;k<n;k++) thSub+=thCh(priceCols[i+k]);
+    i+=n;
+  }
+  let html=`<thead><tr class="chgrp">
+    <th class="frz frz-name${showCost?'':' frz-edge'}"${rs} data-sort="name">${costAllowed?'<input type="checkbox" id="pschkAll" class="pschk-all" title="보이는 제품 전체 체크 · 단가표 엑셀용 (저장 안 됨)" aria-label="보이는 제품 전체 체크">':''}제품명 <span class="dimh">· 규격</span>${sortI('name')}</th>
+    ${showCost?`<th class="frz frz-cost num frz-edge"${rs} data-sort="cost" title="완제품 원가 — 분해원가에서 [가격정책표에 반영]한 값 · 아직이면 지금 매입원가(분해 전) · 늘 부가세 별도 · 눌러서 정렬"><span class="chn">완제품 원가${sortI('cost')}</span><span class="chc">부가세 별도(V-)</span></th>`:''}
+    ${showCode?`<th class="c-code"${rs} title="자체상품코드(POUR스토어 PS-… · 그로홈 GH-…) · 아래 작은 글씨 = 3PL(물류센터) 코드">자체상품코드<button class="colx" id="codeColX" title="자체상품코드 열 숨기기">✕</button></th>`:''}
+    ${showSup?`<th class="c-sup"${rs}>공급업체</th>`:''}
+    ${showBc?`<th class="bc-col"${rs} title="상품 바코드(GTIN-13) · ${canBc?'칸을 눌러 넣기·고치기·상태·그림':'칸을 눌러 그림 보기'}">바코드<button class="colx bcopt${BC_NOONLY?' on':''}" id="bcNoOnly" title="미발급(번호 없음)만 보기">미발급만</button><button class="colx bcopt" id="bcXl" title="바코드 목록 엑셀 (자체상품코드·제품명·규격·바코드·상태)">⤓엑셀</button><button class="colx" id="bcColX" title="바코드 열 숨기기">✕</button></th>`:''}
+    ${thTop}
+    <th class="c-more"${rs} aria-label="줄 메뉴"></th>
+  </tr><tr class="chsub">${thSub}</tr></thead><tbody>`;
   const SEP='';
   const prob=PROB_ONLY?probSet():null;   // 문제만 보기: 원가 없음 · 역마진 · 가격역전
   const passes=p=> hasBrand(p,BRAND_FILTER) && hasStatus(p,STATUS_FILTER) && !(PS_EOL_ONLY&&!eolPending(p)) && !(TODO_FILTER&&!todoTest(p,TODO_FILTER)) && !(cat&&p.cat!==cat) && !(prob&&!prob.has(pKey(p))) && !(BC_NOONLY&&showBc&&PBARCODE[pKey(p)]);   // 검색어는 거르지 않고 '찾기'로 이동 · 바코드 열 미발급만
@@ -5513,12 +5639,12 @@ function renderGrid(){   // 채널 열은 고른 브랜드의 채널만(계산�
         let inner = vTodo ? '<span class="todohint">미정</span>'
                   : ((!pkg && val==null) ? '<span class="edithint">＋ 입력</span>' : won(val));   // 빈 앵커: 클릭해 입력
         let low=false;
-        if(val!=null && showCost && pcost!=null && val>0){ const r=(val-pcost)/val; low=r>=0&&r<LOW_MARGIN; inner+=`<span class="mrate">마진 ${pct(r)}</span>`; }   // showCost 에 접기 반영됨
+        if(val!=null && showCost && pcost!=null && val>0){ const r=mrate(val,pcost,VBASE_VAT); low=r>=0&&r<LOW_MARGIN; inner+=`<span class="mrate">마진 ${pct(r)}</span>`; }   // showCost 에 접기 반영됨 · 업체단가 = 부가세 별도
         if(isMed) inner+='<span class="mrate medit">저장 전</span>'; else if(isDraft) inner+=`<span class="mrate" style="color:var(--amber);font-weight:700">개정안</span>`;
         const ed=pkg?' pkglock':' editable';   // 패키지 업체단가는 합산값 → 수정 불가(안내)
         return `<td class="num${ed}${neg?' neg':''}${low&&!neg?' lowm':''}${isMed?' medcell':''}"${pkg?'':` data-id="${p.id}" data-f="vbase"`} style="background:var(--xl-sel);font-weight:600${isDraft?';color:var(--amber)':''}">${inner}</td>`;
       }
-      const c=pc.c, pr=effPrice(p,c.uid), m=(pr==null||pcost==null)?null:pr-pcost;
+      const c=pc.c, pr=effPrice(p,c.uid), cvat=chVat(c), mm=PCC.vatMargin(pr,pcost,cvat), m=mm?mm.amt:null;   // 부가세 뺀 판매가 − 원가 (2026-12-02)
       const isAnchor = c.uid===rUid;   // 자사몰정가는 항상 수동 앵커 → 규칙과 무관하게 편집 허용
       const editable=!pkg && (isAnchor || coeffFor(c.code).a==='manual');   // 패키지·사다리 채널은 잠금
       const rtMed=!pkg && isAnchor && (k in MEDIT.retail);
@@ -5526,11 +5652,11 @@ function renderGrid(){   // 채널 열은 고른 브랜드의 채널만(계산�
       const est=!pkg && isEst(p,c.uid);   // 정가 기반 추정값 → 확정가와 구분
       const todo=!pkg && isTodo(p,c.uid) && pr==null;   // 값이 채워졌으면 '미정' 표시를 거둔다
       const ovr=!pkg && hasOvr(p,c.uid), ovrMed=!pkg && (ovrKey(p,c.uid) in MEDIT.ovr), ovrD=!pkg && !ovrMed && isOvrDraft(p,c.uid);
-      const low=showCost && m!=null && pr>0 && m>=0 && m/pr<LOW_MARGIN;
+      const low=showCost && m!=null && pr>0 && m>=0 && mm.rate<LOW_MARGIN;
       const over=!pkg && !isAnchor && pr!=null && (()=>{ const rp=effPrice(p,rUid); return rp!=null && pr>rp; })();
       const cls=['num']; if(editable)cls.push('editable'); else if(pkg)cls.push('pkglock'); else cls.push('autolock'); if(m!=null&&m<0)cls.push('neg','warn'); else if(low||over) cls.push('lowm'); if(est)cls.push('estcell'); if(ovr)cls.push('ovrcell'); if(rtMed||ovrMed) cls.push('medcell');
       let disp = todo ? '<span class="todohint">미정</span>'
-               : ((editable && pr==null) ? '<span class="edithint">＋ 입력</span>' : cellDisplay(p,c.uid,pcost,pr));
+               : ((editable && pr==null) ? '<span class="edithint">＋ 입력</span>' : cellDisplay(p,c.uid,pcost,pr,cvat));
       if(est) disp+='<span class="estbadge">추정</span>';
       /* 정가보다 비싼 채널가는 거의 항상 잘못된 값(옛 업로드값이 남은 경우) — 눈에 띄게 표시 (2026-11-25 초록 계열) */
       if(over) disp+='<span class="overbadge" title="정가보다 비쌉니다 — 직접 조정된 옛 값이 남아 있거나 채널 규칙을 확인하세요">↑정가</span>';
@@ -5565,7 +5691,8 @@ function renderGrid(){   // 채널 열은 고른 브랜드의 채널만(계산�
   if(!shown.length) html+=`<tr class="emptyrow"><td colspan="${nCols}" style="padding:22px;text-align:center;color:var(--ink-faint)">${PROB_ONLY?'문제 있는 제품이 없어요 ✓':'조건에 맞는 제품이 없어요'}</td></tr>`;
   $('#priceGrid').innerHTML=html+'</tbody>';
   if(selCell && !selCell.isConnected){ selCell=null; document.body.classList.remove('fx-has'); }   // 다시 그리면 선택이 풀림 → fx 줄도 숨김
-  { const th=$('#priceGrid thead'); if(th&&window.__toolh) th.style.setProperty('--toolh', window.__toolh); }   // 다시 그린 머리줄에 고정 위치 복원
+  { const th=$('#priceGrid thead'); if(th&&window.__toolh) th.style.setProperty('--toolh', window.__toolh);   // 다시 그린 머리줄에 고정 위치 복원
+    const g1=th&&th.querySelector('tr.chgrp th.chgrp-c'); if(g1&&g1.offsetHeight) th.style.setProperty('--grph', g1.offsetHeight+'px'); }   // 머리 2줄째 고정 위치 (2026-12-02)
   const tn=$('#twinNote'); if(tn) tn.innerHTML = twin?`<br>· <b>업체단가 = [${esc(twin.code)} ${esc(twin.name)}]</b> — 같은 값입니다. 업체단가 칸이 <b>입력</b>, ${esc(twin.name)} 칸이 <b>계산 결과</b>입니다.`:'';
   layoutFrozen();
   psChkPaint();
@@ -5575,9 +5702,12 @@ function renderGrid(){   // 채널 열은 고른 브랜드의 채널만(계산�
 /* ══ 가격정책표 고도화 도우미 (2026-11-25) ══ */
 const METHOD_SHORT={self:'자체',oem:'OEM',odm:'ODM',imp:'수입',buy:'매입'};
 function viewColOn(k){ return !!(VIEWCFG&&VIEWCFG.cols&&VIEWCFG.cols[k]); }
-/* 기본 채널: 정가 · 자사몰 · 쿠팡 · 스마트스토어 · 대리점 · 온라인 도매 (지금 브랜드 탭의 채널 안에서 이름으로 찾음) */
-const DEFAULT_VIEW_KEYS=[['정가'],['자사몰'],['쿠팡'],['스마트스토어','스마트'],['대리점'],['온라인도매','도매']];
-function defaultViewUids(allCols,rUid){
+/* 기본 채널 (2026-12-02 송희님 3): 업체단가 열 + 지금 브랜드 탭의 채널(col:true) 전부 — 예전 기본(정가·자사몰·쿠팡·스마트스토어·대리점·온라인 도매)은
+   업체단가·시공·위탁이 빠져 마스터 화면에서도 안 보였음 · 계정별로 저장한 '내 보기'는 그대로 (viewChanSet 이 저장값 먼저) */
+const DEFAULT_VIEW_KEYS=[['정가'],['자사몰'],['쿠팡'],['스마트스토어','스마트'],['대리점'],['온라인도매','도매']];   // (예전 기본 · defaultViewUidsOld 에서만 씀)
+const DEFAULT_VIEW_LABEL='업체단가 + 이 브랜드 채널 전부';
+function defaultViewUids(allCols,rUid){ return allCols.filter(x=>x.t==='vbase'||x.t==='ch').map(x=>x.t==='vbase'?VBASE_COL:x.c.uid); }
+function defaultViewUidsOld(allCols,rUid){
   const chs=allCols.filter(x=>x.t==='ch').map(x=>x.c), out=[], nm=c=>(String(c.short||'')+' '+String(c.name||'')).replace(/\s/g,'');
   if(rUid&&chs.some(c=>c.uid===rUid)) out.push(rUid);
   DEFAULT_VIEW_KEYS.forEach(kws=>{ for(const kw of kws){ const c=chs.find(x=>!out.includes(x.uid)&&nm(x).includes(kw)); if(c){ out.push(c.uid); break; } } });
@@ -5597,7 +5727,7 @@ function gridSortVal(p,k){
   const pr=k===VBASE_COL?(isPackage(p)?pkgVbase(p):effVbase(pKey(p))):effPrice(p,k);
   if(pr==null||!isFinite(pr)) return null;
   if(viewMode==='price'||!costVisible()) return pr;
-  const c=mCost(p); if(c==null) return null; const m=pr-c; return viewMode==='margin'?m:(pr?m/pr:null);
+  const c=mCost(p); if(c==null) return null; const mm=PCC.vatMargin(pr,c,uidVat(k)); if(!mm) return null; return viewMode==='margin'?mm.amt:mm.rate;
 }
 /* 문제만 보기: 원가 없음 · 역마진 · 가격역전 (요약·알림과 같은 검사) */
 function probSet(){ const s=new Set(); detectAlerts().forEach(a=>{ if(a.p) s.add(pKey(a.p)); });
@@ -5674,8 +5804,8 @@ function viewCfgOpen(){
       <label><input type="checkbox" data-vccol="code"${viewColOn('code')?' checked':''}> 자체상품코드</label>
       ${secAllowed?`<label><input type="checkbox" data-vccol="sup"${viewColOn('sup')?' checked':''}> 공급업체</label>`:''}
       <label><input type="checkbox" data-vccol="bc"${viewColOn('bc')?' checked':''}> 바코드</label></div></div>
-    <div class="vc-s"><div class="vc-t">가격 칸 (채널) <small>· ${esc(BRAND_FILTER||'전체')} 탭 · ${saved?'내가 고른 채널':'기본: 정가·자사몰·쿠팡·스마트스토어·대리점·온라인 도매'}</small></div><div class="vc-g">
-      ${all.map(x=>{ const u=x.t==='vbase'?VBASE_COL:x.c.uid; return `<label><input type="checkbox" data-vcch="${esc(u)}"${on.has(u)?' checked':''}> ${x.t==='vbase'?'업체단가 <em>계산 기준</em>':`${esc(x.c.short||x.c.name)} <em>${esc(x.c.code||'')}</em>`}</label>`; }).join('')}</div>
+    <div class="vc-s"><div class="vc-t">가격 칸 (채널) <small>· ${esc(BRAND_FILTER||'전체')} 탭 · ${saved?'내가 고른 채널':'기본: '+DEFAULT_VIEW_LABEL}</small></div><div class="vc-g">
+      ${dispSortCols(all,x=>x.t==='vbase'?null:x.c).map(x=>{ const u=x.t==='vbase'?VBASE_COL:x.c.uid; return `<label><input type="checkbox" data-vcch="${esc(u)}"${on.has(u)?' checked':''}> ${x.t==='vbase'?`업체단가${vatTag(VBASE_VAT)} <em>계산 기준</em>`:`${esc(chDisp(x.c))}${vatTag(chVat(x.c))} <em>${esc(chCode(x.c)||'')}</em>`}</label>`; }).join('')}</div>
       <div class="vc-b"><button type="button" class="tbtn" data-vc="def">기본으로</button><button type="button" class="tbtn" data-vc="allch">채널 전부</button><span class="vc-n"></span></div></div>
     <div class="vc-f"><button type="button" class="tbtn primary" data-vc="close">닫기</button></div></div>`;
   document.body.appendChild(o); o._all=all;
@@ -5725,22 +5855,23 @@ function showSplit(p,uid){
   const pr=gp(p,uid), retail=gp(p,rUid);
   const cst=mCost(p), shp=shipOf(p);
   if(pr==null||cst==null){ box.classList.remove('on'); return; }
-  const pm=pr-cst;
+  const cv=chVat(c), prN=PCC.vatNet(pr,cv), rtN=PCC.vatNet(retail,uidVat(rUid));   // 부가세 뺀 값끼리 (2026-12-02)
+  const pm=prN-cst;
   const isRetail=uid===rUid;
-  const cm=(isRetail||retail==null)?null:retail-pr;
-  const base=(retail!=null&&!isRetail)?retail:pr;
+  const cm=(isRetail||retail==null)?null:rtN-prN;
+  const base=(retail!=null&&!isRetail)?rtN:prN;
   const cw=Math.max(0,Math.min(100,cst/base*100));
   const pw=Math.max(0,Math.min(100-cw,pm/base*100));
   const kw=Math.max(0,100-cw-pw);
   box.innerHTML=`
     <span class="who"><span class="sw" style="background:#B7BEC7"></span>완제품 원가 <b>${wonU(effCost(p))}</b> <span style="color:var(--ink-faint)">${costSrcText(p)}</span>${shp?` + 택배비 <b>${wonU(shp)}</b>`:''}${secAllowed?` (${unlocked?esc(p.sup||'공급업체 미지정'):'공급업체 🔒'})`:''}</span>
     <span class="who"><span class="sw" style="background:var(--xl-green)"></span><b style="color:var(--xl-green-dark)">POUR스토어 마진</b>
-      <b class="${pm<0?'neg':''}" style="color:${pm<0?'var(--red)':'inherit'}">${wonU(pm)}</b> · ${pct(pr?pm/pr:null)}
-      <span style="color:var(--ink-faint)">(공급가 대비)</span></span>
+      <b class="${pm<0?'neg':''}" style="color:${pm<0?'var(--red)':'inherit'}">${wonU(pm)}</b> · ${pct(prN?pm/prN:null)}${cv?'':'?'}
+      <span style="color:var(--ink-faint)">(부가세 뺀 판매가 ${won(prN)} 대비 · ${esc(PCC.vatName(cv))})</span></span>
     ${cm==null
       ? `<span class="who" style="color:var(--ink-faint)">${isRetail?'자사몰 직접 판매 — 채널 마진 없음':'정가 기준 채널 없음 — 채널 마진 계산 불가'}</span>`
-      : `<span class="who"><span class="sw" style="background:var(--blue)"></span><b style="color:var(--blue)">[${esc(c.code)}] ${esc(c.name)} 채널 마진</b>
-          <b class="${cm<0?'neg':''}" style="color:${cm<0?'var(--red)':'inherit'}">${wonU(cm)}</b> · ${pct(retail?cm/retail:null)}
+      : `<span class="who"><span class="sw" style="background:var(--blue)"></span><b style="color:var(--blue)">[${esc(chCode(c)||c.code)}] ${esc(chDisp(c))} 채널 마진</b>
+          <b class="${cm<0?'neg':''}" style="color:${cm<0?'var(--red)':'inherit'}">${wonU(cm)}</b> · ${pct(rtN?cm/rtN:null)}
           <span style="color:var(--ink-faint)">(정가 ${won(retail)} 재판매 시)</span></span>`}
     <span class="strip" title="소비자 정가 100% 기준 배분">
       <i style="width:${cw}%;background:#B7BEC7"></i>
@@ -5763,7 +5894,7 @@ document.addEventListener('click',e=>{
     $('#fxExpr').innerHTML=`업체단가 = <b>${wonU(effVbase(pKey(p)))}</b>${(PREVIEW && (pKey(p) in DVBASE))?' <span style="color:var(--amber)">(개정안 미리보기 · 승인 전)</span>':''} <span style="color:var(--ink-faint)">· 채널가 계산 기준(가장 저렴)</span>`;
     $('#fxSplit').classList.remove('on');
   }else{
-    const uid=f.slice(1), c=chByUid(uid), pr=gp(p,uid), cst=mCost(p), shp=shipOf(p), m=margin(pr,cst), r=mrate(pr,cst);
+    const uid=f.slice(1), c=chByUid(uid), pr=gp(p,uid), cst=mCost(p), shp=shipOf(p), m=margin(pr,cst,uidVat(uid)), r=mrate(pr,cst,uidVat(uid));
     $('#fxRef').textContent=p.name+' · '+(c?c.code:'');
     if(!costAllowed){                                      // 일반계정: 판매가만
       $('#fxExpr').innerHTML = pr==null ? '가격 미등록' : `판매가 <b>${wonU(pr)}</b>`;
@@ -5771,7 +5902,7 @@ document.addEventListener('click',e=>{
     }else{
       $('#fxExpr').innerHTML = pr==null ? '가격 미등록 — 더블클릭하여 입력'
         : cst==null ? `<b>${wonU(pr)}</b> (매입원가 미등록 → 마진 계산 불가)`
-        : `= ${won(pr)} − ${won(effCost(p))}${shp?` − 택배 ${won(shp)}`:''} → <b style="color:var(--xl-green-dark)">POUR스토어 마진</b> <span class="${m<0?'neg':'pos'}">${wonU(m)}</span> · <span class="${m<0?'neg':'pos'}">${pct(r)}</span>`;
+        : `= ${won(pr)}${uidVat(uid)==='inc'?' ÷ 1.1(부가세 포함)':uidVat(uid)?'':' (부가세 기준 ?)'} − ${won(effCost(p))}${shp?` − 택배 ${won(shp)}`:''} → <b style="color:var(--xl-green-dark)">POUR스토어 마진</b> <span class="${m<0?'neg':'pos'}">${wonU(m)}</span> · <span class="${m<0?'neg':'pos'}">${pct(r)}</span>`;
       showSplit(p,uid);
     }
   }
@@ -5886,8 +6017,8 @@ function rowInfoPaint(el){
   const tr=document.querySelector(`#priceGrid tbody tr[data-id="${SEL_ROW}"]`); if(tr) tr.classList.add('row-sel');
   const cost=mCost(p), cols=window.__pvCols||[], pkg=isPackage(p);
   const chip=c=>{ const v=c.vb?(pkg?pkgVbase(p):effVbase(pKey(p))):effPrice(p,c.uid);
-    const r=(costAllowed&&v!=null&&cost!=null&&v>0)?(v-cost)/v:null;
-    return `<span class="ri-c${c.retail?' rt':''}"><i>${c.code?esc(c.code)+' ':''}${esc(c.lb)}</i><b>${v==null?'—':won(v)}</b>${r!=null?`<em class="${r<0?'neg':''}">${pct(r)}</em>`:''}</span>`; };
+    const r=(costAllowed&&v!=null&&cost!=null&&v>0)?mrate(v,cost,c.vat):null;   // 부가세 뺀 판매가 기준 (2026-12-02)
+    return `<span class="ri-c${c.retail?' rt':''}"><i>${c.code?esc(c.code)+' ':''}${esc(c.lb)}${vatTag(c.vat)}</i><b>${v==null?'—':won(v)}</b>${r!=null?`<em class="${r<0?'neg':''}">${pct(r)}${c.vat?'':'?'}</em>`:''}</span>`; };
   el.hidden=false;
   el.innerHTML=`<div class="ri-hd"><b>${esc(p.name)}</b><span>${esc(p.spec||'')}${pcodeOf(p)?' · '+esc(pcodeOf(p)):''}${costAllowed?` · 원가 <b>${cost==null?'—':won(cost)}</b>`:''}</span>
       ${(costAllowed&&pstatus(p)==='출시')?`<button type="button" class="ri-b prodst" data-id="${p.id}" title="단종예정으로 · 지금 단종">상태 ▾</button>`:''}${costAllowed?(EDIT_ROW===String(p.id)?`<span class="ri-editing">✏️ 편집 중 · 가격칸 더블클릭</span><button type="button" class="ri-b" data-rimodal="${p.id}" title="분류·원가·유형·구성">상세 수정</button><button type="button" class="ri-b ri-mob" data-rifix="${p.id}" title="자동계산 ↔ 파일값 고정">${isFixed(p)?'📌 파일값':'⚙️ 자동계산'}</button>${(()=>{ const n=ovrCellsOf(p).length; return n?`<button type="button" class="ri-b ri-mob" data-riovr="${p.id}" title="직접 조정된 ${n}칸을 풀어 자동계산으로">🧹 조정 해제 ${n}</button>`:''; })()}<button type="button" class="ri-b ri-mob" data-ricopy="${p.id}">📋 복사</button><button type="button" class="ri-b ri-mob" data-ridel="${p.id}" style="color:var(--red)">🗑 휴지통</button><button type="button" class="ri-b ri-done" data-riedit="${p.id}">완료</button>`:`<button type="button" class="ri-b" data-riedit="${p.id}" title="이 제품 편집">✏️ 편집</button>`):''}${costAllowed?`<button type="button" class="ri-b ri-det" data-ridet="${p.id}" title="상품 기준 · 채널 수익분석">상세 ▸</button>`:''}<button type="button" class="ri-b" data-rinote="${p.id}" title="제품 메모·팀 QnA">📝 메모·QnA${(pnEnsure(),pnCount(p))?` <b style="color:var(--red)">${pnCount(p)}</b>`:''}</button><button type="button" class="ri-b" id="rowInfoX" title="닫기">✕</button></div>
@@ -5996,7 +6127,7 @@ function exportAll(){
   cols.forEach(c=>{ if(!pcs.some(x=>x.c&&x.c.uid===c.uid)) pcs.push({c}); });
   if(!pcs.some(x=>x.v)) pcs.unshift({v:true});
   const vbOf=p=>{ const v=isPackage(p)?pkgVbase(p):effVbase(pKey(p)); return v==null?'':v; };   // 미정·미입력은 빈칸
-  const head=['대분류','중분류','소분류','제품명','규격',...(unlocked?['공급업체','담당자']:[]),...(costAllowed?['매입원가','택배비']:[]),...pcs.map(x=>x.v?`[${vbCode}] 업체단가`:`[${x.c.code}] ${x.c.name}`),...(costAllowed?['정가 마진액(택배비 차감)','정가 마진율(%)']:[])];
+  const head=['대분류','중분류','소분류','제품명','규격',...(unlocked?['공급업체','담당자']:[]),...(costAllowed?['매입원가','택배비']:[]),...pcs.map(x=>x.v?`[${vbCode}] 업체단가`:`[${x.c.code}] ${x.c.name}`),...(costAllowed?['정가 마진액(부가세 뺀 정가−원가·택배비)','정가 마진율(%)']:[])];   // 열 머리 [계산 코드] 그대로 — 다시 올릴 때 이 코드로 채널을 찾음(화면 코드 P1~P4 와 다름)
   /* 화면과 같은 값·같은 순서로 내보낸다.
      · 휴지통(소프트 삭제) 제품은 제외 — 표에 없는 행이 파일에만 나오던 문제
      · effCost/effPrice 사용 — 세트(패키지)는 구성 단품 합산, 원가 수정분(PCOST)도 반영
@@ -6004,7 +6135,7 @@ function exportAll(){
   const list=psOrderedProducts();
   const rows=list.map(p=>{
     const cost=effCost(p), rp=effPrice(p,rUid);
-    const m=margin(rp,mCost(p)), r=mrate(rp,mCost(p));
+    const m=margin(rp,mCost(p),uidVat(rUid)), r=mrate(rp,mCost(p),uidVat(rUid));   // 부가세 뺀 정가 기준 (2026-12-02)
     const pc=pcat(p);
     return [pc.l1,pc.l2,pc.l3,p.name,p.spec,...(unlocked?[p.sup||'',p.mgr||'']:[]),...(costAllowed?[cost??'',shipOf(p)||'']:[]),...pcs.map(x=>x.v?vbOf(p):(effPrice(p,x.c.uid)??'')),...(costAllowed?[m??'',r!=null?(r*100).toFixed(2):'']:[])];
   });
@@ -6139,8 +6270,8 @@ function renderChannel(){
   $('#chCards').innerHTML=[
     {h:'매입원가',v:wonU(effCost(p)),f:p.spec+(shp?' · 택배비 '+wonU(shp)+' 별도':'')},
     {h:'소비자 정가 (기준가)',v:wonU(retail),f:'채널 마진 계산의 100% 기준'},
-    {h:'정가 판매 시 POUR 마진',v:wonU(margin(retail,cst)),f:'마진율 '+pct(mrate(retail,cst))},
-    {h:(dc?'['+dc.code+'] '+dc.name:'MOQ 하한')+' 공급 시 POUR 마진',v:wonU(margin(dealerP,cst)),f:'마진율 '+pct(mrate(dealerP,cst))}
+    {h:'정가 판매 시 POUR 마진',v:wonU(margin(retail,cst,uidVat(rUid))),f:'마진율 '+pct(mrate(retail,cst,uidVat(rUid)))+' · 부가세 뺀 정가 기준'},
+    {h:(dc?'['+(chCode(dc)||dc.code)+'] '+chDisp(dc):'MOQ 하한')+' 공급 시 POUR 마진',v:wonU(margin(dealerP,cst,dc?chVat(dc):'')),f:'마진율 '+pct(mrate(dealerP,cst,dc?chVat(dc):''))}
   ].map(c=>`<div class="card"><h4>${c.h}</h4><div class="big">${c.v}</div><div class="foot">${c.f}</div></div>`).join('');
 
   let t=`<thead><tr><th>공급 채널</th><th class="num">채널 공급가</th>
@@ -6148,11 +6279,11 @@ function renderChannel(){
     <th class="num">채널 마진<br>(정가 재판매 시)</th><th class="num">채널 마진율</th></tr></thead><tbody>`;
   COLS().forEach(c=>{
     const pr=gp(p,c.uid); if(pr==null)return;
-    const pm=margin(pr,cst), pmr=mrate(pr,cst);
-    const isRetail=c.uid===rUid;
-    const cm=(isRetail||retail==null)?null:retail-pr;
-    const cmr=(cm==null||!retail)?null:cm/retail;
-    t+=`<tr><td><b style="font-family:var(--mono);font-size:11px;color:var(--amber)">${esc(c.code)}</b> ${esc(c.name)}${c.role==='export'?' <span class="pill a">참고</span>':''}${isRetail?' <span class="pill g">기준</span>':''}</td>
+    const cv=chVat(c), pm=margin(pr,cst,cv), pmr=mrate(pr,cst,cv);   // 부가세 뺀 값끼리 (2026-12-02)
+    const isRetail=c.uid===rUid, rtN=PCC.vatNet(retail,uidVat(rUid)), prN=PCC.vatNet(pr,cv);
+    const cm=(isRetail||retail==null)?null:rtN-prN;
+    const cmr=(cm==null||!rtN)?null:cm/rtN;
+    t+=`<tr><td><b style="font-family:var(--mono);font-size:11px;color:var(--amber)">${esc(chCode(c))}</b> ${esc(chDisp(c))}${vatTag(cv)}${c.role==='export'?' <span class="pill a">참고</span>':''}${isRetail?' <span class="pill g">기준</span>':''}</td>
       <td class="num">${won(pr)}</td>
       <td class="num ${pm!=null&&pm<0?'neg':''}" style="font-weight:600">${won(pm)}</td>
       <td class="num">${pct(pmr)}</td>
@@ -6164,18 +6295,19 @@ function renderChannel(){
   $('#chStack').innerHTML = retail==null||cst==null ? '<p class="footnote">정가 기준 채널 또는 원가가 없어 배분을 표시할 수 없습니다.</p>'
    : COLS().map(c=>{
       const pr=gp(p,c.uid); if(pr==null||c.role==='export')return'';
-      const cw=Math.min(100,cst/retail*100);
-      const pw=Math.max(0,Math.min(100-cw,(pr-cst)/retail*100));
+      const rtN=PCC.vatNet(retail,uidVat(rUid)), prN=PCC.vatNet(pr,chVat(c));   // 부가세 뺀 정가 100% 기준 (2026-12-02)
+      const cw=Math.min(100,cst/rtN*100);
+      const pw=Math.max(0,Math.min(100-cw,(prN-cst)/rtN*100));
       const kw=Math.max(0,100-cw-pw);
       const isRetail=c.uid===rUid;
-      return `<div class="bar-row"><span><b style="font-family:var(--mono);font-size:10.5px;color:var(--amber)">${esc(c.code)}</b> ${esc(c.name)}</span>
+      return `<div class="bar-row"><span><b style="font-family:var(--mono);font-size:10.5px;color:var(--amber)">${esc(chCode(c))}</b> ${esc(chDisp(c))}${vatTag(chVat(c))}</span>
         <div class="bar-track" style="height:20px">
           <div class="bar-fill" style="width:${cw}%;background:#B7BEC7"></div>
           <div class="bar-fill" style="left:${cw}%;width:${pw}%;background:var(--xl-green)"></div>
           <div class="bar-fill" style="left:${cw+pw}%;width:${kw}%;background:var(--blue)"></div>
         </div>
-        <span class="bar-val">POUR <b>${won(pr-cst)}</b> / 채널 <b style="color:var(--blue)">${isRetail?'—':won(retail-pr)}</b></span></div>`;
-    }).join('')+`<p class="footnote"><span class="pill" style="background:#E8EAEE;color:var(--ink-soft)">회색 = 매입원가</span> <span class="pill g">초록 = POUR스토어 마진</span> <span class="pill" style="background:#DCE9F9;color:var(--blue)">파랑 = 채널(공급받는이) 마진</span> — 정가 100% 기준 배분</p>`;
+        <span class="bar-val">POUR <b>${won(prN-cst)}</b> / 채널 <b style="color:var(--blue)">${isRetail?'—':won(rtN-prN)}</b></span></div>`;
+    }).join('')+`<p class="footnote"><span class="pill" style="background:#E8EAEE;color:var(--ink-soft)">회색 = 매입원가</span> <span class="pill g">초록 = POUR스토어 마진</span> <span class="pill" style="background:#DCE9F9;color:var(--blue)">파랑 = 채널(공급받는이) 마진</span> — 부가세 뺀 정가 100% 기준 배분 · (V+) 포함 채널은 ÷1.1</p>`;
 }
 $('#chProd').addEventListener('change',renderChannel);
 
@@ -6193,7 +6325,7 @@ function renderMoq(){
   const custom=$('#moqCustom').value===''?null:+$('#moqCustom').value;
   const tier=MOQ_TIERS.find(t=>qty>=t.min&&qty<=t.max)||MOQ_TIERS[MOQ_TIERS.length-1];
   const unit=custom!=null?custom:tierPrice(p,tier.f);
-  const pm=margin(unit,mCost(p)), pmr=mrate(unit,mCost(p));
+  const pm=margin(unit,mCost(p),QUOTE_VAT), pmr=mrate(unit,mCost(p),QUOTE_VAT);   // 납품가(견적) = 부가세 별도 (2026-12-02)
   const bm=(retail!=null&&unit!=null)?retail-unit:null;
   $('#moqCards').innerHTML = unit==null
    ? '<div class="card"><h4>계산 불가</h4><div class="big">—</div><div class="foot">정가 기준 채널과 MOQ 하한 채널(역할 지정)의 가격이 모두 있어야 구간가를 계산할 수 있습니다.</div></div>'
@@ -6209,14 +6341,14 @@ function renderMoq(){
     <th class="num">공급받는이 마진/개</th><th class="num">공급받는이 마진율</th></tr></thead><tbody>`;
   MOQ_TIERS.forEach(tr=>{
     const u=tierPrice(p,tr.f);
-    const m1=margin(u,mCost(p)), m2=(retail!=null&&u!=null)?retail-u:null;
+    const m1=margin(u,mCost(p),QUOTE_VAT), m2=(retail!=null&&u!=null)?retail-u:null;
     const hl=tr===tier&&custom==null;
     t+=`<tr style="${hl?'background:var(--xl-sel)':''}">
       <td style="font-weight:${hl?700:400}">${tr.label}${hl?' ◀ 현재':''}</td>
       <td class="num dim">${(tr.f*100)}%</td>
       <td class="num" style="font-weight:600">${won(u)}</td>
       <td class="num ${m1!=null&&m1<0?'neg':''}">${won(m1)}</td>
-      <td class="num">${pct(mrate(u,p.cost))}</td>
+      <td class="num">${pct(mrate(u,p.cost,QUOTE_VAT))}</td>
       <td class="num" style="color:var(--blue)">${won(m2)}</td>
       <td class="num">${m2!=null&&retail?pct(m2/retail):'—'}</td></tr>`;
   });
@@ -6245,7 +6377,7 @@ function qtUnitAuto(p,qty){
 }
 /* 견적 단가 기준: 'moq'(수량 구간) 또는 채널 uid(그 채널 공급가). 기본 = 대리점가 */
 function qtBasis(){ const b=QT.basis; if(b==='moq') return 'moq'; if(b&&COLS().some(c=>c.uid===b)) return b; const d=dealerUid(); return d||'moq'; }
-function qtBasisLabel(){ const b=qtBasis(); if(b==='moq') return '수량 구간'; const c=chByUid(b); return c?(c.short||c.name):'채널가'; }
+function qtBasisLabel(){ const b=qtBasis(); if(b==='moq') return '수량 구간'; const c=chByUid(b); return c?chLabelV(c):'채널가'; }
 function qtAuto(p,qty){ const b=qtBasis(); return b==='moq'?qtUnitAuto(p,qty):effPrice(p,b); }
 function qtRows(){
   const basis=qtBasis(), bLab=qtBasisLabel();
@@ -6275,7 +6407,8 @@ function renderQuote(){
   const hu=hp?qtAuto(hp,hq):null, ht=qtBasis()==='moq'?qtTierOf(hq):{label:qtBasisLabel()};
   $('#qtHint').innerHTML = !hp ? ''
     : (hu==null ? `<span style="color:var(--red)">이 품목은 정가가 없어 단가가 자동으로 붙지 않습니다 — 담은 뒤 단가를 직접 넣어 주세요.</span>`
-      : `담으면 <b>${esc(ht?ht.label:'')}</b> 구간가 <b>${wonU(hu)}</b> 이 적용됩니다.`);
+      : `담으면 <b>${esc(ht?ht.label:'')}</b> 구간가 <b>${wonU(hu)}</b> 이 적용됩니다.`)
+    + ((qtBasis()!=='moq'&&uidVat(qtBasis())==='inc'&&QT.vat==='sep')?` <span style="color:var(--amber)">· 이 채널가는 <b>부가세 포함(V+)</b>이에요 — 견적서 부가세를 '포함'으로 바꾸거나 단가를 고쳐 주세요 (견적서 기본 = 부가세 별도)</span>`:'');
 
   const R=qtRows();
   if(!R.length){
@@ -6627,7 +6760,7 @@ function planLineCalc(l){
   const p=P[l.pid], u=planUnit(l);
   if(!p||u==null||!l.qty)return null;
   const rev=u*l.qty;
-  const cm=(u*(1-l.fee/100)-(p.cost||0)-l.extra)*l.qty;   // 본사(POUR) 몫 = 공헌이익
+  const cm=(PCC.vatNet(u,uidVat(l.uid))-u*l.fee/100-(p.cost||0)-l.extra)*l.qty;   // 본사(POUR) 몫 = 공헌이익 · 부가세 뺀 판매가 기준(2026-12-02 · 수수료는 판매가 그대로에 붙음)
   const retail=gp(p,retailUid());
   const chm=(l.uid!==retailUid()&&retail!=null)?(retail-u)*l.qty:0; // 채널 몫
   return {rev,cogs:(p.cost||0)*l.qty,fees:u*l.fee/100*l.qty,extras:l.extra*l.qty,cm,chm,units:l.qty};
@@ -6683,7 +6816,7 @@ function renderPlanGrid(){
     const unit=l&&l.price!=null?l.price:gp(p,uid);
     const qty=l?l.qty:0;
     const retail=gp(p,rUid);
-    const cmU=unit==null?null:(unit*(1-v.fee/100)-(p.cost||0)-v.extra);
+    const cmU=unit==null?null:(PCC.vatNet(unit,uidVat(uid))-unit*v.fee/100-(p.cost||0)-v.extra);   // 부가세 뺀 판매가 기준 (2026-12-02)
     const chmU=(unit!=null&&retail!=null&&!isRetail)?retail-unit:null;
     html+=`<tr style="${qty>0?'background:#F4FAF6':''}">
       <td class="name">${esc(p.name)}</td><td class="dim">${esc(p.spec)}</td>
@@ -6693,7 +6826,7 @@ function renderPlanGrid(){
       <td class="num"><input class="cellinput" style="outline:1px solid ${qty>0?'var(--xl-green)':'var(--xl-grid)'};width:64px;font-weight:${qty>0?700:400}" type="number" min="0" data-pg="${p.id}" data-f="qty" value="${qty||''}" placeholder="0"></td>
       <td class="num">${qty&&unit!=null?won(unit*qty):'—'}</td>
       <td class="num ${cmU!=null&&cmU<0?'neg':''}" style="font-weight:600;color:${cmU!=null&&cmU<0?'var(--red)':'var(--xl-green-dark)'}">${qty&&cmU!=null?won(cmU*qty):'—'}</td>
-      <td class="num">${unit&&cmU!=null?pct(cmU/unit):'—'}</td>
+      <td class="num">${unit&&cmU!=null?pct(cmU/PCC.vatNet(unit,uidVat(uid))):'—'}</td>
       <td class="num" style="font-weight:600;color:var(--blue)">${isRetail?'(직판)':(qty&&chmU!=null?won(chmU*qty):'—')}</td>
       <td class="num">${isRetail?'—':(chmU!=null&&retail?pct(chmU/retail):'—')}</td>
     </tr>`;
@@ -7689,7 +7822,7 @@ function linkMetrics(l){
   const clicks=+l.clicks||0, impr=+pf.impressions||0, orders=+pf.orders||0, revenue=+pf.revenue||0, spend=+pf.spend||0;
   const cvr=clicks?orders/clicks:null, roas=spend?revenue/spend:null, cpa=orders?spend/orders:null, cpc=clicks?spend/clicks:null, ctr=impr?clicks/impr:null;
   const prod=l.product?P.find(p=>p.name===l.product):null;
-  const mr=prod?mrate(retailOf(prod),prod.cost):null;
+  const mr=prod?mrate(retailOf(prod),prod.cost,uidVat(retailUid())):null;   // 부가세 뺀 정가 기준 (2026-12-02)
   const beRoas=(mr&&mr>0)?1/mr:null;      // 손익분기 ROAS = 1 / 마진율
   return {clicks,impr,orders,revenue,spend,cvr,roas,cpa,cpc,ctr,beRoas,mr};
 }
@@ -9934,7 +10067,7 @@ function renderImportTable(){
   if(IMP_MODE==='channel'){ renderImportTableChannel(); updateImportCount(); return; }
   let h='<thead><tr><th style="width:34px"></th><th>제품 · 규격</th><th class="num">현재 업체단가</th><th class="num">파일 단가</th><th class="num">마진%</th><th>상태</th></tr></thead><tbody>';
   IMP_ROWS.forEach((r,i)=>{
-    const mr=(r.cost!=null&&r.price>0)?pct((r.price-r.cost)/r.price):'—';
+    const mr=(r.cost!=null&&r.price>0)?pct(mrate(r.price,r.cost,VBASE_VAT)):'—';   // 업체단가 = 부가세 별도 (같은 함수 · 2026-12-02)
     h+=`<tr data-skip="${r.check?0:1}"><td style="text-align:center"><input type="checkbox" class="impChk" data-i="${i}" ${r.check?'checked':''} ${r.status==='same'?'disabled':''}></td>
       <td>${esc(r.name)} <span style="color:var(--ink-faint)">${esc(r.spec||'')}</span></td>
       <td class="num">${won(r.cur)}</td>
@@ -10766,6 +10899,7 @@ function ghChAppend(){
   GHCH_BY_UID={};
   GHPL.filter(x=>x.name).forEach((x,i)=>{
     const uid='ghp-'+x.id, ch={uid,g:'그로홈',code:'G'+(i+1),name:x.name,short:x.name,st:'운영',tgt:null,desc:'GroHome 플랫폼별 가격 · 여기서 고치면 GroHome에도 저장',col:true,role:'',ord:950+i,brands:['GROHOME'],ghName:x.name};
+    { const pv=CHPATCH[uid]; if(pv) ['dcode','dname','vat'].forEach(f=>{ if(typeof pv[f]==='string') ch[f]=pv[f]; }); }   // 화면 코드·이름·부가세만 이 화면에서 고침 (2026-12-02)
     GHCH_BY_UID[uid]=ch;
     const at=CHANNELS.findIndex(c=>c.uid===uid); if(at>=0) CHANNELS[at]={...CHANNELS[at],...ch}; else CHANNELS.push(ch);
   });
@@ -10854,8 +10988,9 @@ function gbSets(g,l){
 }
 function gbCalc(p,g,l){
   const n=gbSets(g,l), price=+l.price||0, qty=+l.quantity||0, comm=(+g.commissionRate||0)/100, cost=effCost(p), ship=shipOf(p);
-  const fee=price*comm, order=cost==null?null:price-cost*n-ship-fee;
-  return {n,price,qty,unit:price/n,fee,order,unitM:order==null?null:order/n,rate:(order==null||!price)?null:order/price,sales:price*qty,profit:order==null?null:order*qty};
+  const net=PCC.vatNet(price,'inc')||0;   // 공동구매 판매가 = 소비자가(부가세 포함) → 부가세 뺀 값으로 마진 (2026-12-02 · 수수료는 판매가 그대로에 붙음)
+  const fee=price*comm, order=cost==null?null:net-cost*n-ship-fee;
+  return {n,price,qty,unit:price/n,fee,order,unitM:order==null?null:order/n,rate:(order==null||!net)?null:order/net,sales:price*qty,profit:order==null?null:order*qty};
 }
 function gbTh(){
   const note=GB_STATE==='loading'?'불러오는 중':GB_STATE==='err'?'⚠ 못 불러옴':'GroHome 공구';
@@ -12132,7 +12267,7 @@ document.addEventListener('change',e=>{
   const t=e.target; if(!t) return;
   if(t.classList&&t.classList.contains('pschk')){ if(t.checked) PS_CHK.add(t.dataset.k); else PS_CHK.delete(t.dataset.k); psChkPaint(); return; }
   if(t.id==='pschkAll'){ $$('#priceGrid .pschk').forEach(x=>{ x.checked=t.checked; if(t.checked) PS_CHK.add(x.dataset.k); else PS_CHK.delete(x.dataset.k); }); psChkPaint(); return; }
-  if(t.id==='psBrand'||t.name==='psRange'||t.id==='psStPrep'||t.id==='psStEol'||t.id==='psCat'){ if(t.id==='psBrand') psTitleAuto(); psRangePaint(); }
+  if(t.id==='psBrand'||t.name==='psRange'||t.id==='psStPrep'||t.id==='psStEol'||t.id==='psCat'){ if(t.id==='psBrand'){ psTitleAuto(); psAutoChan(); } psRangePaint(); }
 });
 function psStatusSet(){ const st=new Set(['출시']); if($('#psStPrep')&&$('#psStPrep').checked) st.add('출시준비'); if($('#psStEol')&&$('#psStEol').checked) st.add('단종'); return st; }
 function psPickList(range){
@@ -12155,7 +12290,18 @@ function psRangePaint(){
 function psTitleAuto(){ const t=$('#psTitle'), b=$('#psBrand')?$('#psBrand').value:''; if(!t) return;
   const defs=['', ...BRAND_LIST.map(x=>x+' 공급 단가표'), 'POUR스토어 공급 단가표'];
   if(defs.includes(t.value.trim())) t.value=`${b||'POUR스토어'} 공급 단가표`; }
-function psChanOpts(){ const rUid=retailUid(); return COLS().filter(c=>c.uid!==rUid); }   // 공급가 채널(정가 제외) · 표 열 순서 그대로
+function psChanOpts(){ const rUid=retailUid(); return dispSortCols(COLS().filter(c=>c.uid!==rUid)); }   // 공급가 채널(정가 제외) · 가격정책표와 같은 순서(P2 → P3 → P4 묶음 → 그 밖 · 2026-12-02)
+/* 브랜드를 고르면 그 브랜드 채널을 자동 체크 (2026-12-02 송희님 2) — 가격정책표 그 브랜드 탭에 보이는 채널과 같은 규칙
+   · POUR스토어 → P 채널(대리점·시공·위탁·도매·쿠팡 …) · GROHOME → G 채널 · 전체 → 둘 다 · 그 뒤 손으로 바꿔도 됨 */
+function psBrandChanOn(c,b){
+  if(String(c.uid).startsWith('ghc-') && !P.some(p=>p.pr&&p.pr[c.uid]!=null)) return false;   // 가격정책표에서 숨는 옛 고정 그로홈 칸(값 없음)
+  return chHasBrand(c,b);
+}
+function psAutoChan(){
+  const b=$('#psBrand')?$('#psBrand').value:BRAND_FILTER, on=new Set(psChanOpts().filter(c=>psBrandChanOn(c,b)).map(c=>c.uid));
+  $$('#psChanBox input').forEach(i=>{ i.checked=on.has(i.value); });
+  psUpdChanCnt();
+}
 function psUpdChanCnt(){
   const n=$$('#psChanBox input:checked').length, t=$$('#psChanBox input').length;
   const el=$('#psChanCnt'); if(el) el.textContent=`${n}/${t}개 선택`+(n>1?` · 열 ${n}개로 출력`:'');
@@ -12170,10 +12316,8 @@ function openPriceSheet(){ const ov=$('#psOverlay'); if(!ov) return;
 function openPsModal(){ openPriceSheet(); }
 function psPrepare(){
   const box=$('#psChanBox'); const opts=psChanOpts();
-  const prev=new Set($$('#psChanBox input:checked').map(i=>i.value));   // 다시 열어도 직전 선택 유지
-  box.innerHTML=opts.length
-    ? opts.map((c,i)=>{ const on=prev.size?prev.has(c.uid):i===0;      // 최초엔 첫 채널만(기존 동작 유지)
-        return `<label title="${esc(c.desc||'')}"><input type="checkbox" value="${esc(c.uid)}" ${on?'checked':''}><span class="cd">${esc(c.code)}</span> ${esc(c.name)}</label>`; }).join('')
+  box.innerHTML=opts.length   // 체크는 아래 psAutoChan — 지금 브랜드 기준 (2026-12-02 송희님 2 · 예전: 직전 선택 유지)
+    ? opts.map(c=>`<label title="${esc(c.desc||'')} · 계산 코드 ${esc(c.code)}"><input type="checkbox" value="${esc(c.uid)}"><span class="cd">${esc(chCode(c)||'—')}</span> ${esc(chDisp(c))}${vatTag(chVat(c))}</label>`).join('')
     : '<span class="footnote" style="margin:0">공급 채널이 없습니다.</span>';
   psUpdChanCnt();
   // 대외비 옵션: 원가=원가열람 계정(마스터·부마스터), 제조사=마스터 전용. 권한 없으면 숨기고 강제 해제.
@@ -12188,7 +12332,7 @@ function psPrepare(){
   const rr=document.querySelector(`input[name="psRange"][value="${psChkCount()?'checked':'screen'}"]`); if(rr) rr.checked=true;
   ['psStPrep','psStEol'].forEach(id=>{ const el=$('#'+id); if(el) el.checked=false; });
   if(!$('#psTitle').value) $('#psTitle').value='POUR스토어 공급 단가표';
-  psTitleAuto(); psRangePaint();
+  psAutoChan(); psTitleAuto(); psRangePaint();
   $('#psStatus').textContent='';
 }
 function closePsModal(){ $('#psOverlay').classList.remove('on'); }
@@ -12224,12 +12368,17 @@ function priceSheetData(){
 }
 /* 파일명: 단가표_브랜드_채널_날짜 (예: 단가표_GROHOME_P3_20261123) — 채널 1개면 코드, 여러 개면 개수 (2026-11-23) */
 function psFileBase(D){
-  const nm = D.chs.length===1 ? (D.chs[0].code||D.chs[0].name)
+  const nm = D.chs.length===1 ? (chCode(D.chs[0])||chDisp(D.chs[0]))
            : (D.chs.length===psChanOpts().length ? '전체채널' : D.chs.length+'개채널');
   const clean=v=>String(v).replace(/[\\/:*?"<>|\s]/g,'');
   return `단가표_${clean(D.brand||'전체')}_${clean(nm)}_${D.ymd.replace(/\./g,'')}${D.secret?'_대외비':''}`;
 }
-const psChanLine=D=>D.chs.map(c=>`[${esc(c.code)}] ${esc(c.name)}`).join(' · ');
+const psChanLine=D=>D.chs.map(c=>esc(chCodeName(c))).join(' · ');
+/* 단가표 머리·안내줄 (2026-12-02 송희님): 화면 코드 + 채널명(V±) · 부가세 기준 한 줄 */
+const psRetailHead=D=>{ const rc=chByUid(D.rUid); return rc?chCodeName(rc):'정가(자사몰)(V+)'; };
+const psVatNote=D=>{ const all=[...D.chs, ...(D.incRetail&&chByUid(D.rUid)?[chByUid(D.rUid)]:[])], g={ex:[],inc:[],zero:[],'':[]};
+  all.forEach(c=>g[chVat(c)].push(chDisp(c)));
+  return '부가세: '+[['ex','별도(V-)'],['inc','포함(V+)'],['zero','영세율'],['','미지정(V?)']].filter(([k])=>g[k].length).map(([k,l])=>`${l} = ${g[k].join('·')}`).join(' / '); };
 /* ══════════ 진짜 .xlsx 생성기 (외부 라이브러리 없음) ══════════
    기존 '.xls'는 HTML 테이블에 확장자만 xls를 붙인 파일이라 MS Excel만 열 수 있었다.
    (Numbers·Google Sheets·LibreOffice는 열지 못함) → OOXML(ZIP) 규격으로 직접 생성한다. */
@@ -12315,15 +12464,16 @@ function doExcelPriceSheet(){
   const rows=[], merges=[];
   const span=(txt,style)=>{ merges.push(`A${rows.length+1}:${last}${rows.length+1}`); rows.push([{v:txt,s:style}]); };
   span(D.title+(D.secret?'   [대외비 · 내부용]':''),3);
-  span(`공급가 기준: ${D.chs.map(c=>`[${c.code}] ${c.name}`).join(' · ')}${D.incRetail?' · 판매가: 자사몰 직판 정가':''}`,0);
+  span(`공급가 기준: ${D.chs.map(c=>chCodeName(c)).join(' · ')}${D.incRetail?' · 판매가: '+psRetailHead(D):''}`,0);
+  span(psVatNote(D),0);
   span(`${D.to?('수신: '+D.to):'㈜넷폼 · POUR스토어'} · 발행일 ${D.ymd} · 총 ${D.count}개 품목`,0);
   if(D.secret) span('※ 대외비 — 매입원가·제조사가 포함된 내부용 자료입니다. 외부 배포를 금합니다.',4);
   rows.push([]);
   rows.push([{v:'순번',s:1},{v:'상품명',s:1},{v:'규격',s:1},
     ...(D.incMfg?[{v:'제조사',s:1}]:[]),
     ...(D.incCost?[{v:'매입원가',s:1}]:[]),
-    ...D.chs.map(c=>({v:c.name+'\n공급가',s:1})),
-    ...(D.incRetail?[{v:'판매가\n(정가)',s:1}]:[])]);
+    ...D.chs.map(c=>({v:(chCode(c)?chCode(c)+'\n':'')+chLabelV(c),s:1})),
+    ...(D.incRetail?[{v:psRetailHead(D).replace(' ','\n'),s:1}]:[])]);
   D.rows.forEach(r=>{
     if(r.group){ span(r.group,4); return; }
     rows.push([{v:r.no,s:0},{v:r.name,s:0},{v:r.spec,s:0},
@@ -12358,16 +12508,16 @@ function doPrintPriceSheet(){
   $('#printArea').innerHTML=`
     ${wide?'<style>@media print{@page{size:A4 landscape;margin:10mm}}#printArea table{font-size:10.5px}</style>':''}
     <div class="ps-title">${esc(title)}${D.secret?' <span style="color:#B0281A;font-size:13px;border:1.5px solid #B0281A;border-radius:4px;padding:1px 7px;vertical-align:middle">대외비 · 내부용</span>':''}</div>
-    <div class="ps-sub">공급가 기준: ${psChanLine(D)}${D.incRetail?' · 판매가: 자사몰 직판 정가':''}</div>
+    <div class="ps-sub">공급가 기준: ${psChanLine(D)}${D.incRetail?' · 판매가: '+esc(psRetailHead(D)):''}</div>
     <div class="ps-meta"><span>${to?('수신: '+esc(to)):'㈜넷폼 · POUR스토어'}</span><span>발행일 ${ymd} · 총 ${no}개 품목</span></div>
     <table><thead><tr>
       <th style="width:46px">순번</th><th>상품명</th><th style="width:110px">규격</th>
       ${D.incMfg?'<th style="width:110px">제조사</th>':''}
       ${D.incCost?`<th style="width:${priceW}px">매입원가</th>`:''}
-      ${D.chs.map(c=>`<th style="width:${priceW}px">${esc(c.name)}<br><span style="font-weight:400;font-size:9.5px">공급가</span></th>`).join('')}
-      ${D.incRetail?`<th style="width:${priceW}px">판매가<br><span style="font-weight:400;font-size:9.5px">정가</span></th>`:''}
+      ${D.chs.map(c=>`<th style="width:${priceW}px">${chCode(c)?`<span style="font-weight:800;font-size:10px">${esc(chCode(c))}</span><br>`:''}${esc(chLabelV(c))}</th>`).join('')}
+      ${D.incRetail?`<th style="width:${priceW}px">${esc(psRetailHead(D)).replace(' ','<br>')}</th>`:''}
     </tr></thead><tbody>${body}</tbody></table>
-    <div class="ps-foot">· 공급가 = 본사가 해당 채널에 납품하는 가격${D.incRetail?' · 판매가 = 소비자 자사몰 직판 정가':''}.<br>${D.secret?'· <b style="color:#B0281A">대외비 — 매입원가·제조사가 포함된 내부용 자료입니다. 거래처·외부에 전달하지 마세요.</b><br>':''}· 본 단가표는 협의용이며 물량·계약 조건에 따라 변동될 수 있습니다. 무단 배포를 금합니다.</div>`;
+    <div class="ps-foot">· 공급가 = 본사가 해당 채널에 납품하는 가격${D.incRetail?' · 판매가 = 소비자 자사몰 직판 정가':''}.<br>· ${esc(psVatNote(D))} — (V-) 부가세 별도 · (V+) 부가세 포함.<br>${D.secret?'· <b style="color:#B0281A">대외비 — 매입원가·제조사가 포함된 내부용 자료입니다. 거래처·외부에 전달하지 마세요.</b><br>':''}· 본 단가표는 협의용이며 물량·계약 조건에 따라 변동될 수 있습니다. 무단 배포를 금합니다.</div>`;
   $('#psStatus').innerHTML=`인쇄창을 여는 중… 대상에서 <b>PDF로 저장</b>을 선택하세요. (채널 ${D.chs.length}개${wide?' · 가로 용지':''})`;
   setTimeout(()=>{ window.print(); },120);
 }
@@ -12547,7 +12697,8 @@ function ovrValidate(){
   if(v!=null && v>0){
     if(N.prev && v<N.prev.v) warn.push(`앞 채널 <b>${esc(N.prev.c.name)} ${won(N.prev.v)}</b>보다 <b>싸게</b> 설정됩니다`);
     if(N.next && v>N.next.v) warn.push(`뒤 채널 <b>${esc(N.next.c.name)} ${won(N.next.v)}</b>보다 <b>비싸게</b> 설정됩니다`);
-    if(costAllowed && cost!=null){ if(v<cost) warn.push(`매입원가 <b>${won(cost)}</b>보다 낮습니다 — <b>역마진</b>`); else info.push(`마진 ${pct((v-cost)/v)}`); }
+    if(costAllowed && cost!=null){ const vt=uidVat(uid), mm=PCC.vatMargin(v,cost,vt);   // 부가세 뺀 판매가 기준 (2026-12-02)
+      if(mm.amt<0) warn.push(`${vt==='inc'?'부가세 뺀 값('+won(mm.net)+')이 ':''}매입원가 <b>${won(cost)}</b>보다 낮습니다 — <b>역마진</b>`); else info.push(`마진 ${pct(mm.rate)}${vt?'':'?'}`); }
   }
   const ok=!warn.length;
   msg.className='ovr-msg'+(ok?'':' bad');
@@ -12617,7 +12768,108 @@ async function approveDraft(){
 }
 async function rejectDraft(){ if(!isApprover()){ alert('반려는 상급자(마스터)만 가능합니다.'); return; } if(!confirm('이 개정안을 반려(폐기)할까요?'))return; draftKeep('반려'); draftDiscard(); await saveDraft(); refreshAll(); }
 async function appendHistory(rev){ try{ const d=await db.collection('product-meta').doc('pricing-history').get(); const arr=(d.exists&&Array.isArray(d.data().revisions))?d.data().revisions:[]; arr.push(rev); await db.collection('product-meta').doc('pricing-history').set({revisions:arr.slice(-500)}); }catch(e){ console.warn('[pricing-history] 저장 실패',e.code||e); } }
-/* ── 미리보기: 팀원(일반)/부마스터 화면으로 보기 ── */
+/* ══ 🔗 팀원용 판매가 링크 (2026-12-02 송희님 5) ══
+   · 팀원은 이 대시보드에 로그인하지 않음 → 마스터가 [팀원용 링크 만들기/새로 고침] → '판매가만' 묶음(스냅샷)을 파일 보관 KV 에 올림
+     (서버 functions/api/price-share · Firebase 토큰으로 마스터 확인 · Firestore 규칙 변경 없음) → 로그인 없이 price-share.html#t=긴 열쇠 로 봄
+   · 새로 고침 = 새 열쇠 → 옛 링크는 안 열림 (옛 묶음은 지우지 않음)
+   · 담는 것: 브랜드·대분류·중분류·상품명·규격·자체상품코드·세트 여부 + 판매중 제품의 채널별 판매가(화면 코드·이름·부가세 기준) + 업체단가(POUR)
+   · 절대 안 담는 것: 원가·매입원가·마진·제조사·공급처·매입처·메모·견적 — 정해 둔 칸만 만들고(SHARE_SCHEMA) 올리기 전 화면이 검사 · 서버도 같은 검사로 한 번 더 */
+const SHARE_API='/api/price-share', SHARE_PAGE='price-share.html';
+const SHARE_FORBID=/cost|원가|margin|마진|mfg|maker|제조|supplier|sup$|^sup|공급처|매입|vendor(?!base)|memo|메모|quote|견적|mgr|담당|ship|택배|fee|수수료|price0|pr0|secret|seckey/i;
+const SHARE_SCHEMA={top:['v','at','brands','channels','products','title'], channel:['uid','code','name','vat','brands','kind'], product:['b','l1','l2','name','spec','pc','set','pr']};
+let SHARE={link:null, at:'', n:0, busy:false, err:'', loaded:false};
+const shareCanPublish=()=>!TEAM_MODE && !VIEW_AS && costAllowed && isApprover();
+function shareSnapshot(){
+  const rUid=retailUid(), nonGh=BRAND_LIST.filter(b=>b!=='GROHOME');
+  const chs=dispSortCols(COLS().filter(c=>c.role!=='export' && !(String(c.uid).startsWith('ghc-') && !P.some(p=>p.pr&&p.pr[c.uid]!=null))));
+  const channels=[{uid:VBASE_COL, code:'', name:'업체단가', vat:VBASE_VAT, brands:nonGh, kind:'vbase'},
+    ...chs.map(c=>({uid:c.uid, code:chCode(c), name:chDisp(c), vat:chVat(c), brands:c.uid===rUid?BRAND_LIST.slice():chBrands(c), kind:'ch'}))];
+  const list=psOrderedProducts().filter(p=>pstatus(p)==='출시');   // 판매중만
+  const g1={}, g2={}; list.forEach((p,i)=>{ const c=pcat(p); if(!(c.l1 in g1)) g1[c.l1]=i; const k=c.l1+'\u0001'+c.l2; if(!(k in g2)) g2[k]=i; });   // 가격정책표와 같은 묶음 순서
+  const sorted=list.map((p,i)=>({p,i})).sort((a,b)=>{ const A=pcat(a.p), B=pcat(b.p); return (g1[A.l1]-g1[B.l1])||(g2[A.l1+'\u0001'+A.l2]-g2[B.l1+'\u0001'+B.l2])||(a.i-b.i); }).map(x=>x.p);
+  const products=sorted.map(p=>{ const c=pcat(p), pr={}, pkg=isPackage(p);
+    const vb=pkg?pkgVbase(p):effVbase(pKey(p)); if(vb!=null&&isFinite(vb)&&!pbrand(p).every(b=>b==='GROHOME')) pr[VBASE_COL]=Math.round(vb);
+    chs.forEach(ch=>{ const v=effPrice(p,ch.uid); if(v!=null&&isFinite(v)) pr[ch.uid]=Math.round(v); });
+    return {b:pbrand(p).slice(), l1:c.l1||'', l2:c.l2||'', name:p.name||'', spec:p.spec||'', pc:pcodeOf(p)||p.ghCode||'', set:pkg, pr}; });
+  return {v:1, at:new Date().toISOString(), title:'POUR 판매가 단가표', brands:BRAND_LIST.slice(), channels, products};
+}
+/* 올리기 전 검사 (서버 scanKeys 와 같은 규칙) — 정해 둔 칸 밖이거나 원가·마진·제조사 같은 칸 이름이면 막음 */
+function shareCheck(snap){
+  const bad=new Set(), chk=(o,al,at)=>{ if(!o||typeof o!=='object'||Array.isArray(o)){ bad.add(at+': 모양'); return; } Object.keys(o).forEach(k=>{ if(!al.includes(k)||SHARE_FORBID.test(k)) bad.add(at+'.'+k); }); };
+  chk(snap,SHARE_SCHEMA.top,'스냅샷');
+  (snap.channels||[]).forEach((c,i)=>chk(c,SHARE_SCHEMA.channel,'채널['+i+']'));
+  (snap.products||[]).forEach((p,i)=>{ chk(p,SHARE_SCHEMA.product,'제품['+i+']'); if(p.pr&&Object.values(p.pr).some(v=>typeof v!=='number')) bad.add('제품['+i+'].pr'); });
+  return [...bad];
+}
+async function shareFetch(path,opt){
+  const tok=curUser?await curUser.getIdToken():''; const r=await fetch(SHARE_API+path,{...(opt||{}),headers:{...((opt&&opt.headers)||{}),Authorization:'Bearer '+tok}});
+  let j={}; try{ j=await r.json(); }catch(e){ j={ok:false,error:'서버 응답을 읽지 못했어요 ('+r.status+')'}; }
+  if(!r.ok||!j.ok) throw Object.assign(new Error(j.error||('서버 오류 '+r.status)),{status:r.status});
+  return j;
+}
+const shareUrl=t=>`${location.origin}${location.pathname.replace(/[^/]*$/,'')}${SHARE_PAGE}#t=${t}`;
+async function shareLoad(){
+  try{ const j=await shareFetch('/link'); SHARE.link=j.none?null:j.token; SHARE.at=j.at||''; SHARE.n=j.n||0; SHARE.err=''; console.log(`[팀원용 링크] ${j.none?'아직 없음':'있음 · '+j.at}`); }
+  catch(e){ SHARE.err=e.status===503?'공유 링크 보관 준비 중 (Cloudflare KV 연결 전)':(e.message||String(e)); console.warn('[팀원용 링크] 못 읽음', e); }
+  SHARE.loaded=true; sharePaint();
+}
+async function sharePublish(){
+  if(!shareCanPublish()||SHARE.busy) return;
+  if(SHARE.link&&!confirm('새 링크를 만들까요?\n· 지금 링크는 더 이상 안 열려요 (팀원에게 새 링크를 보내 주세요)\n· 지금 가격정책표의 판매가가 그대로 담겨요')) return;
+  const snap=shareSnapshot(), bad=shareCheck(snap);
+  if(bad.length){ console.error('[팀원용 링크] 담으면 안 되는 칸', bad); alert('판매가 말고 다른 칸이 섞여 있어 올리지 않았어요:\n'+bad.slice(0,6).join('\n')); return; }
+  SHARE.busy=true; sharePaint();
+  try{ const j=await shareFetch('/publish',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(snap)});
+    SHARE.link=j.token; SHARE.at=j.at; SHARE.n=j.n; SHARE.err='';
+    logAct('팀원용 링크', `제품 ${j.n}개 · 채널 ${j.channels}개`, '새 링크(옛 링크 무효)'); uiToast(`팀원용 링크를 새로 만들었어요 · 제품 ${j.n}개`,'ok'); }
+  catch(e){ SHARE.err=e.message||String(e); console.error('[팀원용 링크] 만들기 실패', e); uiToast('링크 만들기 실패: '+SHARE.err,'err'); }
+  finally{ SHARE.busy=false; sharePaint(); }
+}
+function shareOpen(){
+  let o=$('#shareOverlay'); if(!o){ o=document.createElement('div'); o.id='shareOverlay'; o.className='vc-ov'; document.body.appendChild(o);
+    o.addEventListener('click',async ev=>{ if(ev.target===o){ o.remove(); return; } const b=ev.target.closest('[data-sh]'); if(!b) return; const a=b.dataset.sh;
+      if(a==='close') o.remove();
+      if(a==='pub') sharePublish();
+      if(a==='copy'&&SHARE.link){ try{ await navigator.clipboard.writeText(shareUrl(SHARE.link)); uiToast('링크를 복사했어요','ok'); }catch(e){ const i=o.querySelector('#shUrl'); if(i){ i.select(); document.execCommand('copy'); uiToast('링크를 복사했어요','ok'); } } }
+      if(a==='view'&&SHARE.link) window.open(shareUrl(SHARE.link),'_blank','noopener'); }); }
+  sharePaint(); shareLoad();
+}
+function sharePaint(){
+  const o=$('#shareOverlay'); if(!o) return;
+  const at=SHARE.at?new Date(SHARE.at).toLocaleString('ko-KR',{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}):'';
+  o.innerHTML=`<div class="vc-p" role="dialog" aria-label="팀원용 링크"><div class="vc-h"><b>🔗 팀원용 링크</b><span>판매가만 · 로그인 없이 보는 읽기 전용</span><button type="button" data-sh="close" aria-label="닫기">✕</button></div>
+    <div class="vc-s">${!SHARE.loaded?'<p class="footnote">불러오는 중…</p>'
+      : SHARE.link?`<div class="vc-t">지금 링크 <small>· ${esc(at)} 발행 · 제품 ${SHARE.n}개</small></div>
+        <input id="shUrl" readonly value="${esc(shareUrl(SHARE.link))}" style="width:100%;border:1px solid var(--xl-grid);border-radius:6px;padding:8px;font-size:12px;font-family:var(--mono)" onclick="this.select()">
+        <div class="vc-b"><button type="button" class="tbtn primary" data-sh="copy">📋 링크 복사</button><button type="button" class="tbtn" data-sh="view">열어 보기</button></div>`
+      : '<p class="footnote" style="margin:0">아직 만든 링크가 없어요.</p>'}
+      ${SHARE.err?`<p class="footnote" style="color:var(--red)">${esc(SHARE.err)}</p>`:''}</div>
+    <div class="vc-s"><div class="vc-b"><button type="button" class="tbtn${SHARE.link?'':' primary'}" data-sh="pub" ${SHARE.busy?'disabled':''}>${SHARE.busy?'올리는 중…':SHARE.link?'🔄 새로 고침 (옛 링크 무효)':'🔗 팀원용 링크 만들기'}</button></div>
+      <p class="footnote" style="margin:6px 0 0">· 담기는 것: 판매중 제품의 상품명·규격·자체상품코드 + 채널별 판매가(코드·이름·부가세 V±) + 업체단가<br>· <b>원가·마진·제조사·공급처·메모는 안 담겨요</b> (올리기 전에 자동 검사)<br>· 가격을 바꾼 뒤엔 [새로 고침]을 눌러야 팀원 화면에 반영돼요 · 새로 고치면 예전 링크는 안 열려요</p></div>
+    <div class="vc-f"><button type="button" class="tbtn" data-sh="close">닫기</button></div></div>`;
+}
+document.addEventListener('click',e=>{ if(e.target.closest('#btnShareLink')) shareOpen(); });
+/* 팀원 계정(teamEmails · 마스터·부마스터 아님)으로 로그인하면 데이터 대신 안내만 (2026-12-02) — 예전 팀 대시보드(bootTeam)는 코드 그대로 · ?team=1 미리보기(관리자)는 그대로 */
+const TEAM_DASH_ON=false;
+async function renderTeamShareNote(){
+  let o=$('#teamShareNote'); if(!o){ o=document.createElement('div'); o.id='teamShareNote';
+    o.style.cssText='position:fixed;inset:0;z-index:4700;background:linear-gradient(180deg,#107C41,#0A4A27);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:22px;text-align:center;color:#fff';
+    document.body.appendChild(o); }
+  const paint=(link,msg)=>{ o.innerHTML=`<div style="font-size:48px;margin-bottom:10px">👥</div>
+    <h2 style="font-size:18px;font-weight:800;margin-bottom:8px">팀원은 공유 링크로 보세요</h2>
+    <p style="font-size:13px;opacity:.92;line-height:1.6;max-width:420px">가격표(판매가)는 마스터가 보내 준 <b>팀원용 링크</b>로 로그인 없이 봐요.<br>이 대시보드는 마스터 전용이에요.</p>
+    <p style="font-size:12px;opacity:.8;margin-top:10px">로그인 계정: <b>${esc((curUser&&curUser.email)||'')}</b></p>
+    <div style="display:flex;gap:8px;margin-top:18px;flex-wrap:wrap;justify-content:center">
+      ${link?`<a href="${esc(shareUrl(link))}" class="tbtn" style="background:#fff;color:#0B5C30;font-weight:800;padding:11px 18px;text-decoration:none">💰 단가표 열기</a>`:''}
+      <button id="tsnOut" class="tbtn" style="background:rgba(255,255,255,.15);border-color:rgba(255,255,255,.4);color:#fff;padding:10px 16px">로그아웃</button></div>
+    ${msg?`<p style="font-size:12px;opacity:.85;margin-top:12px">${esc(msg)}</p>`:''}`;
+    const so=o.querySelector('#tsnOut'); if(so) so.onclick=async()=>{ try{ await auth.signOut(); }catch(e){} location.reload(); }; };
+  paint('', '링크 확인 중…');
+  try{ const j=await shareFetch('/link'); paint(j.none?'':j.token, j.none?'아직 만든 링크가 없어요 — 마스터에게 링크를 요청해 주세요':''); }
+  catch(e){ console.warn('[팀원 안내] 링크 못 읽음', e); paint('', '링크를 확인하지 못했어요 — 마스터에게 링크를 요청해 주세요'); }
+}
+/* ── 미리보기: 팀원(일반)/부마스터 화면으로 보기 ── (2026-12-02 버튼 숨김 · 코드는 그대로 · true 로 바꾸면 다시 보임) */
+const VIEW_AS_BTNS=false;
 function setViewAs(mode){ VIEW_AS=mode||''; if(VIEW_AS)PREVIEW=false; recomputeSecAllowed(); recomputeCostAllowed(); recomputeDataAllowed(); refreshAll(); }
 function renderViewChrome(){
   const ctl=$('#viewAsCtl');
@@ -12628,6 +12880,7 @@ function renderViewChrome(){
       const bs='background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.3);color:#fff;border-radius:4px;padding:5px 10px;font-size:11.5px';
       // 미리보기 중에는 현재 모드만 표시 — 나가기 버튼은 아래 노란 배너에 하나만 둔다(중복 제거)
       if(VIEW_AS){ ctl.innerHTML=`<span style="${bs};background:#B45309;font-weight:700;display:inline-block">👁 ${VIEW_AS==='submaster'?'부마스터':'팀원'} 보기 중</span>`; }
+      else if(!VIEW_AS_BTNS){ ctl.style.display='none'; ctl.innerHTML=''; }   // 2026-12-02 송희님 4): '팀원 보기'·'부마스터 보기' 버튼 숨김 (팀원은 공유 링크로 봄)
       else{
         const isMasterReal=_masterListLc().includes(_emailLc());
         let h=`<button data-va="general" title="일반 팀원에게 보이는 화면" style="${bs}">👁 팀원 보기</button>`;
@@ -12781,7 +13034,7 @@ function renderVendorPanel(){
   const cols=CHANNELS.filter(c=>c.col);
   const rows=cols.map(c=>{ const cf=coeffFor(c.code); const changed=!!DCOEFF[c.code];
     const formula = cf.a==='ladder' ? `업체단가 + ${(+cf.f||0)}%×(정가−업체단가)` : cf.a==='vbase' ? `업체단가 × ${(1+(+cf.f||0)/100).toFixed(3)}` : cf.a==='retail' ? `자사몰정가 × ${((+cf.f||0)/100).toFixed(2)}` : '수동(앵커)';
-    return `<tr${changed?' style="background:#FFF7E6"':''}><td style="font-family:var(--mono);color:var(--amber);font-weight:700">${esc(c.code)}</td><td class="name">${esc(c.name)}${changed?' <span class="pill a">변경</span>':''}</td>
+    return `<tr${changed?' style="background:#FFF7E6"':''}><td style="font-family:var(--mono);color:var(--xl-green-dark);font-weight:800" title="계산 코드 ${esc(c.code)} (계수는 이 코드로 저장)">${esc(chCode(c)||'—')}<div style="font-size:9.5px;color:var(--ink-faint);font-weight:500">계산 ${esc(c.code)}</div></td><td class="name">${esc(chDisp(c))}${vatTag(chVat(c))}${changed?' <span class="pill a">변경</span>':''}</td>
       <td><select class="vca" data-code="${esc(c.code)}" style="border:1px solid var(--xl-grid);border-radius:5px;padding:4px 6px;font-size:12px">
         <option value="ladder" ${cf.a==='ladder'?'selected':''}>업체단가~정가 비율(%)</option>
         <option value="vbase" ${cf.a==='vbase'?'selected':''}>업체단가 ±%(음수=낮춤)</option>
@@ -12884,10 +13137,10 @@ function renderProductView(){
   if(pvCur==null||!P.some(p=>p.id===pvCur)) pvCur=P[0].id;
   fillPvSel();
   const p=pvProduct(); if(!p){ box.innerHTML=''; return; }
-  const meta=getMeta(p), retail=retailOf(p), cost=effCost(p), mc=mCost(p), oM=margin(retail,mc), oR=mrate(retail,mc);
+  const rVt=uidVat(retailUid()), meta=getMeta(p), retail=retailOf(p), cost=effCost(p), mc=mCost(p), oM=margin(retail,mc,rVt), oR=mrate(retail,mc,rVt);   // 부가세 뺀 값 기준 (2026-12-02)
   const chans=CHANNELS.filter(c=>c.role!=='retail'&&gp(p,c.uid)!=null);
-  const chRows=chans.map(c=>{ const sup=gp(p,c.uid),ourM=margin(sup,mc),ourR=mrate(sup,mc),chM=(retail!=null)?retail-sup:null,chR=(retail?chM/retail:null);
-    return `<tr><td class="name">[${esc(c.code||'')}] ${esc(c.name)}</td><td class="num">${wonU(sup)}</td><td class="num ${ourM<0?'neg':'pos'}">${wonU(ourM)}</td><td class="num">${pct(ourR)}</td><td class="num">${wonU(chM)}</td><td class="num">${pct(chR)}</td></tr>`;
+  const chRows=chans.map(c=>{ const cv=chVat(c), sup=gp(p,c.uid),ourM=margin(sup,mc,cv),ourR=mrate(sup,mc,cv),rtN=PCC.vatNet(retail,rVt),chM=(retail!=null)?rtN-PCC.vatNet(sup,cv):null,chR=(rtN?chM/rtN:null);
+    return `<tr><td class="name">[${esc(chCode(c)||c.code||'')}] ${esc(chDisp(c))}${vatTag(cv)}</td><td class="num">${wonU(sup)}</td><td class="num ${ourM<0?'neg':'pos'}">${wonU(ourM)}</td><td class="num">${pct(ourR)}</td><td class="num">${wonU(chM)}</td><td class="num">${pct(chR)}</td></tr>`;
   }).join('')||`<tr><td colspan="6" class="dim" style="padding:10px">공급 채널 가격이 없습니다. [가격정책표]에서 입력하세요.</td></tr>`;
   const mkRows=meta.mkts.map((m,i)=>`<tr data-mk="${i}">
       <td><input data-mkf="media" value="${esc(m.media||'')}" placeholder="예: 인스타" style="width:100%"></td>
@@ -15020,6 +15273,7 @@ function buildState(){                        // Firestore 로드본으로 앱 �
   CHANNELS=CH_DEF.map(c=>({...c, ...(CHPATCH[c.uid]||{})}))
     .concat(CHCUSTOM.filter(c=>c&&c.uid&&!CH_DEF.some(d=>d.uid===c.uid)&&!String(c.uid).startsWith('ghp-')).map(c=>({...c})));   // ghp-* 는 GroHome 에서 매번 읽음(예전에 잘못 올라간 사본은 무시)
   GH_CH_BUILTIN.forEach(c=>{ if(!CHANNELS.some(x=>x.uid===c.uid)) CHANNELS.push({...c, ...(CHPATCH[c.uid]||{})}); });
+  if(!TEAM_MODE) POUR_CH_BUILTIN.forEach(c=>{ if(!CHANNELS.some(x=>x.uid===c.uid)) CHANNELS.push({...c, ...(CHPATCH[c.uid]||{})}); });   // 나비엠알오 (2026-12-02)
   ghChAppend();
   uidSeq=CHANNELS.reduce((m,c)=>{ const n=+String(c.uid).replace(/^c/,''); return isFinite(n)?Math.max(m,n):m; },100);
   CHORD=[];
@@ -15134,6 +15388,8 @@ async function boot(){
   // 1) 접근 권한 먼저 판정 (허용목록/마스터)
   await fetchAccess();
   { const email=_emailLc(), isTeam=!!email&&_teamLc().includes(email), want=/[?&]team=1\b/.test(location.search);
+    const teamOnly=isTeam && !_masterListLc().includes(email) && !_subMasterListLc().includes(email);   // 실제 팀원 계정 (2026-12-02: 공유 링크로 봄)
+    if(teamOnly && !TEAM_DASH_ON){ appStarted=true; renderAccessDenied(false); renderTeamShareNote(); return; }
     if((!dataAllowed && isTeam) || (want && (dataAllowed||isTeam))){ await bootTeam(); return; } }
   if(!dataAllowed){
     // 허용목록에 없는 계정 → 데이터 로드 시도 없이 "권한 없음" 안내. 마스터 부트스트랩만 허용.
@@ -15500,7 +15756,7 @@ let _crTimer=null, _crHash='', _crnHash='', _crOff=false, COSTIDX=null, _costSum
 const _crH=js=>{ let x=0; for(let i=0;i<js.length;i++) x=(x*31+js.charCodeAt(i))|0; return String(x>>>0)+':'+js.length; };
 function costRefPayload(){
   // 채널 = 가격정책표 열 그대로 + 채널 수수료(config/calc.chVar · 분해원가 '채널 고르면 수수료 자동')
-  const channels=COLS().filter(c=>c.role!=='export').map(c=>({uid:c.uid, code:c.code||'', name:c.short||c.name||c.code||'', fee:+((CH_VAR_DEFAULT[c.code]||{}).fee)||0, brands:chBrands(c), retail:c.uid===retailUid()}));
+  const channels=dispSortCols(COLS().filter(c=>c.role!=='export')).map(c=>({uid:c.uid, code:chCode(c)||c.code||'', name:chDisp(c)||c.code||'', fee:+((CH_VAR_DEFAULT[c.code]||{}).fee)||0, brands:chBrands(c), retail:c.uid===retailUid(), vat:chVat(c)}));   // vat = 부가세 기준 → 분해원가 '판매가를 넣으면 마진'이 같은 기준(2026-12-02) · code = 화면 코드
   const list=P.filter(p=>!isDeletedProd(p)).map(p=>{ const k=pKey(p), c=effCost(p);
     const o={k, cat:p.cat, name:p.name, spec:p.spec, brand:pbrand(p), st:pstatus(p), type:isPackage(p)?'세트':'단품', cost:(c==null||!isFinite(c))?null:c};
     const code=PCODE[k]||p.ghCode||''; if(code) o.code=code;
@@ -15824,7 +16080,7 @@ const PM_COLS=[
   ['brand','브랜드',12],['l1','대분류',12],['l2','중분류',12],['mat','소재',8],['name','상품명',26,'name'],['spec','규격',10],['type','단품/세트',8],['comp','구성품/수량',30],
   ['mfg','제조사',16,'who'],['sup','공급처',16,'who'],['method','생산 방식',12,'cost'],['origin','국내/수입',9,'cost'],
   ['unit','개당 원가(부가세 별도)',13,'cost','n'],['cp','상품원가',11,'cost','n'],['cs','부자재원가',11,'cost','n'],['cl','물류·통관·1회 비용',12,'cost','n'],
-  ['basis','원가 근거',10,'cost'],['st','확정/임시',9,'cost'],['pt','가격정책표 원가',12,'cost','n'],['diff','차이',10,'cost','n'],
+  ['basis','원가 근거',10,'cost'],['st','확정/임시',9,'cost'],['pt','가격정책표 원가(부가세 별도)',12,'cost','n'],['diff','차이',10,'cost','n'],
   ['bc','바코드',16],['code','자체상품코드',13],['p3','3PL 코드',11],['dim','상품 규격',16],['box','출고박스 규격',16],['inq','입수',7,'','n'],['wt','중량',18],['sale','판매 상태',9],['memo','비고',28]];
 function pmColsFor(){ const sc=pmSeeCost(), who=!TEAM_MODE&&costAllowed; return PM_COLS.filter(c=>(c[3]!=='cost'||sc)&&(c[3]!=='who'||who)); }
 function pmFilter(rows){ const f=PMS.f, q=String(f.q||'').trim().toLowerCase();

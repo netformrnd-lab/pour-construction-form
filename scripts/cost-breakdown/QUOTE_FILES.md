@@ -6,6 +6,7 @@
 | 노션 견적서 파일 | 서버가 노션 임시 주소에서 받아 KV `quote/…` · 목록은 `vfiles` (kind notion + key) | 마스터·경영 열람 | 마스터(노션 가져오기) |
 | 사진 원본 (이미지) | KV `photo/<sha256>.<ext>` · 열쇠는 카드 `imgOrig` (줄·업체도) | 마스터·부마스터·경영 열람 | 마스터 |
 | 사진 썸네일 (긴 변 320px · 30KB 이하) | 지금처럼 카드 문서 안 (`img`) | 원가 볼 수 있는 사람 | 마스터 |
+| 팀원용 판매가 링크 (2026-12-02) | KV `share/price/current`(지금 열쇠) · `share/price/snap/<sha256>`(묶음 · 판매가만) — 서버 `functions/api/price-share` | 링크를 가진 누구나(로그인 없이 · 지금 열쇠만) | 마스터(만들기·새로 고침 = 쓰기 2번) |
 
 - 서버: `functions/api/cost-files/[[path]].js` (Pages Functions · 주소 `/api/cost-files/…`) · 화면: `pourstore-cost.html` 의 `FILE_STORE`
 - **KV 연결 전** = 화면엔 '📦 파일 보관 준비 중'만 · 원가·일정·사진 썸네일·노션 링크 등 다른 기능은 그대로

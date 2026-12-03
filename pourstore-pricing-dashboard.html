@@ -1998,7 +1998,25 @@ table.pm-tbl td.pm-e{color:#8A94A0;font-style:italic}
 table.pm-tbl td.pm-flag,.pm-flag-t{background:#FFF2CC}table.pm-tbl td.pm-flag{color:#7A5200}
 table.pm-tbl td.num{text-align:right;font-variant-numeric:tabular-nums}
 table.pm-tbl tbody tr:hover td{background:#F3FAF5}table.pm-tbl tbody tr:hover td.pm-flag{background:#FFE9A8}
-table.pm-tbl .pm-act{position:sticky;right:0;background:#fff;z-index:1}table.pm-tbl thead th.pm-act{background:#107C41 !important}
+table.pm-tbl .pm-act{position:sticky;right:0;background:#fff;z-index:1}table.pm-tbl thead th.pm-act{background:#107C41 !important}   /* (예전 오른쪽 고정 버튼 칸 · 2026-12-02 부터 안 씀) */
+/* 표 모양 (2026-12-02 송희님 9): 칸 폭 고정 · 2줄 + … · 묶음 머리 · 상품명 고정 · 📐 규격·중량 */
+#sh-master table.pm-tbl.pm-fixed{table-layout:fixed;min-width:0}
+#sh-master table.pm-tbl.pm-fixed th,#sh-master table.pm-tbl.pm-fixed td{overflow:hidden;padding-left:7px;padding-right:7px}
+#sh-master table.pm-tbl.pm-fixed thead tr.pm-hd th{height:auto;padding-top:6px;padding-bottom:6px}
+#sh-master table.pm-tbl.pm-fixed thead tr.pm-hd th{top:var(--pmg,25px);white-space:normal;line-height:1.25;vertical-align:bottom;text-align:left;word-break:keep-all;overflow-wrap:anywhere}
+#sh-master table.pm-tbl.pm-fixed thead tr.pm-hd th.num{text-align:right}
+#sh-master table.pm-tbl.pm-fixed thead tr.pm-grp th{top:0;z-index:3;height:26px;padding:3px 8px;background:#0A4A27 !important;color:#fff !important;font-size:11.5px;font-weight:800;text-align:left;cursor:default;border-right:1px solid #2E7D4F;letter-spacing:-.2px}
+#sh-master table.pm-tbl.pm-fixed thead tr.pm-grp th.empty{background:#107C41 !important}
+#sh-master table.pm-tbl.pm-fixed thead tr.pm-hd th.pm-nm{z-index:4}
+#sh-master table.pm-tbl.pm-fixed td{white-space:normal;vertical-align:middle}
+#sh-master table.pm-tbl.pm-fixed td.num{white-space:nowrap;text-overflow:ellipsis}
+#sh-master table.pm-tbl.pm-fixed .pm-cl{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.35;word-break:keep-all;overflow-wrap:anywhere}
+#sh-master table.pm-tbl.pm-fixed .pm-nm{min-width:0;max-width:none;box-shadow:2px 0 0 #D5D9DE}
+#sh-master table.pm-tbl.pm-fixed td.pm-wrap{min-width:0;max-width:none}
+#sh-master table.pm-tbl.pm-fixed tbody tr:hover td.pm-nm{background:#F3FAF5}
+.pm-nmw{display:flex;align-items:center;gap:4px}.pm-nmw .pm-cl{flex:1 1 auto;min-width:0}
+.pm-ed{flex:0 0 auto;width:26px;height:26px;border:1px solid #D5D9DE;border-radius:6px;background:#fff;cursor:pointer;font-size:13px;line-height:1;padding:0;color:#0B5C30}
+.pm-ed:hover{background:#E3EDE6;border-color:#9CC3AA}
 table.pm-tbl .pm-act .tbtn{padding:2px 8px;font-size:11.5px}
 .pm-lnk{color:#0B5C30;text-decoration:underline dotted}
 .pm-load{padding:30px;text-align:center;color:#5A6572}
@@ -2010,9 +2028,11 @@ table.pm-tbl .pm-act .tbtn{padding:2px 8px;font-size:11.5px}
 @media (max-width:640px){
   .pm-tools{gap:6px}.pm-tools .ttl{width:100%}.pm-tools .pm-filters{width:100%}.pm-tools .pm-filters select,.pm-q{flex:1 1 45%;min-width:0;font-size:16px;height:36px}
   .pm-tools .tbtn,.pm-tools label.tbtn{font-size:12px}
-  .pm-sumrow{padding:8px 10px}table.pm-tbl .pm-nm{min-width:120px;max-width:150px}
-  table.pm-tbl .pm-c-l1,table.pm-tbl .pm-c-l2,table.pm-tbl .pm-c-mat{display:none}
+  .pm-sumrow{padding:8px 10px}table.pm-tbl:not(.pm-fixed) .pm-nm{min-width:120px;max-width:150px}
+  table.pm-tbl:not(.pm-fixed) .pm-c-l1,table.pm-tbl:not(.pm-fixed) .pm-c-l2,table.pm-tbl:not(.pm-fixed) .pm-c-mat{display:none}   /* 고정 폭 표는 화면이 칸을 아예 뺌(pmViewCols) */
   table.pm-tbl .pm-c-brand{white-space:normal;max-width:78px;font-size:11.5px}
+  .pm-ed{width:28px;height:30px;font-size:12px}
+  #sh-master table.pm-tbl.pm-fixed .pm-nm .pm-cl{-webkit-line-clamp:3;font-size:12px}   /* 폰: 상품명은 3줄까지 */
   table.pm-tbl .pm-act{position:static}   /* 폰: 대분류·중분류는 숨겨 상품명이 첫 화면에 (필터·엑셀엔 그대로) */
   .pm-dlg{width:100%}.pm-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.pm-grid input{font-size:16px}
   .vd-dbox{grid-template-columns:1fr}
@@ -16110,11 +16130,35 @@ function renderMaster(){
   const MAX=400, cell=(r,c)=>{ const v=r[c[0]], isE=typeof v==='string'&&Object.values(PM_E).includes(v), flag=r.chk.has(c[0])||v===PM_E.chk;
     const t=c[0]==='diff'&&typeof v==='number'?(Math.round(v)>0?'+':'')+pmFmt(v,true):c[4]==='n'&&typeof v==='number'?pmFmt(v,true):pmFmt(v);
     return `<td class="pm-c-${c[0]} ${c[4]==='n'?'num':''}${c[3]==='name'?' pm-nm':''}${isE?' pm-e':''}${flag?' pm-flag':''}${c[0]==='memo'||c[0]==='comp'?' pm-wrap':''}">${c[0]==='basis'&&r.cardId?`<a class="pm-lnk" href="pourstore-cost.html#card=${encodeURIComponent(r.cardId)}" data-costcard="${esc(r.cardId)}">${esc(t)}</a>`:esc(t)}${r.src&&r.src[c[0]]?` <small class="pm-src" title="가격정책표 칸이 비어 분해원가 카드에서 가져와 보여 줌 (저장은 안 함)">(${esc(r.src[c[0]])})</small>`:''}</td>`; };
-  box.innerHTML=!rows.length?'<div class="pm-load">조건에 맞는 제품이 없어요.</div>':`<div class="pm-wrap-t"><table class="grid pm-tbl"><thead><tr>${cols.map(c=>`<th class="pm-c-${c[0]} ${c[4]==='n'?'num':''}${c[3]==='name'?' pm-nm':''}" data-pmsort="${c[0]}" title="눌러서 정렬">${esc(c[1])}${PMS.sort.startsWith(c[0]+':')?(PMS.sort.endsWith(':d')?' ▼':' ▲'):''}</th>`).join('')}${pmCanEdit()?'<th class="pm-act"></th>':''}</tr></thead><tbody>
-    ${sorted.slice(0,MAX).map(r=>`<tr data-pmk2="${esc(r.k)}">${cols.map(c=>cell(r,c)).join('')}${pmCanEdit()?`<td class="pm-act"><button type="button" class="tbtn" data-pmedit="${esc(r.k)}" title="상품 규격·중량·박스·입수·비고">규격·중량</button></td>`:''}</tr>`).join('')}</tbody></table></div>
+  /* 표 모양 (2026-12-02 송희님 9 '배열 왜이래'): 칸 폭 고정(colgroup) · 긴 글자 2줄 + … (마우스 올리면 전체) · 위에 묶음 머리 한 줄 · 상품명 칸 왼쪽 고정
+     · [규격·중량]은 상품명 옆 작은 📐 (예전엔 오른쪽 끝에 떠서 공급처·제조사 글자를 덮었음) · 값·엑셀은 그대로 */
+  const vcols=pmViewCols(cols), widthOf=c=>pmColW(c[0]), tblW=vcols.reduce((a,c)=>a+widthOf(c),0), canEd=pmCanEdit();
+  const grpRow=[]; vcols.forEach(c=>{ const g=PM_GRP[c[0]]||''; const last=grpRow[grpRow.length-1]; if(last&&last.g===g) last.n++; else grpRow.push({g,n:1}); });
+  const cellW=(r,c)=>{ const h=cell(r,c); if(c[4]==='n') return h;   // 숫자 칸은 한 줄 그대로
+    const full=String(r[c[0]]??'')+(r.src&&r.src[c[0]]?` (${r.src[c[0]]})`:'');
+    const inner=h.replace(/^<td([^>]*)>/,'').replace(/<\/td>$/,''), td=h.match(/^<td([^>]*)>/)[1];
+    if(c[3]==='name') return `<td${td} title="${esc(full)}"><div class="pm-nmw"><div class="pm-cl">${inner}</div>${canEd?`<button type="button" class="pm-ed" data-pmedit="${esc(r.k)}" title="규격·중량 넣기 (상품·박스 규격 · 중량 · 입수 · 비고)" aria-label="${esc(r.name||'')} 규격·중량">📐</button>`:''}</div></td>`;
+    return `<td${td} title="${esc(full)}"><div class="pm-cl">${inner}</div></td>`; };
+  box.innerHTML=!rows.length?'<div class="pm-load">조건에 맞는 제품이 없어요.</div>':`<div class="pm-wrap-t"><table class="grid pm-tbl pm-fixed" style="width:${tblW}px"><colgroup>${vcols.map(c=>`<col class="pm-c-${c[0]}" style="width:${widthOf(c)}px">`).join('')}</colgroup><thead>
+    <tr class="pm-grp">${grpRow.map(x=>`<th colspan="${x.n}" class="pm-g${x.g?'':' empty'}">${esc(x.g)}</th>`).join('')}</tr>
+    <tr class="pm-hd">${vcols.map(c=>`<th class="pm-c-${c[0]} ${c[4]==='n'?'num':''}${c[3]==='name'?' pm-nm':''}" data-pmsort="${c[0]}" title="${esc(c[1])} · 눌러서 정렬">${esc(c[1])}${PMS.sort.startsWith(c[0]+':')?(PMS.sort.endsWith(':d')?' ▼':' ▲'):''}</th>`).join('')}</tr></thead><tbody>
+    ${sorted.slice(0,MAX).map(r=>`<tr data-pmk2="${esc(r.k)}">${vcols.map(c=>cellW(r,c)).join('')}</tr>`).join('')}</tbody></table></div>
     ${sorted.length>MAX?`<div class="footnote">${sorted.length-MAX}개 더 있어요 — 찾기·필터로 좁히거나 [상품 마스터 엑셀 받기]로 전체를 보세요</div>`:''}`;
   $('#pmMeta').textContent=`${rows.length.toLocaleString('ko-KR')} / ${all.length.toLocaleString('ko-KR')}개${PMS.at&&seeCost?` · 분해원가 ${String(PMS.at).slice(11,16)} 기준`:''}${PMS.err?' · '+PMS.err:''}${!TEAM_MODE&&!PLOGI_OK?' · 규격·중량 못 읽음':''}`;
+  { const t=box.querySelector('table.pm-tbl'), g=t&&t.querySelector('tr.pm-grp th'); if(g&&g.offsetHeight) t.style.setProperty('--pmg', g.offsetHeight+'px'); }   // 둘째 머리줄 고정 위치
 }
+/* 칸 폭 (px · 2026-12-02 송희님 9) — 글자 칸은 송희님이 준 폭 · 원가·코드 칸은 예전 폭 정도 · 폰(≤640px)은 대분류·중분류·소재를 빼고 상품명·브랜드를 좁게 (필터·엑셀엔 그대로) */
+const PM_W={brand:96,l1:110,l2:150,mat:66,name:220,spec:110,type:70,comp:180,mfg:180,sup:180,method:90,origin:80,
+  unit:112,cp:96,cs:96,cl:112,basis:90,st:80,pt:120,diff:90,bc:124,code:112,p3:90,dim:112,box:120,inq:60,wt:100,sale:84,memo:200};
+const PM_W_PHONE={brand:78,name:150};
+const PM_GRP={brand:'기본 정보',l1:'기본 정보',l2:'기본 정보',mat:'기본 정보',name:'기본 정보',spec:'기본 정보',type:'기본 정보',comp:'기본 정보',
+  mfg:'제조·공급',sup:'제조·공급',method:'제조·공급',origin:'제조·공급',
+  unit:'원가 (부가세 별도)',cp:'원가 (부가세 별도)',cs:'원가 (부가세 별도)',cl:'원가 (부가세 별도)',basis:'원가 (부가세 별도)',st:'원가 (부가세 별도)',pt:'원가 (부가세 별도)',diff:'원가 (부가세 별도)',
+  bc:'코드·물류',code:'코드·물류',p3:'코드·물류',dim:'코드·물류',box:'코드·물류',inq:'코드·물류',wt:'코드·물류',sale:'상태',memo:'상태'};
+const _pmPhone=window.matchMedia('(max-width:640px)');
+function pmColW(k){ return (_pmPhone.matches&&PM_W_PHONE[k])||PM_W[k]||100; }
+function pmViewCols(cols){ return _pmPhone.matches?cols.filter(c=>!['l1','l2','mat'].includes(c[0])):cols; }   // 폰: 칸을 아예 빼서 폭이 어긋나지 않게
+_pmPhone.addEventListener&&_pmPhone.addEventListener('change',()=>{ const s=$('#sh-master'); if(s&&s.classList.contains('on')) renderMaster(); });
 function pmKl(k){ return k===''?!PMS.kl:PMS.kl===k; }
 function pmSetKl(k){ PMS.kl=k; const f=PMS.f; f.basis=''; f.type=''; f.chk=false;
   if(k==='done') f.basis='분해 완료'; else if(k==='pre') f.basis='분해 전'; else if(k==='set') f.type='세트'; else if(k==='chk') f.chk=true;

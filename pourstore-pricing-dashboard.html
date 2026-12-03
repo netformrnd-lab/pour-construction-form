@@ -275,7 +275,17 @@ th.frz-code .colx:hover{color:var(--red)}
 #priceGrid th.pcol{min-width:86px;max-width:118px;white-space:normal;line-height:1.15;padding-top:4px;padding-bottom:4px}
 #priceGrid th.pcol .chn{display:block;font-size:12px;font-weight:700;color:var(--ink)}
 #priceGrid th.pcol .chc{display:block;font-size:9.5px;font-family:var(--mono);color:var(--ink-faint);font-weight:500;margin-top:1px}
-#priceGrid th.pcol .chgrip{display:none}
+#priceGrid th.pcol .chgrip{display:inline;color:#9AA6B0;font-size:10.5px;letter-spacing:-2px;margin-right:3px;cursor:grab}   /* 2026-12-02 송희님 10-2: 다시 보이기 (예전엔 none) */
+#priceGrid th.pcol.chdrag:hover .chgrip{color:var(--xl-green)}
+#pcatOrdPanel ol{list-style:none;margin:0;padding:0}#pcatOrdPanel .po-l1>li{border-bottom:1px solid #EEF0F3;padding:4px 0}
+#pcatOrdPanel .po-row{display:flex;align-items:center;gap:6px;min-height:36px}#pcatOrdPanel .po-row b,#pcatOrdPanel .po-row>span:first-child{flex:1 1 auto;min-width:0}
+#pcatOrdPanel .po-n{font-size:11px;color:var(--ink-faint);white-space:nowrap}
+#pcatOrdPanel .po-row button{min-width:34px;height:32px;border:1px solid #D5D9DE;border-radius:6px;background:#fff;cursor:pointer;font-size:12px}
+#pcatOrdPanel .po-row button:disabled{opacity:.35;cursor:default}#pcatOrdPanel .po-row button.po-tg{min-width:auto;padding:0 8px;color:var(--xl-green-dark)}
+#pcatOrdPanel .po-l2{margin:2px 0 6px 18px;padding-left:10px;border-left:2px solid #E3EDE6}#pcatOrdPanel .vc-p{max-height:86vh;display:flex;flex-direction:column}#pcatOrdPanel .vc-s{overflow:auto}
+#priceGrid td.frz-name .grip{display:inline-block;margin:0 2px 0 3px;vertical-align:0;color:#8A96A0;font-size:14px}
+#priceGrid td.frz-name .nono{display:inline-block;min-width:20px;margin-right:5px;font-size:11px;color:var(--ink-faint);font-variant-numeric:tabular-nums;text-align:right}
+@media(max-width:640px){ #priceGrid td.frz-name .grip{display:none} #priceGrid th.pcol .chgrip{display:none} }   /* 폰: 끌기는 PC 에서 · 번호 누르기는 폰에서도 */
 #priceGrid th.frz-name{min-width:172px;text-align:left}
 #priceGrid td.frz-name{min-width:172px;max-width:240px;white-space:normal;line-height:1.3}
 #priceGrid td.frz-name .pname{font-weight:600}
@@ -2258,6 +2268,7 @@ table.pm-tbl .pm-src{font-size:10.5px;font-weight:400;color:#8A94A0}   /* (분�
           <button class="tbtn" id="btnBulkFix" style="display:none" title="지금 표에 보이는 제품을 모두 '파일값 고정(📌)'으로 — 올린 엑셀 단가를 그대로 씁니다">보이는 제품 전부 올린 엑셀 값으로 고정</button>
           <button class="tbtn danger" id="btnClearOvr" style="display:none" title="지금 표에 보이는 제품의 '직접 조정된 칸'을 모두 풀어 자동계산으로 되돌립니다 (업체단가·정가는 그대로)">직접 고친 칸 되돌리기</button>
           <button class="tbtn danger" id="btnClearTodo" style="display:none" title="지금 표에 보이는 제품의 '단가 미정' 표시를 모두 해제합니다. 업체단가·정가가 있으면 총판~쿠팡이 다시 계산됩니다.">단가 미정 표시 풀기</button>
+          <button class="tbtn" id="btnPcatOrder" type="button" title="대분류·중분류 묶음 순서를 위·아래로 바꾸기 — 가격정책표·단가표 엑셀·팀원 링크가 이 순서 (마스터)">↕ 분류 순서 (대분류·중분류)</button>
           <button class="tbtn danger" id="btnReset" title="이 기기에 저장된 임시 수정분을 모두 버리고 서버 원본으로 되돌립니다">이 기기 임시 수정분 모두 버리기 (원본 복원)</button>
         </details>
       </div></div>
@@ -5560,6 +5571,7 @@ function renderGrid(){   // 채널 열은 고른 브랜드의 채널만(계산�
   { const pb=$('#btnProbOnly'); if(pb){ pb.classList.toggle('on',PROB_ONLY); pb.style.display=costAllowed?'':'none'; } }
   const chanBtn=$('#btnAddChan'); if(chanBtn) chanBtn.style.display='none';    // 채널 추가는 설정 › 채널·브랜드 에서 (도구 메뉴 중복 정리)
   const psBtn=$('#btnPriceSheet'); if(psBtn) psBtn.style.display=costAllowed?'':'none';        // 단가표 PDF: 원가열람 계정만
+  { const po=$('#btnPcatOrder'); if(po) po.style.display=masterDirect()?'':'none'; }            // 분류 순서: 마스터만 (2026-12-02)
   { const sl=$('#btnShareLink'); if(sl) sl.style.display=shareCanPublish()?'':'none'; }        // 팀원용 링크: 마스터만 (2026-12-02)
   { const sh=$('#sh-price'); if(!sh||!sh.classList.contains('on')){ GRID_DIRTY=true; return; } }   // 안 보이는 화면은 그리지 않음 → 열 때 그림 (2026-11-04 속도)
   GRID_DIRTY=false;
@@ -5599,14 +5611,15 @@ function renderGrid(){   // 채널 열은 고른 브랜드의 채널만(계산�
   const bcb=$('#btnBcCol'); if(bcb){ bcb.style.display=''; bcb.textContent=showBc?'▮ 바코드 열 숨기기':'▮ 바코드 열 보이기'; }
   const nCols=1+(showCost?1:0)+(showCode?1:0)+(showSup?1:0)+(showBc?1:0)+priceCols.length+1;
   const canOrderCh=costAllowed;   // 채널 열 드래그 재정렬: 원가열람 계정만
+  const canOrderRow=masterDirect();   // 제품 줄 순서(⠿ 끌기 · 번호 누르기): 마스터만 (2026-12-02 송희님 10-1)
   const twin=vbaseTwin();   // 업체단가와 값이 같은 채널(사다리 0%)
   const twinTip=twin?`업체단가와 값이 같습니다 — [${twin.code}] ${twin.name}은 사다리 0%(하한)이라 업체단가 그대로입니다. 업체단가 칸이 '입력', 이 칸이 '결과'입니다.`:'';
   const sortI=k=>GSORT.k===k?`<i class="sorti">${GSORT.dir>0?'▲':'▼'}</i>`:'';
   /* 머리 2줄 (2026-12-02 송희님): 1줄 = 화면 코드 묶음(P1·P2·P3·P4 — 같은 코드 칸을 합침) · 2줄 = 채널명(V±) · 업체단가·고정 열은 두 줄을 합친 한 칸 */
   const rs=' rowspan="2"';
   const thCh=pc=>{ const c=pc.c, v=chVat(c), nm=(ghView&&c.uid===rUid)?'기준가(정가)':chDisp(c);
-    return `<th class="num pcol${canOrderCh?' chdrag':''}"${canOrderCh?` draggable="true" data-cuid="${esc(c.uid)}"`:''} data-sort="${esc(c.uid)}" title="${esc(chCode(c)||'')} ${esc(nm)} · 부가세 ${esc(PCC.vatName(v))} · 계산 코드 ${esc(c.code)}${(twin&&c.uid===twin.uid)?' · '+esc(twinTip):''} · 눌러서 정렬${canOrderCh?' · 좌우로 끌어 순서 변경':''}${c.desc?' · '+esc(c.desc):''}"><span class="chn">${esc(nm)}${vatTag(v)}${sortI(c.uid)}</span>${(twin&&c.uid===twin.uid)?'<span class="chc">= 업체단가</span>':''}</th>`; };
-  const thVb=()=>`<th class="num pcol${canOrderCh?' chdrag':''}"${rs}${canOrderCh?` draggable="true" data-cuid="${VBASE_COL}"`:''} data-sort="${VBASE_COL}" style="background:var(--xl-sel)" title="${twin?esc(twinTip)+' · ':''}업체단가 · 부가세 별도 · 눌러서 정렬${canOrderCh?' · 좌우로 끌어 순서 변경':''}"><span class="chn">업체단가${vatTag(VBASE_VAT)}${sortI(VBASE_COL)}</span><span class="chc">${twin?`= ${esc(chCode(twin)||twin.code)}`:'입력칸'}</span></th>`;
+    return `<th class="num pcol${canOrderCh?' chdrag':''}"${canOrderCh?` draggable="true" data-cuid="${esc(c.uid)}" data-cgrp="${esc(chCode(c)||'_'+c.uid)}"`:''} data-sort="${esc(c.uid)}" title="${esc(chCode(c)||'')} ${esc(nm)} · 부가세 ${esc(PCC.vatName(v))} · 계산 코드 ${esc(c.code)}${(twin&&c.uid===twin.uid)?' · '+esc(twinTip):''} · 눌러서 정렬${canOrderCh?' · ⠿ 좌우로 끌어 순서 변경 (같은 '+esc(chCode(c)||'묶음')+' 안)':''}${c.desc?' · '+esc(c.desc):''}"><span class="chn">${canOrderCh?'<span class="chgrip" aria-hidden="true">⠿</span>':''}${esc(nm)}${vatTag(v)}${sortI(c.uid)}</span>${(twin&&c.uid===twin.uid)?'<span class="chc">= 업체단가</span>':''}</th>`; };
+  const thVb=()=>`<th class="num pcol"${rs} data-sort="${VBASE_COL}" style="background:var(--xl-sel)" title="${twin?esc(twinTip)+' · ':''}업체단가 · 부가세 별도 · 맨 앞 고정 · 눌러서 정렬"><span class="chn">업체단가${vatTag(VBASE_VAT)}${sortI(VBASE_COL)}</span><span class="chc">${twin?`= ${esc(chCode(twin)||twin.code)}`:'입력칸'}</span></th>`;
   let thTop='', thSub='';
   for(let i=0;i<priceCols.length;){
     const pc=priceCols[i];
@@ -5631,11 +5644,9 @@ function renderGrid(){   // 채널 열은 고른 브랜드의 채널만(계산�
   const prob=PROB_ONLY?probSet():null;   // 문제만 보기: 원가 없음 · 역마진 · 가격역전
   const passes=p=> hasBrand(p,BRAND_FILTER) && hasStatus(p,STATUS_FILTER) && !(PS_EOL_ONLY&&!eolPending(p)) && !(TODO_FILTER&&!todoTest(p,TODO_FILTER)) && !(cat&&p.cat!==cat) && !(prob&&!prob.has(pKey(p))) && !(BC_NOONLY&&showBc&&PBARCODE[pKey(p)]);   // 검색어는 거르지 않고 '찾기'로 이동 · 바코드 열 미발급만
   const ordered=P.filter(p=>!isDeletedProd(p)).sort((a,b)=>(porderIdx(pKey(a))-porderIdx(pKey(b)))||((a.seq??a.id??0)-(b.seq??b.id??0)));
-  const l1i={},l2i={},l3i={};   // 그룹 순서 = 최초 등장 순서
-  ordered.forEach((p,idx)=>{ const c=pcat(p),k1=c.l1,k2=c.l1+SEP+c.l2,k3=k2+SEP+c.l3; if(!(k1 in l1i))l1i[k1]=idx; if(!(k2 in l2i))l2i[k2]=idx; if(!(k3 in l3i))l3i[k3]=idx; });
-  const gk=(c,lv)=> lv===1?c.l1 : lv===2?(c.l1+SEP+c.l2) : (c.l1+SEP+c.l2+SEP+c.l3);
-  let shown=ordered.filter(passes).sort((a,b)=>{ const ca=pcat(a),cb=pcat(b);
-    return (l1i[gk(ca,1)]-l1i[gk(cb,1)]) || (l2i[gk(ca,2)]-l2i[gk(cb,2)]) || (l3i[gk(ca,3)]-l3i[gk(cb,3)]) || (porderIdx(pKey(a))-porderIdx(pKey(b))); });
+  /* 묶음 순서 (2026-12-02 송희님 10-3) = 분류 순서(pcat-order) → POUR 카탈로그 순서 → 처음 나온 순서 · 묶음 안 = 줄 순서(prod-order) */
+  const pcmp=pcatComparator(ordered);
+  let shown=ordered.filter(passes).sort(pcmp);
   const sorted=!!GSORT.k;   // 열 제목을 눌러 정렬하면 분류 묶음 없이 한 줄로
   if(sorted){ const vals=new Map(shown.map(p=>[p,gridSortVal(p,GSORT.k)]));
     shown=shown.slice().sort((a,b)=>{ const x=vals.get(a), y=vals.get(b); if(x==null&&y==null) return 0; if(x==null) return 1; if(y==null) return -1;
@@ -5697,8 +5708,8 @@ function renderGrid(){   // 채널 열은 고른 브랜드의 채널만(계산�
       return ` <span style="color:var(--xl-green-dark);font-size:10.5px;font-weight:600">📦구성 ${comps.length}종</span>${miss}`
         + (empty?` <span style="color:#B45309;font-size:10px;font-weight:700" title="구성 단품(${comps.map(c=>compLabel(c.prod)).join(', ')})에 업체단가·정가가 없어 합산할 값이 없습니다">값없음 · 구성단품 입력필요</span>`:'');
     })():'';
-    html+=`<tr data-id="${p.id}" data-key="${esc(k)}" data-cat="${esc(p.cat)}" data-no="${no}">
-      <td class="frz frz-name name${showCost?'':' frz-edge'}">${costAllowed?`<input type="checkbox" class="pschk" data-k="${esc(k)}"${PS_CHK.has(k)?' checked':''} title="단가표 엑셀에 넣기 (저장 안 됨)" aria-label="단가표에 넣기">`:''}<span class="pname" title="${esc(p.name)}">${esc(p.name)}</span>${statusChip(p)+eolChip(p)+brandChips(p)}${p.needCost?'<span class="bchip" style="background:#FEF3C7;color:#92400E" title="원가·제조사를 아는 사람에게 넘긴 제품 — 채워져야 출시돼요">원가 대기</span>':''}${isFixed(p)?'<span class="bchip fixchip" title="파일값 고정 — 업로드한 단가를 그대로 씁니다 (⋯ 메뉴에서 자동계산으로)">📌</span>':''}<div class="pspec">${esc(p.spec||'')}${pkgInfo}${sorted&&L1?` <span class="pcat">· ${esc([L1,L2].filter(Boolean).join(' › '))}</span>`:''}</div></td>
+    html+=`<tr data-id="${p.id}" data-key="${esc(k)}" data-cat="${esc(p.cat)}" data-grp="${esc(pcatGrpKey(c))}" data-no="${no}">
+      <td class="frz frz-name name${showCost?'':' frz-edge'}">${costAllowed?`<input type="checkbox" class="pschk" data-k="${esc(k)}"${PS_CHK.has(k)?' checked':''} title="단가표 엑셀에 넣기 (저장 안 됨)" aria-label="단가표에 넣기">`:''}${(canOrderRow&&!sorted)?`<span class="grip" draggable="true" title="끌어서 순서 바꾸기 (같은 분류 안)">⠿</span><span class="nono" data-key="${esc(k)}" data-no="${no}" title="번호를 눌러 원하는 자리로 보냅니다 (같은 분류 안 · 다른 제품은 한 칸씩 밀림)">${no}</span>`:''}<span class="pname" title="${esc(p.name)}">${esc(p.name)}</span>${statusChip(p)+eolChip(p)+brandChips(p)}${p.needCost?'<span class="bchip" style="background:#FEF3C7;color:#92400E" title="원가·제조사를 아는 사람에게 넘긴 제품 — 채워져야 출시돼요">원가 대기</span>':''}${isFixed(p)?'<span class="bchip fixchip" title="파일값 고정 — 업로드한 단가를 그대로 씁니다 (⋯ 메뉴에서 자동계산으로)">📌</span>':''}<div class="pspec">${esc(p.spec||'')}${pkgInfo}${sorted&&L1?` <span class="pcat">· ${esc([L1,L2].filter(Boolean).join(' › '))}</span>`:''}</div></td>
       ${showCost?`<td class="frz frz-cost num cost frz-edge" title="${pkg?'구성 단품 원가 합':"완제품 원가 — 분해원가에서 [가격정책표에 반영]하거나 ⋯ › ✏️ 제품 수정에서"}${pship?' · 마진은 택배비 '+won(pship)+'원까지 빼고 계산':''}">${won(effCost(p))}${pkg?'<span class="mrate">합산</span>':costSrcTag(p)}${pship?`<span class="mrate">🚚 +${won(pship)}</span>`:''}</td>`:''}
       ${showCode?(()=>{ const pc=pcodeOf(p), gc=!pc?(p.ghCode||''):''; const v=pc||gc, t=p3plOf(p);
         return `<td class="frz-code c-code${gc?' gh':''}${v?'':' dim'}" title="${v?(gc?'그로홈 자체상품코드':'자체상품코드')+' — 눌러서 복사':'자체상품코드 없음'}${t?' · 3PL '+esc(t):''}">${v?`<span class="pcode-cell">${esc(v)}</span>`:'—'}${t?`<span class="c3pl" title="3PL(물류센터) 코드">3PL ${esc(t)}</span>`:''}</td>`; })():''}
@@ -5781,7 +5792,7 @@ function rowMoreOpen(btn,p){
     ${isPackage(p)?'':`<button type="button" class="prodfix" data-id="${p.id}">${fixed?'⚙️ 자동계산으로 바꾸기':'📌 올린 파일값으로 고정'}</button>`}
     ${n?`<button type="button" class="prodovr" data-id="${p.id}">🧹 직접 조정 ${n}칸 풀기</button>`:''}
     ${pstatus(p)==='출시'?`<button type="button" data-rmv="st">상태 바꾸기 (단종예정 · 단종) ▸</button>`:''}
-    ${(!GSORT.k&&tr)?`<button type="button" data-rmv="move">↕ 자리 옮기기 · 지금 ${tr.dataset.no}번</button>`:''}
+    ${(!GSORT.k&&tr&&masterDirect())?`<button type="button" data-rmv="move">↕ 자리 옮기기 · 지금 ${tr.dataset.no}번</button>`:''}
     <button type="button" class="prodcopy" data-id="${p.id}">📋 복사해서 새 제품</button>
     <button type="button" class="proddel" data-id="${p.id}">🗑 휴지통으로</button>`;
   document.body.appendChild(m); m._btn=btn; m._tr=tr;
@@ -9422,6 +9433,72 @@ function mCost(p){ const c=effCost(p); return c==null?null:c+shipOf(p); }   // �
    1원 단위가 그대로 표에 나왔다. 표·CSV·단가표·CRM 이 전부 이 함수를 쓴다. */
 function effPrice(p,uid){ const v=isPackage(p)?pkgPrice(p,uid):gp(p,uid); return v==null?null:ceil100(v); }
 function effVb(p){ return isPackage(p)?pkgVbase(p):effVbase(pKey(p)); }
+/* ══ 분류 묶음 순서 (2026-12-02 송희님 10-3 '추천대로') ══
+   · 지금 화면 묶음 = pcat l1(대분류)·l2(중분류) — 예전 분류 관리(cat-config)는 p.cat 기준이라 따로 둠
+   · 저장 = product-meta/pcat-order {l1:[대분류…], l2:{대분류:[중분류…]}, hist:[{at,by,l1,l2}](바꾸기 전 판 · 최근 30개 · 지우지 않음), updatedAt, updatedBy} · 마스터
+   · 순서 = 저장한 순서 → POUR 카탈로그 순서(PCAT_DEF · 대분류든 중분류든 이름이 맞으면 · 띄어쓰기 무시) → 지금 처음 나온 순서 */
+const PCAT_DEF=['수용성 특수 도료','특수 기능성 도료','유성 특수 도료','파우더','특수 시트','보수보강자재','아스팔트 보수자재','시공 세트'];
+let PCATORD={l1:[],l2:{},hist:[]}, PCATORD_OK=false;
+const _pcn=s=>String(s||'').replace(/\s/g,'').toLowerCase();
+const pcatGrpKey=c=>(c.l1||'')+'\u0001'+(c.l2||'');
+function _pcIdx(list,name){ const n=_pcn(name); const i=(list||[]).findIndex(x=>_pcn(x)===n); return i; }
+/* 제품 목록(줄 순서대로) → 비교 함수: 대분류 순서 → 중분류 순서 → 소분류(처음 나온 순) → 줄 순서 */
+function pcatComparator(ordered){
+  const f1={}, f2={}, f3={};
+  ordered.forEach((p,i)=>{ const c=pcat(p), k2=pcatGrpKey(c), k3=k2+'\u0001'+(c.l3||''); if(!(c.l1 in f1)) f1[c.l1]=i; if(!(k2 in f2)) f2[k2]=i; if(!(k3 in f3)) f3[k3]=i; });
+  const BIG=1e6, r1={}, r2={};
+  const rank1=l1=>{ if(l1 in r1) return r1[l1]; const s=_pcIdx(PCATORD.l1,l1), d=_pcIdx(PCAT_DEF,l1); return (r1[l1]=[s<0?BIG:s, d<0?BIG:d, f1[l1]??BIG]); };
+  const rank2=c=>{ const k=pcatGrpKey(c); if(k in r2) return r2[k]; const s=_pcIdx((PCATORD.l2||{})[c.l1],c.l2), d=_pcIdx(PCAT_DEF,c.l2); return (r2[k]=[s<0?BIG:s, d<0?BIG:d, f2[k]??BIG]); };
+  const cmp=(x,y)=>(x[0]-y[0])||(x[1]-y[1])||(x[2]-y[2]);
+  const pos=new Map(ordered.map((p,i)=>[p,i]));
+  return (a,b)=>{ const A=pcat(a), B=pcat(b); return cmp(rank1(A.l1),rank1(B.l1)) || cmp(rank2(A),rank2(B))
+    || ((f3[pcatGrpKey(A)+'\u0001'+(A.l3||'')]??BIG)-(f3[pcatGrpKey(B)+'\u0001'+(B.l3||'')]??BIG)) || ((pos.get(a)??BIG)-(pos.get(b)??BIG)); };
+}
+/* 지금 묶음 목록 (분류 순서 창 · 시험용) — [{l1, n, l2:[{l2,n}]}] 화면 순서대로 */
+function pcatGroups(){
+  const ord=P.filter(p=>!isDeletedProd(p)).sort((a,b)=>(porderIdx(pKey(a))-porderIdx(pKey(b)))||((a.seq??a.id??0)-(b.seq??b.id??0)));
+  const out=[]; ord.slice().sort(pcatComparator(ord)).forEach(p=>{ const c=pcat(p); let g=out.find(x=>x.l1===c.l1); if(!g){ g={l1:c.l1,n:0,l2:[]}; out.push(g); } g.n++;
+    let h=g.l2.find(x=>x.l2===c.l2); if(!h){ h={l2:c.l2,n:0}; g.l2.push(h); } h.n++; });
+  return out;
+}
+async function loadPcatOrder(){
+  try{ const d=await db.collection('product-meta').doc('pcat-order').get(); const x=d.exists?(d.data()||{}):{};
+    PCATORD={l1:Array.isArray(x.l1)?x.l1:[], l2:(x.l2&&typeof x.l2==='object')?x.l2:{}, hist:Array.isArray(x.hist)?x.hist:[]}; PCATORD_OK=true;
+    console.log(`[pcat-order] 분류 순서 대분류 ${PCATORD.l1.length}개${d.exists?'':' (아직 없음 → 카탈로그 기본 순서)'}`); }
+  catch(e){ PCATORD_OK=false; console.warn('[pcat-order] 못 읽음 — 카탈로그 기본 순서로 보여요', e.code||e.message||e); }
+}
+async function savePcatOrder(l1,l2){
+  if(!masterDirect()) throw new Error('분류 순서는 마스터만 바꿔요');
+  const at=new Date().toISOString(), by=(curUser&&curUser.email)||'';
+  const hist=[...(PCATORD.l1.length||Object.keys(PCATORD.l2||{}).length?[{at:PCATORD.at||'',by:PCATORD.by||'',l1:PCATORD.l1,l2:PCATORD.l2}]:[]), ...(PCATORD.hist||[])].slice(0,30);   // 바꾸기 전 판 보관
+  await db.collection('product-meta').doc('pcat-order').set({l1, l2, hist, updatedAt:at, updatedBy:by});
+  PCATORD={l1, l2, hist, at, by}; logAct('분류 순서', `대분류 ${l1.length}개`, '도구 › 분류 순서'); console.log('[pcat-order] 저장');
+}
+function pcatOrderOpen(){
+  if(!masterDirect()){ uiToast('분류 순서는 마스터만 바꿀 수 있어요','info'); return; }
+  let st=pcatGroups().map(g=>({l1:g.l1, n:g.n, l2:g.l2.map(h=>({l2:h.l2,n:h.n}))})), open=null;
+  const o=document.createElement('div'); o.id='pcatOrdPanel'; o.className='vc-ov'; document.body.appendChild(o);
+  const mv=(arr,i,d)=>{ const j=i+d; if(j<0||j>=arr.length) return; [arr[i],arr[j]]=[arr[j],arr[i]]; };
+  const paint=()=>{ o.innerHTML=`<div class="vc-p" role="dialog" aria-label="분류 순서"><div class="vc-h"><b>↕ 분류 순서</b><span>대분류·중분류 묶음 순서 · 가격정책표·단가표 엑셀·팀원 링크 공통</span><button type="button" data-po="close" aria-label="닫기">✕</button></div>
+    <div class="vc-s"><ol class="po-l1">${st.map((g,i)=>`<li><div class="po-row"><b>${esc(g.l1||'(대분류 없음)')}</b><span class="po-n">${g.n}개 · 중분류 ${g.l2.length}</span>
+      <button type="button" data-po="u1" data-i="${i}" ${i?'':'disabled'} aria-label="위로">▲</button><button type="button" data-po="d1" data-i="${i}" ${i<st.length-1?'':'disabled'} aria-label="아래로">▼</button>
+      ${g.l2.length>1?`<button type="button" data-po="tg" data-i="${i}" class="po-tg">${open===i?'중분류 접기':'중분류 순서'}</button>`:''}</div>
+      ${open===i?`<ol class="po-l2">${g.l2.map((h,j)=>`<li><div class="po-row"><span>${esc(h.l2||'(중분류 없음)')}</span><span class="po-n">${h.n}개</span>
+        <button type="button" data-po="u2" data-i="${i}" data-j="${j}" ${j?'':'disabled'} aria-label="위로">▲</button><button type="button" data-po="d2" data-i="${i}" data-j="${j}" ${j<g.l2.length-1?'':'disabled'} aria-label="아래로">▼</button></div></li>`).join('')}</ol>`:''}</li>`).join('')}</ol>
+      <p class="footnote" style="margin:8px 0 0">· 기본 = POUR 카탈로그 순서(${esc(PCAT_DEF.join(' → '))}) · 저장하면 모든 계정에 같은 순서 · 바꾸기 전 순서는 기록에 남아요(지우지 않음)<br>· 묶음 안 제품 순서는 표에서 ⠿ 끌기나 번호 누르기로</p></div>
+    <div class="vc-f"><button type="button" class="tbtn" data-po="def">카탈로그 기본 순서로</button><span style="flex:1"></span><button type="button" class="tbtn" data-po="close">닫기</button><button type="button" class="tbtn primary" data-po="save">저장</button></div></div>`; };
+  paint();
+  o.addEventListener('click',async ev=>{ if(ev.target===o){ o.remove(); return; } const b=ev.target.closest('[data-po]'); if(!b) return; const a=b.dataset.po, i=+b.dataset.i, j=+b.dataset.j;
+    if(a==='close'){ o.remove(); return; }
+    if(a==='u1'||a==='d1'){ mv(st,i,a==='u1'?-1:1); if(open===i) open=i+(a==='u1'?-1:1); paint(); return; }
+    if(a==='u2'||a==='d2'){ mv(st[i].l2,j,a==='u2'?-1:1); paint(); return; }
+    if(a==='tg'){ open=open===i?null:i; paint(); return; }
+    if(a==='def'){ const keep=PCATORD; PCATORD={l1:[],l2:{},hist:keep.hist}; st=pcatGroups().map(g=>({l1:g.l1,n:g.n,l2:g.l2.map(h=>({l2:h.l2,n:h.n}))})); PCATORD=keep; open=null; paint(); uiToast('카탈로그 기본 순서로 놓았어요 — [저장]해야 반영돼요','info'); return; }
+    if(a==='save'){ b.disabled=true; const l1=st.map(g=>g.l1), l2={}; st.forEach(g=>{ l2[g.l1]=g.l2.map(h=>h.l2); });
+      try{ await savePcatOrder(l1,l2); uiToast('분류 순서를 저장했어요','ok'); o.remove(); refreshAll(); }
+      catch(e){ console.error('[pcat-order] 저장 실패', e); uiToast('저장 실패: '+(e.code||e.message||e),'err'); b.disabled=false; } } });
+}
+document.addEventListener('click',e=>{ if(e.target.closest('#btnPcatOrder')){ const tm=$('#toolMenu'); if(tm) tm.classList.remove('open'); pcatOrderOpen(); } });
 /* ── 제품 표시 순서(드래그 재정렬): pKey 배열. ← product-meta/prod-order ── */
 let PORDER=[];
 function porderIdx(key){ const i=PORDER.indexOf(key); return i<0?99999:i; }
@@ -9459,8 +9536,9 @@ function applyNoMove(key,curNo,toNo,tr){
   const rows=[...document.querySelectorAll('#priceGrid tbody tr[data-key]')];
   const target=rows.find(r=>+r.dataset.no===toNo);
   if(!target){ alert(`지금 표에 보이는 번호는 1 ~ ${rows.length} 입니다.`); renderGrid(); return; }
-  if(!tr || target.dataset.cat!==tr.dataset.cat){
-    alert(`${toNo}번은 다른 분류의 제품입니다.\n번호 바꾸기는 같은 분류 안에서만 됩니다.\n\n분류를 옮기려면 ✏️ 제품 수정에서 분류를 고치세요.`);
+  if(!tr || target.dataset.grp!==tr.dataset.grp){   // 같은 묶음 = 지금 화면의 대분류·중분류 (2026-12-02 · 예전 p.cat)
+    const nm=s=>String(s||'').split('\u0001').filter(Boolean).join(' › ');
+    alert(`${toNo}번은 다른 분류(${nm(target.dataset.grp)})의 제품입니다.\n번호 바꾸기는 같은 분류(${nm(tr&&tr.dataset.grp)}) 안에서만 됩니다.\n\n분류를 옮기려면 ✏️ 제품 수정에서 분류를 고치세요 · 분류 묶음 순서는 도구 › 분류 순서`);
     renderGrid(); return; }
   moveProdToKey(key, target.dataset.key, toNo>curNo);
 }
@@ -12079,21 +12157,21 @@ function wireCatMgr(){
 /* ── 제품 행 드래그 재정렬 (같은 분류 내) ── */
 function wireDnd(){
   const g=$('#priceGrid'); if(!g)return;
-  let dragKey=null, dragCat=null;
-  g.addEventListener('dragstart',e=>{ const grip=e.target.closest('.grip'); if(!grip){ return; } const tr=grip.closest('tr[data-key]'); if(!tr)return; dragKey=tr.dataset.key; dragCat=tr.dataset.cat; tr.classList.add('dragging'); if(e.dataTransfer){ e.dataTransfer.effectAllowed='move'; try{ e.dataTransfer.setData('text/plain',dragKey); }catch(_){} } });
+  let dragKey=null, dragCat=null;   // dragCat = 묶음 열쇠(대분류·중분류 · 2026-12-02 · 예전 p.cat)
+  g.addEventListener('dragstart',e=>{ const grip=e.target.closest('.grip'); if(!grip){ return; } const tr=grip.closest('tr[data-key]'); if(!tr)return; dragKey=tr.dataset.key; dragCat=tr.dataset.grp; tr.classList.add('dragging'); if(e.dataTransfer){ e.dataTransfer.effectAllowed='move'; try{ e.dataTransfer.setData('text/plain',dragKey); }catch(_){} } });
   g.addEventListener('dragend',()=>{ dragKey=null; g.querySelectorAll('.dragging,.dragover').forEach(el=>el.classList.remove('dragging','dragover')); });
-  g.addEventListener('dragover',e=>{ if(!dragKey)return; const tr=e.target.closest('tr[data-key]'); if(!tr||tr.dataset.cat!==dragCat)return; e.preventDefault(); g.querySelectorAll('tr.dragover').forEach(el=>el.classList.remove('dragover')); tr.classList.add('dragover'); });
-  g.addEventListener('drop',e=>{ if(!dragKey)return; const tr=e.target.closest('tr[data-key]'); const from=dragKey; dragKey=null; if(!tr||tr.dataset.cat!==dragCat)return; e.preventDefault(); if(from!==tr.dataset.key) reorderProd(from, tr.dataset.key); });
+  g.addEventListener('dragover',e=>{ if(!dragKey)return; const tr=e.target.closest('tr[data-key]'); if(!tr||tr.dataset.grp!==dragCat)return; e.preventDefault(); g.querySelectorAll('tr.dragover').forEach(el=>el.classList.remove('dragover')); tr.classList.add('dragover'); });
+  g.addEventListener('drop',e=>{ if(!dragKey)return; const tr=e.target.closest('tr[data-key]'); const from=dragKey; dragKey=null; if(!tr||tr.dataset.grp!==dragCat)return; e.preventDefault(); if(from!==tr.dataset.key) reorderProd(from, tr.dataset.key); });
 }
 /* ── 채널 열 헤더 가로 드래그 재정렬 ── */
 function wireColDnd(){
   const g=$('#priceGrid'); if(!g)return;
-  let dragUid=null;
+  let dragUid=null, dragGrp=null;   // 같은 화면 코드 묶음(P1~P4) 안에서만 (2026-12-02 · 표는 묶음 순서로 그려서 묶음 밖으로 옮겨도 안 보임)
   const clear=()=>g.querySelectorAll('th.chdragging,th.chdragover').forEach(el=>el.classList.remove('chdragging','chdragover'));
-  g.addEventListener('dragstart',e=>{ const th=e.target.closest('th.chdrag'); if(!th)return; dragUid=th.dataset.cuid; th.classList.add('chdragging'); if(e.dataTransfer){ e.dataTransfer.effectAllowed='move'; try{ e.dataTransfer.setData('text/plain',dragUid); }catch(_){} } });
+  g.addEventListener('dragstart',e=>{ const th=e.target.closest('th.chdrag'); if(!th)return; dragUid=th.dataset.cuid; dragGrp=th.dataset.cgrp||''; th.classList.add('chdragging'); if(e.dataTransfer){ e.dataTransfer.effectAllowed='move'; try{ e.dataTransfer.setData('text/plain',dragUid); }catch(_){} } });
   g.addEventListener('dragend',()=>{ dragUid=null; clear(); });
-  g.addEventListener('dragover',e=>{ if(!dragUid)return; const th=e.target.closest('th.chdrag'); if(!th)return; e.preventDefault(); g.querySelectorAll('th.chdragover').forEach(el=>el.classList.remove('chdragover')); if(th.dataset.cuid!==dragUid)th.classList.add('chdragover'); });
-  g.addEventListener('drop',e=>{ if(!dragUid)return; const th=e.target.closest('th.chdrag'); const from=dragUid; dragUid=null; clear(); if(!th)return; e.preventDefault(); if(th.dataset.cuid!==from) reorderChan(from, th.dataset.cuid); });
+  g.addEventListener('dragover',e=>{ if(!dragUid)return; const th=e.target.closest('th.chdrag'); if(!th||(th.dataset.cgrp||'')!==dragGrp)return; e.preventDefault(); g.querySelectorAll('th.chdragover').forEach(el=>el.classList.remove('chdragover')); if(th.dataset.cuid!==dragUid)th.classList.add('chdragover'); });
+  g.addEventListener('drop',e=>{ if(!dragUid)return; const th=e.target.closest('th.chdrag'); const from=dragUid; dragUid=null; clear(); if(!th||(th.dataset.cgrp||'')!==dragGrp)return; e.preventDefault(); if(th.dataset.cuid!==from) reorderChan(from, th.dataset.cuid); });
 }
 function wireImportModal(){
   const on=(id,ev,fn)=>{ const el=$('#'+id); if(el)el.addEventListener(ev,fn); };
@@ -12270,9 +12348,10 @@ function submitChannel(){
   alert(`✅ [${code}] ${name} 채널 등록 완료\n· 판매가 규칙: ${ruleTxt}\n· 가격정책표에 열이 ${$('#ncCol2')?'표시됩니다':''}\n· 모든 계정(팀원·부마스터 포함)에서 보입니다\n\n이제 '🖨 단가표 PDF'로 이 채널 공급가표를 뽑을 수 있습니다.`);
 }
 /* ══════════ 단가표 PDF (순번·상품명·규격·공급가·판매가) ══════════ */
-function psOrderedProducts(){
+function psOrderedProducts(){   // 가격정책표와 같은 순서 = 분류 묶음 순서 → 줄 순서 (2026-12-02 · 단가표 엑셀·PDF·팀원 링크·CSV 공통)
   ensurePorder();
-  return P.filter(p=>!isDeletedProd(p)).sort((a,b)=>(porderIdx(pKey(a))-porderIdx(pKey(b)))||((a.seq??a.id??0)-(b.seq??b.id??0)));
+  const ord=P.filter(p=>!isDeletedProd(p)).sort((a,b)=>(porderIdx(pKey(a))-porderIdx(pKey(b)))||((a.seq??a.id??0)-(b.seq??b.id??0)));
+  return ord.slice().sort(pcatComparator(ord));
 }
 /* 단가표에 넣을 제품 고르기 (2026-11-23 송희님) — 화면에만 있는 체크(PS_CHK, 저장 안 함) · 브랜드 · 범위 · 상태
    · 화면에 보이는 제품 = 가격정책표 지금 브랜드(창에서 고른 값)·분류·상태 탭·검색어 그대로
@@ -12562,6 +12641,7 @@ async function loadVendorConfig(){
   try{ const d=await pmGet('crm-map'); if(d.exists&&d.data().map) CRMMAP=d.data().map; }catch(e){ console.warn('[crm-map] 로드 실패', e.code||e); }
   try{ const d=await pmGet('channel-markup'); if(d.exists){ if(d.data().coeff)VCOEFF=d.data().coeff; if(typeof d.data().auto==='boolean')VAUTO=d.data().auto; if(typeof d.data().est==='boolean')VEST=d.data().est; if(typeof d.data().ladBase==='number'&&d.data().ladBase>0&&d.data().ladBase<1)LAD_BASE=d.data().ladBase; } }catch(e){ console.warn('[channel-markup] 로드 실패', e.code||e); }
   try{ const d=await pmGet('cat-config'); if(d.exists&&Array.isArray(d.data().list)) CATCFG=d.data().list.map(c=>({key:c.key,name:c.name||c.key,l1:c.l1||'',l2:c.l2||''})); }catch(e){ console.warn('[cat-config] 로드 실패', e.code||e); }
+  await loadPcatOrder();   // 분류 묶음 순서 (2026-12-02 송희님 10-3 · 없으면 카탈로그 기본 순서)
   try{ const d=await pmGet('prod-order'); if(d.exists&&Array.isArray(d.data().list)) PORDER=d.data().list; }catch(e){ console.warn('[prod-order] 로드 실패', e.code||e); }
   try{ const d=await pmGet('chan-order'); if(d.exists&&Array.isArray(d.data().list)) CHORD=d.data().list; }catch(e){ console.warn('[chan-order] 로드 실패', e.code||e); }
   try{ const d=await pmGet('custom-channels');
@@ -12805,8 +12885,7 @@ function shareSnapshot(){
   const channels=[{uid:VBASE_COL, code:'', name:'업체단가', vat:VBASE_VAT, brands:nonGh, kind:'vbase'},
     ...chs.map(c=>({uid:c.uid, code:chCode(c), name:chDisp(c), vat:chVat(c), brands:c.uid===rUid?BRAND_LIST.slice():chBrands(c), kind:'ch'}))];
   const list=psOrderedProducts().filter(p=>pstatus(p)==='출시');   // 판매중만
-  const g1={}, g2={}; list.forEach((p,i)=>{ const c=pcat(p); if(!(c.l1 in g1)) g1[c.l1]=i; const k=c.l1+'\u0001'+c.l2; if(!(k in g2)) g2[k]=i; });   // 가격정책표와 같은 묶음 순서
-  const sorted=list.map((p,i)=>({p,i})).sort((a,b)=>{ const A=pcat(a.p), B=pcat(b.p); return (g1[A.l1]-g1[B.l1])||(g2[A.l1+'\u0001'+A.l2]-g2[B.l1+'\u0001'+B.l2])||(a.i-b.i); }).map(x=>x.p);
+  const sorted=list;   // psOrderedProducts 가 이미 가격정책표와 같은 묶음 순서 (분류 순서 · 2026-12-02)
   const products=sorted.map(p=>{ const c=pcat(p), pr={}, pkg=isPackage(p);
     const vb=pkg?pkgVbase(p):effVbase(pKey(p)); if(vb!=null&&isFinite(vb)&&!pbrand(p).every(b=>b==='GROHOME')) pr[VBASE_COL]=Math.round(vb);
     chs.forEach(ch=>{ const v=effPrice(p,ch.uid); if(v!=null&&isFinite(v)) pr[ch.uid]=Math.round(v); });

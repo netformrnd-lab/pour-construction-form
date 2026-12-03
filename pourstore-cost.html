@@ -1794,7 +1794,7 @@ function Main({ user, role }) {
 const REFL_TXT = { none: ["", "가격표 연결 안 됨"], gone: ["", "가격표에 없음"], set: ["", "세트"], nocost: ["tag chk", "가격표 원가 없음"], same: ["tag has", "가격표와 같음"], diff: ["tag diff", "반영 전"] };
 const reflTag = (i) => { if (i.need && i.refl !== "none") return ""; const [cl, t] = REFL_TXT[i.refl] || ["", ""]; return cl ? html`<span class=${cl}>${t}${i.refl === "diff" ? ` · 가격표 ${won(i.pt)}` : ""}</span>` : t; };
 const stTag2 = (st) => html`<span class=${"tag " + (st === "확정" ? "ok" : "tmp")}>${st}</span>`;
-const valCell = (i) => (i.vu ? html`<span class=${i.val === "over" ? "v-over" : i.val === "soon" ? "v-soon" : ""}>${dTxt(i.vu)}${i.val === "over" ? " 지남" : i.val === "soon" ? " 곧" : ""}</span>` : html`<span class="dim">—</span>`);
+const valCell = (i) => (i.vu ? html`<span class=${i.val === "over" ? "v-over" : i.val === "soon" ? "v-soon" : ""}>${dTxt(i.vu)}${i.val === "over" ? " 지남" : i.val === "soon" ? " 곧" : ""}</span>` : "");   // 빈 칸 = 비워 둠 (2026-12-03 송희님)
 const lastTxt = (h) => (h ? `${who(h.by)} ${whenTxt(h.at)} · ${h.what}${h.why ? ` (이유: ${h.why})` : ""}` : "—");
 const rateCls = (m) => (!m ? "dim" : m.rate < 0 ? "minusR" : "");
 // 가격정책표와 같은 표: 브랜드(진초록 줄) › 생산 방식(초록 줄) · 정렬을 바꾸면 묶음 없이
@@ -1809,14 +1809,14 @@ function GridTable({ items, open, grouped, seeNames }) {
     }
     rows.push(html`<tr key=${i.c.id} class="go" onClick=${() => open(i.c.id)}>
       <td class="stk" style=${{ minWidth: 190 }}><div style=${{ display: "flex", gap: 8, alignItems: "center" }}><${ImgSlot} src=${i.c.img} orig=${i.c.imgOrig} ro=${true} size=${30} title=${i.c.item} /><div style=${{ minWidth: 0 }}><div class="pname">${i.c.item || "(품목 없음)"}</div><div class="pspec">${[i.c.spec, i.c.round, !grouped ? i.c.brand : "", i.mfg].filter(Boolean).join(" · ")} ${i.need ? html`<span class="tag need">분해 필요</span>` : ""}${i.nt ? html` <span class="tag nt">노션</span>` : ""}${i.ndel ? html` <span class="tag ndel">노션 삭제 ${i.ndel}</span>` : ""}${i.samples ? html` <span class="tag need">샘플 ${i.samples}</span>` : ""}${i.xcc.map((k) => html` <span key=${k} class="tag xc" title="수출 판매 국가">${k}</span>`)}</div></div></div></td>
-      <td class="nw hm">${C.methodName(i.c.method) || html`<span class="dim">미정</span>`}</td>
-      <td class="nw hm">${i.c.origin || html`<span class="dim">—</span>`}</td>
-      <td class="num"><b>${W(i.x.unit)}</b><div class="sub">${reflTag(i)}</div></td>
+      <td class="nw hm">${C.methodName(i.c.method) || ""}</td>
+      <td class="nw hm">${i.c.origin || ""}</td>
+      <td class="num"><b>${i.x.unit == null || i.x.unit === "" || !isFinite(i.x.unit) ? "" : W(i.x.unit)}</b><div class="sub">${reflTag(i)}</div></td>
       <td class="nw">${stTag2(i.st)}${i.chk ? html` <span class="tag chk">확인 ${i.chk}</span>` : ""}</td>
       <td class="nw">${valCell(i)}</td>
-      <td class="nw">${i.sch ? html`<span class=${i.sch.est ? "dim" : ""} style=${i.sch.est ? null : { fontWeight: 700 }}>${dW(i.sch.ready)}</span><div class="sub">${i.sch.left}영업일 · 병목 ${bottleTxt(i.sch) || "—"}${i.sch.est ? " · 예상" : ""}</div>` : html`<span class="dim">—</span>`}</td>
-      <td class="nw">${i.multi ? html`<span>비교 ${i.multi}줄</span>` : html`<span class="dim">—</span>`}</td>
-      <td class="nw">${seeNames ? (i.files ? html`<span title="견적서">📎 ${i.files}</span>` : html`<span class="dim">—</span>`) : html`<span class="dim" title="견적서는 마스터·경영 열람만">—</span>`}</td></tr>`);
+      <td class="nw">${i.sch ? html`<span class=${i.sch.est ? "dim" : ""} style=${i.sch.est ? null : { fontWeight: 700 }}>${dW(i.sch.ready)}</span><div class="sub">${i.sch.left}영업일${bottleTxt(i.sch) ? " · 병목 " + bottleTxt(i.sch) : ""}${i.sch.est ? " · 예상" : ""}</div>` : ""}</td>
+      <td class="nw">${i.multi ? html`<span>비교 ${i.multi}줄</span>` : ""}</td>
+      <td class="nw" title=${seeNames ? null : "견적서는 마스터·경영 열람만"}>${seeNames && i.files ? html`<span title="견적서">📎 ${i.files}</span>` : ""}</td></tr>`);   /* 목록 빈 칸 = 비워 둠 (2026-12-03 송희님 '공란은 비워둬' · 예전 '—'·'미정') */
   });
   return html`<div class="gridwrap"><table class="grid lst" style=${{ minWidth: 1000 }}><thead><tr>
     <th class="stk">품목 · 규격</th><th class="hm">생산 방식</th><th class="hm">국내/수입</th><th class="num">완제품 원가</th><th>확정/임시</th><th>견적 유효기간</th><th>상차 가능일</th><th>업체</th><th>견적서</th></tr></thead>

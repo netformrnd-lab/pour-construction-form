@@ -2070,6 +2070,38 @@ table.pm-tbl .pm-src{font-size:10.5px;font-weight:400;color:#8A94A0}   /* (분�
 .bcdlg-img{display:flex;justify-content:center;min-height:10px}.bcdlg-img svg{width:280px;max-width:100%;height:auto;border:1px solid #F3F4F6}
 .bcdlg-btns{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.bcdlg-note{font-size:11.5px;color:#6B7280;line-height:1.5}
 @media (max-width:480px){.bcdlg-row{flex-direction:column}}
+/* 유통기한·로트 · 제조사 CS (2026-12-03) */
+.pm-shf{border-top:1px dashed #D5D9DE;padding-top:8px;display:flex;flex-direction:column;gap:6px}.pm-shf-h{font-size:12.5px;line-height:1.5}.pm-shf-h .dim,.pm-lot .dim,.pm-csb .dim{color:#9CA3AF;font-weight:400}
+.pm-grid.pm-grid2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.pm-lotdlg{width:1240px;max-width:96vw}.pm-csdlg{width:560px}.pm-csdlg textarea{font:inherit;font-weight:500;font-size:14px;padding:7px 9px;border:1px solid #D1D5DB;border-radius:7px;resize:vertical}
+.pm-lotw{overflow-x:auto;max-width:100%;-webkit-overflow-scrolling:touch}
+table.pm-lot{width:100%;border-collapse:collapse;font-size:12.5px}table.pm-lot.ed{min-width:900px}
+table.pm-lot th{background:#14532D;color:#fff;font-weight:700;padding:6px 8px;text-align:left;white-space:nowrap}table.pm-lot th .dim{color:#BBE5C8}
+table.pm-lot td{padding:5px 6px;border-bottom:1px solid #EEF0F2;vertical-align:middle}table.pm-lot .num{text-align:right}
+table.pm-lot input{font:inherit;font-size:13px;padding:5px 7px;border:1px solid #D1D5DB;border-radius:6px;width:100%;min-width:0;box-sizing:border-box}
+table.pm-lot input.lt-qty{width:86px;text-align:right}table.pm-lot input.lt-m{width:70px;text-align:right}table.pm-lot input.lt-memo{min-width:110px}table.pm-lot input.lt-sup{min-width:110px}table.pm-lot input[type=date]{width:132px}
+table.pm-lot td.xr,table.pm-lot td.xd{white-space:nowrap;font-variant-numeric:tabular-nums}table.pm-lot td.xl{white-space:nowrap}
+table.pm-lot td.xl.bad{color:#C62828;font-weight:700}table.pm-lot td.xl.warn{color:#B45309;font-weight:700}
+table.pm-lot tr.off td{color:#9CA3AF;background:#F8FAFC}table.pm-lot tr.off input{background:#F3F4F6;color:#9CA3AF;text-decoration:line-through}
+table.pm-lot .lt-off{white-space:nowrap}table.pm-lot tr.bad td{background:#FEF2F2}table.pm-lot tr.lt-sep td{background:#F1F5F9;color:#475569;font-size:12px;font-weight:600}
+table.pm-lot tr.pm-xrow,table.pm-lot tr.cs-row{cursor:pointer}table.pm-lot tr.pm-xrow:hover td,table.pm-lot tr.cs-row:hover td{background:#F3FAF5}
+table.pm-lot td.cs-t{white-space:pre-wrap;min-width:240px;max-width:520px}table.cs-tbl .cs-fb{padding:1px 6px;margin-right:3px}
+.cs-k{display:inline-block;padding:1px 7px;border-radius:999px;font-size:11.5px;font-weight:700;background:#E5E7EB;color:#374151}.cs-k.cs-1{background:#FEE2E2;color:#B91C1C}.cs-k.cs-2{background:#DCFCE7;color:#166534}.cs-k.cs-3{background:#DBEAFE;color:#1D4ED8}.cs-k.cs-0{background:#FEF3C7;color:#92400E}
+.pm-csb{border-top:1px dashed #D5D9DE;padding-top:8px;display:flex;flex-direction:column;gap:6px}.pm-csl{margin:0;padding-left:18px;font-size:12.5px;line-height:1.6}
+.vd-cs{grid-column:1/-1;font-size:12.5px}.vd-cs ul{margin:4px 0 6px;padding-left:18px}.tag.cs{background:#FEF3C7;color:#92400E}
+#exManual .pm-xpanel{margin-bottom:12px}
+@media (max-width:640px){
+  .pm-lotdlg,.pm-csdlg{width:100%}
+  table.pm-lot,table.pm-lot.ed{min-width:0}table.pm-lot thead{display:none}
+  table.pm-lot tbody tr{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;padding:10px 4px;border-bottom:1px solid #E5E7EB}
+  table.pm-lot td{display:block;border:0;padding:0;white-space:normal;max-width:none;min-width:0}
+  table.pm-lot td[data-lb]::before{content:attr(data-lb);display:block;font-size:11px;color:#6B7280;font-weight:700;margin-bottom:2px}
+  table.pm-lot td[data-lb]:empty{display:none}
+  table.pm-lot td.nm,table.pm-lot td.act,table.pm-lot td.cs-t,table.pm-lot tr.lt-sep td,table.pm-lot td[colspan]{grid-column:1/-1}
+  table.pm-lot tr.lt-sep{padding:8px 6px;background:#F1F5F9}
+  table.pm-lot input,table.pm-lot input[type=date],table.pm-lot input.lt-qty,table.pm-lot input.lt-m{width:100%;font-size:16px;text-align:left}
+  .pm-csdlg textarea,.pm-csdlg select{font-size:16px}
+}
 </style>
 <!-- Firebase 10.12.0 compat (Analytics 제외) -->
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
@@ -2525,6 +2557,7 @@ table.pm-tbl .pm-src{font-size:10.5px;font-weight:400;color:#8A94A0}   /* (분�
         <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;align-items:center"><button class="tbtn primary" id="exPasteSave">공용 DB에 저장</button><span class="footnote" id="exPasteMsg" style="margin:0"></span></div>
         <p class="footnote">· 엑셀에서 제목줄까지 그대로 복사해 붙이면 '유통기한·상품코드·상품명·수량' 칸을 찾아 읽습니다. 제목줄이 없으면 그 순서로 읽습니다.<br>· 상품코드(3PL)는 [🏷 자체상품코드]의 3PL 코드와 맞춰 제품에 연결합니다. 그로홈 재고는 그로홈 대시보드에서 올리면 자동으로 들어옵니다.</p>
       </div></div>
+      <div id="exManual"></div>
       <div id="exBody"></div>
     </div>
   </section>
@@ -2716,13 +2749,15 @@ table.pm-tbl .pm-src{font-size:10.5px;font-weight:400;color:#8A94A0}   /* (분�
       <span class="ttl">상품 마스터</span>
       <span id="pmFilters" class="pm-filters"></span>
       <span class="sp"></span>
-      <button class="tbtn primary" id="pmXl" title="① 작성 기준 · ② 상품 마스터 · ③ 개당 원가 한눈에 · ④ 개당 원가 분해 · ⑤ 공급사별 보기 · ⑥ 항목별 관리 현황">⤓ 상품 마스터 엑셀 받기</button>
+      <button class="tbtn primary" id="pmXl" title="① 작성 기준 · ② 상품 마스터 · ③ 개당 원가 한눈에 · ④ 개당 원가 분해 · ⑤ 공급사별 보기 · ⑥ 항목별 관리 현황 · ⑦ 로트·유통기한">⤓ 상품 마스터 엑셀 받기</button>
       <span class="pm-edit-only" style="display:none"><button class="tbtn" id="pmTpl" title="규격·중량을 엑셀로 한꺼번에 넣는 양식">규격·중량 양식 받기</button><label class="tbtn" for="pmUp" title="양식에 넣은 규격·중량 올리기 (미리 보고 넣음)">규격·중량 엑셀 올리기</label><input type="file" id="pmUp" accept=".xlsx,.xls,.csv" hidden></span>
-      <button class="tbtn" id="pmReload" title="분해원가·규격·중량 다시 읽기">↻</button>
+      <button class="tbtn" id="pmLotAll" title="상품 마스터에서 넣은 로트 전부 — 실 기준 만료 가까운 순 (재고·유통기한 화면)">🗓 로트 한눈에</button>
+      <button class="tbtn" id="pmReload" title="분해원가·규격·중량·유통기한 다시 읽기">↻</button>
     </div>
     <div class="pm-sumrow"><div id="pmSum" class="pm-sum"></div><span id="pmMeta" class="pm-meta"></span></div>
     <div class="sheet-pad pm-pad"><div id="pmBody"></div>
-      <p class="footnote">· 한 줄 = 가격정책표 제품 1개(세트 포함 · 휴지통 제외) · 개당 원가 = 분해원가 카드의 구성요소 개당 금액 합(적용 업체 · 부가세 별도) — 분해 전 = 가격정책표 매입원가 · 세트 = 구성 단품 × 수량 합
+      <p class="footnote">· 한 줄 = 가격정책표 제품 1개(세트 포함 · 휴지통 제외) · 개당 원가 = 분해원가 카드의 구성요소 개당 금액 합(적용 업체) — 분해 전 = 가격정책표 매입원가 · 세트 = 구성 단품 × 수량 합 · <b>(V-) = 부가세 별도</b>(원가 칸은 모두 V-) · 수량 필요 = 분해원가 카드에 생산 수량이 비어 개당 금액이 0
+        <br>· 유통기한 = 📐(표시 유통/사용기간 · 실 유통기한(제조사 권장) · 메모) · 🗓 = 로트(제조일자·수량·입고일·이 로트 개월·메모 → 만료일 자동 · 공급처는 마스터만) · [🗓 로트 한눈에] = 재고·유통기한 화면
         <br>· 빈칸 = 값이 아직 없음(칸에 마우스를 올리면 '입력 전'·'해당 없음'·'기준 없음' 뜻이 보여요) · <i class="pm-dot" style="position:static;display:inline-block;margin:0 3px 0 0"></i>주황 점 = 확인 필요(점에 마우스 = 이유) · 엑셀(제출용)엔 이 말들이 글자로 그대로 들어가요
         <br>· <span style="color:#8A94A0">(분해원가)</span> = 가격정책표의 제조사·공급처가 비어 있어 분해원가 카드(완제품 제조사 → OEM 단가·내용물·충전 줄 / 완제품·완제품 매입 줄의 적용 업체)에서 가져와 보여 준 값 — 저장은 안 해요
         <br>· 규격·중량은 [규격·중량]이나 엑셀로 넣어요(마스터·부마스터) — 지우면 빈 값이 되고 전 값은 기록에 남아요</p></div>
@@ -2739,6 +2774,18 @@ table.pm-tbl .pm-src{font-size:10.5px;font-weight:400;color:#8A94A0}   /* (분�
     <div class="sheet-pad pm-pad"><div id="vdBody"></div>
       <p class="footnote">· 공급사 = 가격정책표 공급처·제조사 + 분해원가 업체(업체별 단가 줄) + 노션 공급사 · 법인 표기((주)·㈜·주식회사·Co., Ltd.·(Alibaba))를 빼고 같은 이름이면 한 줄 · 줄을 누르면 제품·견적 목록
         <br>· 실제 이름 = 마스터 · 부마스터 = 가칭 · 마스터는 펼친 칸에서 [같은 업체로 묶기]·[묶음 풀기](기록 남음 · 데이터는 그대로)</p></div>
+  </section>
+  <section class="sheet" id="sh-cs">
+    <div class="toolrow pm-tools">
+      <span class="ttl">CS 이력</span>
+      <span id="csFilters" class="pm-filters"></span>
+      <span class="sp"></span>
+      <button class="tbtn primary" id="csNew">＋ CS 적기</button><button class="tbtn" id="csReload" title="다시 읽기">↻</button>
+    </div>
+    <div class="pm-sumrow"><span id="csMeta" class="pm-meta"></span></div>
+    <div class="sheet-pad pm-pad"><div id="csBody"></div>
+      <p class="footnote">· 제조사·공급사와 주고받은 문의·불량·답변·테스트 기록 · 업체별로 묶고 최근 날짜가 위 · 줄을 누르면 고치기(전 내용은 기록에 남음) · 지우기 없음(숨기기만)
+        <br>· 대외비: 마스터·경영 열람만 봐요(분해원가 카드에도 보임) — 부마스터·팀원·팀원 링크·팀원 엑셀엔 안 들어가요 · 첨부 = 견적서와 같은 파일 보관(PDF·이미지 · 20MB까지)</p></div>
   </section>
   <section class="sheet" id="sh-reg">
     <div class="toolrow">
@@ -3020,6 +3067,7 @@ table.pm-tbl .pm-src{font-size:10.5px;font-weight:400;color:#8A94A0}   /* (분�
   <button class="stab" data-grp="prod" data-sh="sh-master"><span class="dot"></span>상품 마스터</button>
   <button class="stab" data-grp="prod" data-sh="sh-reg"><span class="dot"></span>제조사</button>
   <button class="stab" data-grp="prod" data-sh="sh-vendors"><span class="dot"></span>공급사 한눈에</button>
+  <button class="stab" data-grp="prod" data-sh="sh-cs"><span class="dot"></span>CS 이력</button>
   <button class="stab" data-grp="prod" data-sh="sh-cost"><span class="dot"></span>분해원가</button>
   <button class="stab" data-grp="sales" data-sh="sh-sales"><span class="dot"></span>매출</button>
   <button class="stab" data-grp="sales" data-sh="sh-expiry"><span class="dot"></span>재고·유통기한</button>
@@ -3630,6 +3678,8 @@ table.pm-tbl .pm-src{font-size:10.5px;font-weight:400;color:#8A94A0}   /* (분�
     const n = live.length, ok = live.filter(([, x]) => x.st === "확정").length;
     return { qty, rows, unit, leftSum, first, firstAmt, byKind, n, ok, okRatio: n ? ok / n : null, frag: fragNeed(c && c.frag) };
   }
+  // 생산 수량이 비었거나 0 인데 줄이 있는 카드 → 개당 금액이 모두 0 (엑셀 v7 식 그대로) — 화면·엑셀은 '0원' 대신 '수량 필요' (2026-12-03 송희님 12-c)
+  const qtyNeed = (c) => !!c && !(num(c.qty) > 0) && ((c.rows || []).some((r) => !rowEmpty(r)));
   // ── 업체 여러 곳 (2026-11-25 송희님): 줄마다 A(주)·B(서브)·C… · 완제품 원가는 '적용' 업체 하나로 ──
   //  줄의 단가·부가세·통화·MOQ·출처·가칭 = 적용 업체 값(거울) → 위 계산·엑셀 식은 그대로
   const VF = ["price", "vat", "cur", "moq", "lead", "qd", "vu", "memo"];
@@ -3714,7 +3764,7 @@ table.pm-tbl .pm-src{font-size:10.5px;font-weight:400;color:#8A94A0}   /* (분�
     const x = cardCalc(c), r2 = (v) => (v == null ? null : Math.round(v * 100) / 100);
     const ap = c.applied && c.applied.v != null && c.applied.v !== "" ? +c.applied.v : null;
     return { k: c.prodKey || "", b: c.brand || "", i: c.item || "", s: c.spec || "", r: c.round || "", unit: r2(x.unit), first: r2(x.first), need: !!c.need, inc: c.include !== false, at: c.updatedAt || c.createdAt || "",
-      m: c.method || "", o: c.origin || "", st: cardStatus(c), ap, vu: validFirst(c), kc: (() => { const k = classSums(c, x); return [r2(k.p), r2(k.s), r2(k.l)]; })() };   // kc = [상품, 부자재, 물류·통관·1회] (2026-12-01)
+      m: c.method || "", o: c.origin || "", st: cardStatus(c), ap, vu: validFirst(c), kc: (() => { const k = classSums(c, x); return [r2(k.p), r2(k.s), r2(k.l)]; })(), ...(qtyNeed(c) ? { qn: true } : {}) };   // qn = 생산 수량 필요   // kc = [상품, 부자재, 물류·통관·1회] (2026-12-01)
   }
   // 한 제품에 카드가 여럿이면(1차·2차…) 차수가 높은 것 → 최근 것
   function pickForProduct(map, key) {
@@ -3867,7 +3917,7 @@ table.pm-tbl .pm-src{font-size:10.5px;font-weight:400;color:#8A94A0}   /* (분�
   }
 
   // 바뀐 것 한 줄 (이력용 — 실제 업체 이름은 넣지 않음, 가칭만)
-  const F_LB = { brand: "브랜드", round: "차수", item: "품목", spec: "규격", method: "생산 방식", origin: "국내·수입", scope: "완제품 범위", qty: "생산 수량", validUntil: "견적 유효기간", include: "합계 포함", prodKey: "가격정책표 연결", need: "분해 필요", mfgAlias: "완제품 제조사" };
+  const F_LB = { brand: "브랜드", round: "차수", item: "품목", spec: "규격", method: "생산 방식", origin: "국내·수입", scope: "완제품 범위", qty: "생산 수량", validUntil: "견적 유효기간", include: "합계 포함", prodKey: "가격정책표 연결", need: "분해 필요", mfgAlias: "완제품 제조사", shelfD: "표시 유통/사용기간(개월)", shelfR: "실 유통기한(개월)", shelfMemo: "유통기한 메모/근거" };
   const R_LB = { kind: "구분", name: "구성요소", use: "쓰임", supAlias: "공급처", inMfg: "제조 단가 포함", price: "견적 단가", cur: "통화", vat: "부가세", per: "개당/1회", usage: "사용량", moq: "MOQ", src: "출처", st: "상태" };
   const V_LB = { alias: "이름", price: "단가", vat: "부가세", cur: "통화", moq: "MOQ", lead: "리드타임", ship: "해상·통관", qd: "견적일", vu: "유효기간", memo: "메모" };
   const show = (v) => (v === true ? "포함" : v === false ? "제외" : v === "" || v == null ? "빈칸" : typeof v === "number" ? v.toLocaleString("ko-KR") : String(v));
@@ -4044,7 +4094,7 @@ table.pm-tbl .pm-src{font-size:10.5px;font-weight:400;color:#8A94A0}   /* (분�
     const rate = (1 - d) - (1 + v) * ((z(o.cost) + L) / P + (1 - d) * f), amt = (P * rate) / (1 + v);
     return { P, rate, amt, amtLocal: amt / fx, noShip: !(z(o.ship) > 0) };
   }
-  G.PCC = { KINDS, METHODS, ORIGINS, CURS, methodName, VATS, ROW_ST, BADGE, SALE_CH, SALE_MARGINS, LOGI, num, z, has, ceil100, normBrand, vatOf, perOf, inMfgOf, kindOf, rowStatus, rowEmpty, rowCalc, fragNeed, cardCalc, qtyCompare,
+  G.PCC = { KINDS, METHODS, ORIGINS, CURS, methodName, VATS, ROW_ST, BADGE, SALE_CH, SALE_MARGINS, LOGI, num, z, has, ceil100, normBrand, vatOf, perOf, inMfgOf, kindOf, rowStatus, rowEmpty, rowCalc, fragNeed, cardCalc, qtyNeed, qtyCompare,
     EXPORT_CC, INCOTERMS, EXP_STEP_TPL, T3_TPL, exportOf, exportRows, exportCard, exportMargin,
     HOLIDAYS_KR, CERT_OPTS, STEP_TPL, SCHED_DEF, PROD_KINDS, NONMAT_KINDS, leadDays, bdCal, schedSteps, schedule, swapDays,
     VF, vRole, nextVid, vendorsOf, selOf, withVendor, syncRow, vendorPriced, vendorCompare, cheapestCard, cardStatus, validFirst, templateRows,
@@ -5776,6 +5826,7 @@ function costSrcTag(p){
   if(!COSTIDX) return '';
   const s=COSTIDX[pKey(p)], c=effCost(p), href=`pourstore-cost.html${s?'#card='+encodeURIComponent(s.id):''}`, dc=` data-costcard="${s?esc(s.id):''}"`;
   const kc=s&&Array.isArray(s.kc)?`1개당 ${won(s.unit)}원 = 상품 ${won(s.kc[0])} · 부자재 ${won(s.kc[1])} · 물류·1회 ${won(s.kc[2])}`:`1개당 ${s?won(s.unit):'—'}원 (상품·부자재·물류 나눔은 분해원가 화면을 한 번 열면 보여요)`;   // 2026-12-01 '개당 원가가 바로 보이게'
+  if(s&&!s.need&&s.qn) return `<a class="mrate csrc pre"${dc} href="${href}" target="_blank" rel="noopener" title="분해원가 카드에 생산 수량이 비어 1개당 원가가 0 — 생산 수량을 넣으면 계산돼요 · 눌러서 분해원가 열기">분해 ✓ · 수량 필요</a>`;   // 2026-12-03 12-c
   if(s&&!s.need&&s.ap!=null&&c!=null&&Math.round(+s.ap)===Math.round(c))
     return `<a class="mrate csrc"${dc} href="${href}" target="_blank" rel="noopener" title="${esc(kc)}
 분해원가에서 반영한 완제품 원가 (${esc(METHOD_SHORT[s.m]||'분해')}) · 눌러서 분해원가 열기">분해 ✓</a>`;
@@ -5787,6 +5838,7 @@ function costSrcText(p){   // 글자만 (줄 정보·산식 칸)
   if(!COSTIDX) return ''; const s=COSTIDX[pKey(p)], c=effCost(p);
   const kc=s&&Array.isArray(s.kc)?` · 상품 ${won(s.kc[0])} · 부자재 ${won(s.kc[1])} · 물류·1회 ${won(s.kc[2])}`:'';
   if(s&&!s.need&&s.ap!=null&&c!=null&&Math.round(+s.ap)===Math.round(c)) return `· 분해원가 반영 (${METHOD_SHORT[s.m]||'분해'})${kc}`;
+  if(s&&!s.need&&s.qn) return '· 분해원가 수량 필요 (생산 수량을 넣으면 계산)';
   if(s&&!s.need) return `· 분해원가 ${won(s.unit)} · 반영 전${kc}`;
   return '· 분해 전 (매입원가 그대로)';
 }
@@ -7388,7 +7440,7 @@ const TEAM_TABS=['sh-tprice','sh-access'];   // 실제 팀원 로그인: 팀용 
 function tabHidden(b){
   if(TEAM_MODE) return !TEAM_TABS.includes(b.dataset.sh);
   if(b.dataset.sh==='sh-tprice') return true;
-  if((b.dataset.sh==='sh-match'||b.dataset.sh==='sh-items'||b.dataset.sh==='sh-reg') && !secAllowed) return true;   // 보안탭(매칭·온라인 상품·제조사): 마스터만
+  if((b.dataset.sh==='sh-match'||b.dataset.sh==='sh-items'||b.dataset.sh==='sh-reg'||b.dataset.sh==='sh-cs') && !secAllowed) return true;   // 보안탭(매칭·온라인 상품·제조사): 마스터만
   if(b.dataset.sh==='sh-launch') return true;   // 검토 화면은 가격정책표 준비중 탭 [이어서 검토]로만 들어감
   if(!costAllowed && !GEN_TABS.includes(b.dataset.sh)) return true;  // 원가 미열람 → 판매가·계정만
   return false;
@@ -7472,7 +7524,7 @@ async function copyCatalogTSV(){
    권한은 탭 단위(tabHidden)로 걸리고, 보이는 탭이 하나도 없으면 메뉴 항목도 숨는다. */
 const MENU=[
   {g:'price',ic:'💰',lb:'가격',items:[{lb:'단가표',tabs:['sh-tprice']},{lb:'가격정책표',tabs:['sh-price','sh-dash']}]},
-  {g:'prod',ic:'📦',lb:'제품',items:[{lb:'상품 마스터',tabs:['sh-master']},{lb:'제조사',tabs:['sh-reg','sh-vendors']},{lb:'분해원가',tabs:['sh-cost']}]},   // 상품 마스터·공급사 한눈에 = 2026-12-01   // 분해원가 = 같은 틀 안(2026-11-25 · 예전 '↗ 새 창' 없앰)   // 출시 관리 → 가격정책표 상태 탭(2026-11-03) · 제조사 = 마스터 전용
+  {g:'prod',ic:'📦',lb:'제품',items:[{lb:'상품 마스터',tabs:['sh-master']},{lb:'제조사',tabs:['sh-reg','sh-vendors','sh-cs']},{lb:'분해원가',tabs:['sh-cost']}]},   // 상품 마스터·공급사 한눈에 = 2026-12-01   // 분해원가 = 같은 틀 안(2026-11-25 · 예전 '↗ 새 창' 없앰)   // 출시 관리 → 가격정책표 상태 탭(2026-11-03) · 제조사 = 마스터 전용
   {g:'sales',ic:'📈',lb:'판매',hide:1,items:[{lb:'매출',tabs:['sh-sales']},{lb:'재고·유통기한',tabs:['sh-expiry']},{lb:'손익',tabs:['sh-pl','sh-fixed']}]},
   {g:'mkt',ic:'📣',lb:'마케팅',hide:1,items:[{lb:'프로모션',tabs:['sh-mktpromo','sh-promo']},{lb:'링크',tabs:['sh-mktlink','sh-mkt']},{lb:'공동구매',tabs:['sh-gb']}]},
   {g:'set',ic:'⚙',lb:'설정',items:[{lb:'채널·브랜드',tabs:['sh-chman']},{lb:'계정',tabs:['sh-access']},{lb:'CRM 연동',tabs:['sh-inbound'],hide:1},{lb:'매칭',tabs:['sh-match'],hide:1},{lb:'온라인 상품',tabs:['sh-items'],hide:1},{lb:'MOQ 구간',tabs:['sh-moq'],hide:1},{lb:'데이터·휴지통',tabs:['sh-data']}]}
@@ -7612,6 +7664,7 @@ function gotoTab(sh){
   if(sh==='sh-cost') costFrameShow();
   if(sh==='sh-master' && typeof renderMaster==='function') renderMaster();     // 상품 마스터 (2026-12-01)
   if(sh==='sh-vendors' && typeof renderVendors==='function') renderVendors();
+  if(sh==='sh-cs' && typeof renderCs==='function') renderCs();   // 제조사 CS 이력 (2026-12-03 · 마스터)
   if(sh==='sh-cost'||_ribbonCost) renderRibbon();   // 위쪽 한 줄: 분해원가 화면이면 분해원가 요약
 }
 function selectGroup(grp){
@@ -10555,7 +10608,8 @@ async function renameProduct(p, newName, newSpec){
   /* 소재(2026-12-01) · 상품 마스터 규격·중량도 새 이름으로 (옛 열쇠 칸은 옮긴 뒤 비움 · 값은 그대로) */
   const _matMv=(typeof PMAT!=='undefined')&&((oldKey in PMAT)||(oldKey in PMAT_HIST)), _matV=_matMv?PMAT[oldKey]:undefined, _matH=_matMv?PMAT_HIST[oldKey]:undefined;
   const _lgMv=(typeof PLOGI!=='undefined')&&(oldKey in PLOGI), _lgV=_lgMv?PLOGI[oldKey]:undefined;
-  if(_matMv){ move(PMAT); move(PMAT_HIST); } if(_lgMv) move(PLOGI);
+  const _shMv=(typeof PSHELF!=='undefined')&&(oldKey in PSHELF), _shV=_shMv?PSHELF[oldKey]:undefined;   // 유통기한·로트 (2026-12-03)
+  if(_matMv){ move(PMAT); move(PMAT_HIST); } if(_lgMv) move(PLOGI); if(_shMv) move(PSHELF);
   [VBASE,VRETAIL,PCOST,PSHIP,PFIX,PKGSET,PTYPE,PCAT,PDEL,DVBASE,DRETAIL,DCOST,DCOSTSRC,PBRAND,PGHLINK,PCODE,P3PL,PBARCODE].forEach(move);
   if(_oldBcSt!==undefined) move(PBCST);
   const _mfgMoved=(oldKey in MFG_MAP)||(oldKey in MFG_ALIAS); move(MFG_MAP); move(MFG_ALIAS);
@@ -10587,10 +10641,11 @@ async function renameProduct(p, newName, newSpec){
   if(_oldBcSt!==undefined){ try{ const del=firebase.firestore.FieldValue.delete();
       await db.collection('product-meta').doc('prod-barcode-st').set({map:{[oldKey]:del,[newKey]:_oldBcSt}, updatedAt:new Date().toISOString(), updatedBy:(curUser&&curUser.email)||''},{merge:true}); }
     catch(e){ console.warn('[prod-barcode-st] 이름 변경 따라 옮기기 실패', e.code||e); } }
-  if(_matMv||_lgMv){ const FV=firebase.firestore.FieldValue, at=new Date().toISOString(), by=(curUser&&curUser.email)||'';
+  if(_matMv||_lgMv||_shMv){ const FV=firebase.firestore.FieldValue, at=new Date().toISOString(), by=(curUser&&curUser.email)||'';
     if(_matMv) try{ const o={map:{[oldKey]:FV.delete()}, hist:{[oldKey]:FV.delete()}, updatedAt:at, updatedBy:by}; if(_matV!==undefined) o.map[newKey]=_matV; if(_matH!==undefined) o.hist[newKey]=_matH;
         await db.collection('product-meta').doc('prod-material').set(o,{merge:true}); }catch(e){ console.warn('[prod-material] 이름 변경 따라 옮기기 실패', e.code||e); }
-    if(_lgMv) try{ await db.collection('product-meta').doc('prod-logi').set({map:{[oldKey]:FV.delete(), [newKey]:_lgV}, updatedAt:at, updatedBy:by},{merge:true}); }catch(e){ console.warn('[prod-logi] 이름 변경 따라 옮기기 실패', e.code||e); } }
+    if(_lgMv) try{ await db.collection('product-meta').doc('prod-logi').set({map:{[oldKey]:FV.delete(), [newKey]:_lgV}, updatedAt:at, updatedBy:by},{merge:true}); }catch(e){ console.warn('[prod-logi] 이름 변경 따라 옮기기 실패', e.code||e); }
+    if(_shMv) try{ await db.collection('product-meta').doc('prod-shelf').set({map:{[oldKey]:FV.delete(), [newKey]:_shV}, updatedAt:at, updatedBy:by},{merge:true}); }catch(e){ console.warn('[prod-shelf] 이름 변경 따라 옮기기 실패', e.code||e); } }
   if(draftCount()) await saveDraft();
   if(_dCost!==undefined){ try{ const FV=firebase.firestore.FieldValue, FP=firebase.firestore.FieldPath;
       await db.collection('product-meta').doc('pricing-draft').set({cost:{[oldKey]:FV.delete(),[newKey]:_dCost}, costSrc:{[oldKey]:FV.delete(),[newKey]:_dCostSrc===undefined?FV.delete():_dCostSrc}},
@@ -14269,6 +14324,7 @@ const EX_V={ ok:['🟢 지금 속도로 소진','#E3F2E8','#0B5C30'], warn:['�
   late:['🔴 판매마감 여유 안쪽','#FEE2E2','#B91C1C'], expired:['⛔ 기한 지남','#FEE2E2','#7F1D1D'], nolink:['제품 미연결','#F3F4F6','#6B7280'], nosales:['판매량 못 불러옴','#FEF3C7','#92400E'], nodate:['기한 미등록','#F3F4F6','#6B7280'] };
 async function renderExpiry(){
   const body=$('#exBody'); if(!body) return;
+  if(typeof pmShelfPanel==='function') pmShelfPanel();   // 상품 마스터에서 직접 넣은 로트 (2026-12-03 · 3PL 데이터와 따로)
   const VIEW=!costAllowed;   // 일반 팀원: 보기만 — 원가(폐기 손실)·프로모션 설계·재고 올리기·제품 연결·기한 입력은 숨김
   if(!EX.lots && !EX.err){ body.innerHTML='<div class="panel"><div class="bd">재고·매출을 불러오는 중…</div></div>'; await exLoad(); }
   if(EX.err){ body.innerHTML=`<div class="panel"><div class="bd" style="color:var(--red)">불러오지 못했습니다: ${esc(EX.err)} <button class="tbtn" id="exRetry">다시 시도</button></div></div>`; return; }
@@ -16080,6 +16136,7 @@ auth.onAuthStateChanged(async user=>{
    · 권한(지금 규칙 그대로): 원가 칸 = 마스터·부마스터 · 제조사·공급처 실명 = 마스터 (부마스터 = 가칭 · 공급처 = 마스터 전용) · 열람·팀원 = 원가·제조사·공급처 칸 없음 */
 const PM_E={none:'기준 없음', unm:'입력 전', chk:'확인 필요', na:'해당 없음'};   // 2026-12-01 송희님 '미관리 뭐야?' → '입력 전'
 let PLOGI={}, PLOGI_OK=false, VALIAS={}, VALIAS_OK=false;
+let PSHELF={}, PSHELF_OK=false;   // 유통기한·로트 (product-meta/prod-shelf · 2026-12-03)
 const PMS={cards:null, names:null, notion:null, at:'', busy:false, err:'', f:{q:'',brand:'',st:'',type:'',basis:'',chk:false}, sort:'', kl:'', only:''};
 const PM_SALE={'출시':'판매중','출시준비':'준비중','단종':'단종','단종예정':'단종예정'};
 const pmCanEdit=()=>!TEAM_MODE && costAllowed;           // 규격·중량 고치기: 마스터·부마스터
@@ -16089,6 +16146,8 @@ async function pmLoadLogi(){   // 관리자 화면 처음 열 때 (열람·부�
   if(TEAM_MODE) return;
   try{ const d=await db.collection('product-meta').doc('prod-logi').get(); PLOGI=(d.exists&&d.data().map&&typeof d.data().map==='object')?{...d.data().map}:{}; PLOGI_OK=true; console.log(`[prod-logi] 규격·중량 ${Object.keys(PLOGI).length}개`); }
   catch(e){ PLOGI_OK=false; console.warn('[prod-logi] 못 읽음 — 규격·중량은 입력 전으로 보임', e.code||e); }
+  try{ const d=await db.collection('product-meta').doc('prod-shelf').get(); PSHELF=(d.exists&&d.data().map&&typeof d.data().map==='object')?{...d.data().map}:{}; PSHELF_OK=true; console.log(`[prod-shelf] 유통기한·로트 ${Object.keys(PSHELF).length}개`); }
+  catch(e){ PSHELF_OK=false; console.warn('[prod-shelf] 못 읽음 — 유통기한·로트는 입력 전으로 보임', e.code||e); }
   try{ const d=await db.collection('product-meta').doc('vendor-alias').get(); VALIAS=(d.exists&&d.data().map&&typeof d.data().map==='object')?{...d.data().map}:{}; VALIAS_OK=true; console.log(`[vendor-alias] 같은 업체 묶기 ${Object.keys(VALIAS).length}개`); }
   catch(e){ VALIAS_OK=false; console.warn('[vendor-alias] 못 읽음', e.code||e); }
 }
@@ -16099,8 +16158,8 @@ async function pmLoadCards(force){
   PMS.busy=(async()=>{ PMS.err='';
     try{ const s=await db.collection('cost-cards').get(); PMS.cards=s.docs.map(d=>({id:d.id, ...d.data()})); console.log(`[cost-cards] 상품 마스터용 ${PMS.cards.length}장`); }
     catch(e){ PMS.cards=[]; PMS.err='분해원가 카드를 못 읽었어요 ('+(e.code||e.message||e)+')'; console.warn('[cost-cards] 상품 마스터 읽기 실패 — 새 규칙 게시 전이면 정상', e.code||e); }
-    if(secAllowed){ try{ const s=await db.collection('cost-names').get(); const m={}; s.docs.forEach(d=>{ m[d.id]=d.data(); }); PMS.names=m; PMS.notion=m._notion||null; console.log(`[cost-names] 실제 이름 ${s.size}건`); }
-      catch(e){ PMS.names={}; PMS.notion=null; console.warn('[cost-names] 못 읽음 — 업체 이름은 가칭으로', e.code||e); } }
+    if(secAllowed){ try{ const s=await db.collection('cost-names').get(); const m={}; s.docs.forEach(d=>{ m[d.id]=d.data(); }); PMS.cs=m._cs||null; PMS.lotsup=m._lots||null; delete m._cs; delete m._lots; PMS.names=m; PMS.notion=m._notion||null;   /* _cs = 제조사 CS 이력 · _lots = 로트 공급처 (대외비 · 2026-12-03) */ console.log(`[cost-names] 실제 이름 ${s.size}건`); }
+      catch(e){ PMS.names={}; PMS.notion=null; PMS.cs=null; PMS.lotsup=null; console.warn('[cost-names] 못 읽음 — 업체 이름은 가칭으로', e.code||e); } }
     PMS.at=new Date().toISOString(); PMS.busy=false; })();
   return PMS.busy;
 }
@@ -16129,7 +16188,7 @@ function pmCardWho(card, real){
 function pmCost(p, idx){
   const k=pKey(p), card=idx[k], pt=unitCost(p), ptOk=pt!=null&&isFinite(pt)&&pt>0;
   if(card && !card.need && window.PCC){ const x=PCC.cardCalc(card), c=PCC.classSums(card,x);
-    return {done:true, card, unit:x.unit, cp:c.p, cs:c.s, cl:c.l, st:PCC.cardStatus(card), pt:ptOk?pt:null, x}; }
+    return {done:true, qn:!!(PCC.qtyNeed&&PCC.qtyNeed(card)), card, unit:x.unit, cp:c.p, cs:c.s, cl:c.l, st:PCC.cardStatus(card), pt:ptOk?pt:null, x}; }
   return {done:false, card:card||null, unit:ptOk?pt:null, cp:ptOk?pt:null, cs:null, cl:null, st:card&&window.PCC?PCC.cardStatus(card):null, pt:ptOk?pt:null};
 }
 function pmRows(){
@@ -16158,6 +16217,7 @@ function pmRows(){
       r.cp=allDone?sum('cp'):PM_E.chk; r.cs=allDone?sum('cs'):PM_E.chk; r.cl=allDone?sum('cl'):PM_E.chk; if(!allDone){ chk.add('cp'); chk.add('cs'); chk.add('cl'); }
       r.st=parts.length?(parts.every(x=>x.c.st==='확정'&&x.c.done)?'확정':'임시'):PM_E.none;
       r.pt=(pt!=null&&isFinite(pt)&&pt>0)?pt:PM_E.unm; r.diff=(allDone&&typeof r.pt==='number')?r.unit-r.pt:PM_E.na;
+      if(parts.some(x=>x.c.qn)){ r.qn=true; ['unit','cp','cs','cl'].forEach(f=>{ r[f]=PM_QN; chk.add(f); }); r.diff=PM_QN; note.push('구성 단품 생산 수량 필요'); }   // 0원 대신 (2026-12-03 12-c)
       r.done=allDone; r.parts=parts.length; }
     else { const cd=c.card;
       r.method=cd&&cd.method?(window.PCC&&PCC.methodName(cd.method))||cd.method:PM_E.chk; if(!(cd&&cd.method)) chk.add('method');
@@ -16167,6 +16227,7 @@ function pmRows(){
       if(c.done){ r.cp=c.cp; r.cs=c.cs; r.cl=c.cl; } else { r.cp=c.unit!=null?c.unit:PM_E.chk; r.cs=PM_E.chk; r.cl=PM_E.chk; chk.add('cs'); chk.add('cl'); if(c.unit==null) chk.add('cp'); }
       r.st=c.st||PM_E.none; r.pt=c.pt!=null?c.pt:PM_E.unm;
       r.diff=c.done?(c.pt!=null?c.unit-c.pt:PM_E.none):PM_E.na;
+      if(c.qn){ r.qn=true; ['unit','cp','cs','cl'].forEach(f=>{ r[f]=PM_QN; chk.add(f); }); r.diff=PM_QN; note.push('분해원가 생산 수량 필요'); }   // 개당 금액이 모두 0 → 0원 대신 '수량 필요' (계산식 그대로 · 2026-12-03 12-c)
       r.done=c.done; r.cardId=cd?cd.id:''; if(cd&&cd.need) note.push('분해 필요 카드'); r.calc=c; }
     // 바코드·코드
     const bc=PBARCODE[k]||''; r.bc=bc||PM_E.unm; if(bc&&gtinErr(bc)){ chk.add('bc'); note.push('바코드 '+gtinErr(bc)); }
@@ -16175,6 +16236,9 @@ function pmRows(){
     r.dim=pmDimTxt(lg.dim)||PM_E.unm; r.box=pmDimTxt(lg.box)||PM_E.unm; r.inq=pmN(lg.inq)!=null?pmN(lg.inq):PM_E.unm;
     const wt=pmN(lg.wt), bwt=pmN(lg.bwt); r.wt=(wt!=null||bwt!=null)?[wt!=null?`상품 ${wt.toLocaleString('ko-KR')}g`:'', bwt!=null?`박스 ${bwt}kg`:''].filter(Boolean).join(' · '):PM_E.unm;
     r.wtG=wt; r.bwtKg=bwt; r.logiOn=!!(lg.dim||lg.box||wt!=null||bwt!=null||pmN(lg.inq)!=null);
+    // 유통기한·로트 (2026-12-03 12-b·12-c) — 상품 마스터 값(prod-shelf) · 비면 분해원가 카드 값 '(분해원가)'
+    { const sh=pmShelfOf(k, set?null:(c&&c.card)); r.shelf=sh; r.shD=sh.disp??PM_E.unm; r.shR=sh.real??PM_E.unm; r.shMemo=sh.memo||PM_E.unm; Object.assign(r.src, sh.src);
+      const ls=pmLotsOf(k, sh); r.lotN=ls.length; r.lots=ls.length?pmLotsSum(ls):PM_E.unm; }
     r.sale=PM_SALE[laGroupOf(p)]||laGroupOf(p)||PM_E.unm;
     r.memo=[String(lg.memo||'').trim(), ...note].filter(Boolean).join(' · ');
     if(!seeCost){ ['unit','cp','cs','cl','pt','diff'].forEach(f=>chk.delete(f)); }
@@ -16186,9 +16250,11 @@ function pmRows(){
 const PM_COLS=[
   ['brand','브랜드',12],['l1','대분류',12],['l2','중분류',12],['mat','소재',8],['name','상품명',26,'name'],['spec','규격',10],['type','단품/세트',8],['comp','구성품/수량',30],
   ['mfg','제조사',16,'who'],['sup','공급처',16,'who'],['method','생산 방식',12,'cost'],['origin','국내/수입',9,'cost'],
-  ['unit','개당 원가(부가세 별도)',13,'cost','n'],['cp','상품원가',11,'cost','n'],['cs','부자재원가',11,'cost','n'],['cl','물류·통관·1회 비용',12,'cost','n'],
-  ['basis','원가 근거',10,'cost'],['st','확정/임시',9,'cost'],['pt','가격정책표 원가(부가세 별도)',12,'cost','n'],['diff','차이',10,'cost','n'],
-  ['bc','바코드',16],['code','자체상품코드',13],['p3','3PL 코드',11],['dim','상품 규격',16],['box','출고박스 규격',16],['inq','입수',7,'','n'],['wt','중량',18],['sale','판매 상태',9],['memo','비고',28]];
+  ['unit','개당 원가(V-)',13,'cost','n'],['cp','상품원가(V-)',11,'cost','n'],['cs','부자재원가(V-)',11,'cost','n'],['cl','물류·통관·1회 비용(V-)',12,'cost','n'],
+  ['basis','원가 근거',10,'cost'],['st','확정/임시',9,'cost'],['pt','가격정책표 원가(V-)',12,'cost','n'],['diff','차이(V-)',10,'cost','n'],
+  ['bc','바코드',16],['code','자체상품코드',13],['p3','3PL 코드',11],['dim','상품 규격',16],['box','출고박스 규격',16],['inq','입수',7,'','n'],['wt','중량',18],
+  ['shD','표시 유통/사용기간(개월)',12,'','n'],['shR','실 유통기한(개월, 제조사 권장)',13,'','n'],['shMemo','유통기한 메모/근거',26],['lots','로트(입고분)',34],
+  ['sale','판매 상태',9],['memo','비고',28]];   // (V-) = 부가세 별도 (2026-12-03 12-a) · 유통기한·로트 (12-b·12-c)
 function pmColsFor(){ const sc=pmSeeCost(), who=!TEAM_MODE&&costAllowed; return PM_COLS.filter(c=>(c[3]!=='cost'||sc)&&(c[3]!=='who'||who)); }
 function pmFilter(rows){ const f=PMS.f, q=String(f.q||'').trim().toLowerCase();
   return rows.filter(r=>(!f.brand||r.brand.split('/').includes(f.brand))&&(!f.st||r.sale===f.st)&&(!f.type||r.type===f.type)&&(!f.basis||r.basis===f.basis)&&(!f.chk||r.anyChk||PM_COLS.some(c=>r[c[0]]===PM_E.chk))
@@ -16228,7 +16294,8 @@ function renderMaster(){
     const v0=r[c[0]], isE0=typeof v0==='string'&&Object.values(PM_E).includes(v0), flag0=r.chk.has(c[0])||v0===PM_E.chk;
     const full=flag0?`확인 필요: ${pmChkWhy(r,c[0])}${isE0?'':' · '+String(v0??'')}`:String(v0??'')+(r.src&&r.src[c[0]]?` (${r.src[c[0]]})`:'');
     const inner=h.replace(/^<td([^>]*)>/,'').replace(/<\/td>$/,''), td=h.match(/^<td([^>]*)>/)[1].replace(/ title="[^"]*"/,'');
-    if(c[3]==='name') return `<td${td} title="${esc(full)}"><div class="pm-nmw"><div class="pm-cl">${inner}</div>${canEd?`<button type="button" class="pm-ed" data-pmedit="${esc(r.k)}" title="규격·중량 넣기 (상품·박스 규격 · 중량 · 입수 · 비고)" aria-label="${esc(r.name||'')} 규격·중량">📐</button>`:''}</div></td>`;
+    if(c[0]==='lots') return `<td${td} title="${esc(full)}"><div class="pm-nmw"><div class="pm-cl">${inner}</div>${TEAM_MODE?'':`<button type="button" class="pm-ed" data-pmlot="${esc(r.k)}" title="로트(입고분) ${canEd?'넣기·':''}보기 — 제조일자·수량·만료일" aria-label="${esc(r.name||'')} 로트">🗓</button>`}</div></td>`;
+    if(c[3]==='name') return `<td${td} title="${esc(full)}"><div class="pm-nmw"><div class="pm-cl">${inner}</div>${canEd?`<button type="button" class="pm-ed" data-pmedit="${esc(r.k)}" title="규격·중량·유통기한 넣기 (상품·박스 규격 · 중량 · 입수 · 비고 · 유통기한)" aria-label="${esc(r.name||'')} 규격·중량·유통기한">📐</button>`:''}</div></td>`;
     return `<td${td} title="${esc(full)}"><div class="pm-cl">${inner}</div></td>`; };
   box.innerHTML=!rows.length?'<div class="pm-load">조건에 맞는 제품이 없어요.</div>':`<div class="pm-wrap-t"><table class="grid pm-tbl pm-fixed" style="width:${tblW}px"><colgroup>${vcols.map(c=>`<col class="pm-c-${c[0]}" style="width:${widthOf(c)}px">`).join('')}</colgroup><thead>
     <tr class="pm-grp">${grpRow.map(x=>`<th colspan="${x.n}" class="pm-g${x.g?'':' empty'}">${esc(x.g)}</th>`).join('')}</tr>
@@ -16240,12 +16307,12 @@ function renderMaster(){
 }
 /* 칸 폭 (px · 2026-12-02 송희님 9) — 글자 칸은 송희님이 준 폭 · 원가·코드 칸은 예전 폭 정도 · 폰(≤640px)은 대분류·중분류·소재를 빼고 상품명·브랜드를 좁게 (필터·엑셀엔 그대로) */
 const PM_W={brand:96,l1:110,l2:150,mat:66,name:220,spec:110,type:70,comp:180,mfg:180,sup:180,method:90,origin:80,
-  unit:112,cp:96,cs:96,cl:112,basis:90,st:80,pt:120,diff:90,bc:124,code:112,p3:90,dim:112,box:120,inq:60,wt:100,sale:84,memo:200};
+  unit:112,cp:96,cs:96,cl:112,basis:90,st:80,pt:120,diff:90,bc:124,code:112,p3:90,dim:112,box:120,inq:60,wt:100,shD:96,shR:104,shMemo:180,lots:240,sale:84,memo:200};
 const PM_W_PHONE={brand:78,name:150};
 const PM_GRP={brand:'기본 정보',l1:'기본 정보',l2:'기본 정보',mat:'기본 정보',name:'기본 정보',spec:'기본 정보',type:'기본 정보',comp:'기본 정보',
   mfg:'제조·공급',sup:'제조·공급',method:'제조·공급',origin:'제조·공급',
-  unit:'원가 (부가세 별도)',cp:'원가 (부가세 별도)',cs:'원가 (부가세 별도)',cl:'원가 (부가세 별도)',basis:'원가 (부가세 별도)',st:'원가 (부가세 별도)',pt:'원가 (부가세 별도)',diff:'원가 (부가세 별도)',
-  bc:'코드·물류',code:'코드·물류',p3:'코드·물류',dim:'코드·물류',box:'코드·물류',inq:'코드·물류',wt:'코드·물류',sale:'상태',memo:'상태'};
+  unit:'원가 (V- 부가세 별도)',cp:'원가 (V- 부가세 별도)',cs:'원가 (V- 부가세 별도)',cl:'원가 (V- 부가세 별도)',basis:'원가 (V- 부가세 별도)',st:'원가 (V- 부가세 별도)',pt:'원가 (V- 부가세 별도)',diff:'원가 (V- 부가세 별도)',
+  bc:'코드·물류',code:'코드·물류',p3:'코드·물류',dim:'코드·물류',box:'코드·물류',inq:'코드·물류',wt:'코드·물류',shD:'유통기한·로트',shR:'유통기한·로트',shMemo:'유통기한·로트',lots:'유통기한·로트',sale:'상태',memo:'상태'};
 const _pmPhone=window.matchMedia('(max-width:640px)');
 function pmColW(k){ return (_pmPhone.matches&&PM_W_PHONE[k])||PM_W[k]||100; }
 function pmViewCols(cols){ return _pmPhone.matches?cols.filter(c=>!['l1','l2','mat'].includes(c[0])):cols; }   // 폰: 칸을 아예 빼서 폭이 어긋나지 않게
@@ -16253,6 +16320,7 @@ _pmPhone.addEventListener&&_pmPhone.addEventListener('change',()=>{ const s=$('#
 /* '확인 필요' 칸의 이유 (주황 점에 마우스) — pmRows 의 확인 필요 규칙과 같은 말 */
 function pmChkWhy(r,k){
   const set=r.type==='세트';
+  if(r.qn&&['unit','cp','cs','cl'].includes(k)) return set?'구성 단품 중 분해원가 생산 수량이 빈 카드가 있음 — 생산 수량을 넣으면 계산돼요':'분해원가 카드에 생산 수량이 비어 개당 금액이 0 — 생산 수량을 넣으면 계산돼요';
   if(k==='comp') return r.comp===PM_E.unm?'세트 구성이 비어 있음':'구성 일부를 가격정책표에서 못 찾음';
   if(k==='unit') return set?'구성 단품 중 1개당 원가가 없는 것이 있음':'1개당 원가가 없음 (분해원가 카드·가격정책표 원가 모두 없음)';
   if(k==='cp') return set?'구성 단품이 모두 분해 완료여야 상품원가를 나눠 보여요':'1개당 원가가 없음';
@@ -16287,30 +16355,37 @@ const pmSplit=s=>{ const m=String(s||'').split(/[×xX*]/).map(x=>x.trim()); retu
 const pmJoin=(a,b,c)=>[a,b,c].every(x=>String(x).trim()==='')?'':[a,b,c].map(x=>String(x).trim()||'?').join('×');
 function pmEditOpen(k){
   if(!pmCanEdit()) return;
-  const p=P.find(x=>pKey(x)===k); if(!p) return; const lg=pmLogiOf(k), d=pmSplit(lg.dim), b=pmSplit(lg.box);
+  const p=P.find(x=>pKey(x)===k); if(!p) return; const lg=pmLogiOf(k), d=pmSplit(lg.dim), b=pmSplit(lg.box), card=pmCardIdx()[k]||null, nLot=pmLotsOf(k, pmShelfOf(k, card)).length;
   const val={dimW:d[0],dimD:d[1],dimH:d[2],wt:lg.wt??'',boxW:b[0],boxD:b[1],boxH:b[2],inq:lg.inq??'',bwt:lg.bwt??''};
   let el=$('#pmDlg'); if(el) el.remove();
-  el=document.createElement('div'); el.id='pmDlg'; el.className='bcdlg-bg'; el.setAttribute('role','dialog'); el.setAttribute('aria-label','규격·중량');
+  el=document.createElement('div'); el.id='pmDlg'; el.className='bcdlg-bg'; el.setAttribute('role','dialog'); el.setAttribute('aria-label','규격·중량·유통기한');
   const hist=(lg.hist||[]).slice(0,8);
-  el.innerHTML=`<div class="bcdlg pm-dlg"><div class="bcdlg-h"><b>규격·중량</b><span>${esc(idLabel(k))}</span><button type="button" class="bcdlg-x" aria-label="닫기">✕</button></div><div class="bcdlg-b">
+  el.innerHTML=`<div class="bcdlg pm-dlg"><div class="bcdlg-h"><b>규격·중량·유통기한</b><span>${esc(idLabel(k))}</span><button type="button" class="bcdlg-x" aria-label="닫기">✕</button></div><div class="bcdlg-b">
     <div class="pm-grid">${PM_LF.map(([f,lb,u])=>`<label class="bcdlg-l">${lb} <span class="dim">(${u})</span><input id="pmL_${f}" inputmode="decimal" value="${esc(val[f])}" autocomplete="off"></label>`).join('')}</div>
     <label class="bcdlg-l">비고<input id="pmL_memo" value="${esc(lg.memo||'')}" placeholder="예: 박스 실측 전 · 공장 확인 필요"></label>
+    ${pmShelfFields(k, card)}
+    <div class="bcdlg-btns"><button type="button" class="tbtn" data-pmlot="${esc(k)}">🗓 로트(입고분) ${nLot}개 — 제조일자·수량·만료일</button></div>
     <div id="pmLChk" class="bcdlg-chk"></div>
     <div class="bcdlg-btns"><span style="flex:1"></span><button type="button" class="tbtn primary" id="pmLSave">저장</button></div>
     <div class="bcdlg-note">빈칸 = 입력 전 · 지우면 빈 값으로 바뀌고 전 값은 아래 기록에 남아요${lg.at?` · 마지막 ${esc(String(lg.by||'').split('@')[0])} ${fmtTs(lg.at)}`:''}</div>
     ${hist.length?`<div class="bcdlg-gone"><b>바뀌기 전 기록</b>${hist.map(h=>`<div class="dim">${fmtTs(h.at)} ${esc(String(h.by||'').split('@')[0])} · ${esc(pmLogiTxt(h.v||{}))}</div>`).join('')}</div>`:''}
+    ${(()=>{ const sh=(PSHELF[k]&&PSHELF[k].hist)||[]; return sh.length?`<div class="bcdlg-gone"><b>유통기한 바뀌기 전</b>${sh.slice(0,6).map(h=>`<div class="dim">${fmtTs(h.at)} ${esc(String(h.by||'').split('@')[0])} · ${esc(pmShelfTxt(h.v||{}))}</div>`).join('')}</div>`:''; })()}
+    ${pmCsBlock(k)}
   </div></div>`;
   document.body.appendChild(el);
   const onKey=e=>{ if(e.key==='Escape') close(); }, close=()=>{ el.remove(); document.removeEventListener('keydown',onKey); };   // Esc = 어디에 있든 닫기
   document.addEventListener('keydown',onKey);
+  const s0=[...el.querySelectorAll('input')].map(i=>i.value).join('\u0001');
   el.addEventListener('click',async e=>{ if(e.target===el||e.target.closest('.bcdlg-x')) return close();
+    if(e.target.closest('[data-pmlot],[data-csnew],[data-csall]')){ if([...el.querySelectorAll('input')].map(i=>i.value).join('\u0001')!==s0&&!confirm('저장 안 한 내용이 있어요. 버리고 넘어갈까요?')){ e.stopPropagation(); return; } close(); return; }   // 로트 창·CS 창은 문서 쪽에서 열림
     if(e.target.closest('#pmLSave')){ const g=f=>String(($('#pmL_'+f)||{}).value||'').trim(), bad=[];
       PM_LF.forEach(([f,lb])=>{ const v=g(f); if(v!==''&&!(isFinite(+v.replace(/,/g,''))&&+v.replace(/,/g,'')>0)) bad.push(lb); });
       if(bad.length){ $('#pmLChk').innerHTML=`<span class="bad">✕ 0보다 큰 숫자만: ${esc(bad.join(', '))}</span>`; return; }
+      const sf=pmShelfRead(el); if(sf.bad.length){ $('#pmLChk').innerHTML=`<span class="bad">✕ 1 이상 정수(개월)만: ${esc(sf.bad.join(', '))}</span>`; return; }
       const n=f=>{ const v=g(f).replace(/,/g,''); return v===''?'':+v; };
       const nv={dim:pmJoin(n('dimW'),n('dimD'),n('dimH')), wt:n('wt'), box:pmJoin(n('boxW'),n('boxD'),n('boxH')), inq:n('inq'), bwt:n('bwt'), memo:g('memo').slice(0,300)};
       const b2=e.target.closest('#pmLSave'); b2.disabled=true;
-      try{ const ch=await pmLogiSave({[k]:nv},'화면'); gridToast(ch?`${idLabel(k)} 규격·중량 저장`:'바뀐 것이 없어요'); close(); renderMaster(); }
+      try{ const ch=await pmLogiSave({[k]:nv},'화면'), s2=await pmShelfPut(k,(cur,o)=>pmShelfApply(cur, sf.v, o),'📐 창'); gridToast((ch||s2)?`${idLabel(k)} 규격·중량·유통기한 저장`:'바뀐 것이 없어요'); close(); renderMaster(); }
       catch(e2){ console.error('[prod-logi] 저장 실패', e2); $('#pmLChk').innerHTML=`<span class="bad">저장 실패: ${esc(e2.code||e2.message||e2)}</span>`; b2.disabled=false; } } });
 }
 function pmLogiTxt(v){ return [v.dim&&'상품 '+v.dim+'mm', v.wt!==''&&v.wt!=null&&'상품 '+v.wt+'g', v.box&&'박스 '+v.box+'mm', v.inq!==''&&v.inq!=null&&'입수 '+v.inq, v.bwt!==''&&v.bwt!=null&&'박스 '+v.bwt+'kg', v.memo&&'비고 '+v.memo].filter(Boolean).join(' · ')||'(빈 값)'; }
@@ -16327,6 +16402,307 @@ async function pmLogiSave(patch, via){
   await db.collection('product-meta').doc('prod-logi').set({map, updatedAt:at, updatedBy:by},{merge:true});
   Object.assign(PLOGI, map); logAct('규격·중량', `${n}개 제품`, via||'화면'); scheduleTeamCatalog&&scheduleTeamCatalog(); return n;
 }
+/* ── 유통기한 · 로트(입고분) (2026-12-03 송희님 12-b "재고관리를 위해 제조일자, 유통/사용기간을 넣어야해" · 12-c "25년도 제조한건 24개월 · 26년도는 36개월") ──
+   저장 = product-meta/prod-shelf {map: 제품키 → {disp 표시 유통/사용기간(개월), real 실 유통기한(개월 · 제조사 권장 · 기본값), memo 메모/근거, sAt, sBy, hist[],
+          lots:[{id, mfg 제조일자, qty 수량, inDate 입고일(선택), m 이 로트 유통/사용기간(개월 · 비면 제품 실 유통기한), memo, at, by, hist[], off 뺌, offAt, offBy}], at, by, via}, updatedAt, updatedBy}
+     — 지금 규칙(product-meta: 읽기·만들기·고치기 · 지우기 금지) · 고치기 = 전 값 hist · 로트 빼기 = off(뺀 로트에 남음 · 되살리기)
+   · 로트 공급처(구매처) = 대외비 → cost-names/_lots {map: 로트 id → {k, sup, at, by, hist}} (마스터 읽기·쓰기 · 경영 열람 읽기 · 부마스터·열람·팀원·팀원 링크 못 읽음)
+   · 만료일(실) = 제조일자 + (이 로트 유통/사용기간 → 비면 제품 실 유통기한)개월 − 1일 · 만료일(표시) = 제조일자 + 표시 유통/사용기간 − 1일
+     (그 달에 같은 날이 없으면 그 달 말일 기준) · 출고 순서 = 실 기준 만료 가까운 순
+   · 제품 값이 비면 분해원가 카드(기본 정보) 값을 '(분해원가)'로 보여 줌(저장 안 함)
+   · 숨겨 둔 재고·유통기한(sh-expiry)은 다른 프로젝트(공용 DB) 자리이고 3PL 엑셀을 올릴 때마다 로트 목록을 통째로 바꿔서 거기 섞지 않음
+     → 그 화면 위 '직접 넣은 로트' 칸으로 같이 보여 줌 (3PL 재고와 따로 셈) */
+const PM_QN='수량 필요';   // 생산 수량이 빈 분해원가 카드 (개당 금액이 모두 0) — 0원 대신 (2026-12-03 12-c)
+const pmDate=s=>{ const m=String(s||'').trim().match(/^(\d{4})[-./](\d{1,2})[-./](\d{1,2})\.?$/); if(!m) return ''; const y=+m[1], mo=+m[2], d=+m[3], dt=new Date(Date.UTC(y,mo-1,d));
+  return (dt.getUTCFullYear()===y&&dt.getUTCMonth()===mo-1&&dt.getUTCDate()===d)?`${y}-${String(mo).padStart(2,'0')}-${String(d).padStart(2,'0')}`:''; };
+const pmUtc=s=>{ const [y,m,d]=String(s).split('-').map(Number); return Date.UTC(y,m-1,d); };
+function pmToday(){ const d=new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
+function pmAddMonths(ymd, n){ n=pmN(n); if(!ymd||n==null||!(n>0)||!Number.isInteger(n)) return '';
+  const [y,m,d]=ymd.split('-').map(Number), t=(m-1)+n, ty=y+Math.floor(t/12), tm=t%12, last=new Date(Date.UTC(ty,tm+1,0)).getUTCDate(), dt=new Date(Date.UTC(ty,tm,Math.min(d,last)));
+  dt.setUTCDate(dt.getUTCDate()-1); return dt.toISOString().slice(0,10); }
+function pmLeft(ymd){ if(!ymd) return {t:'', d:null, c:''}; const td=pmToday(), d=Math.round((pmUtc(ymd)-pmUtc(td))/864e5);
+  if(d<0) return {t:`지남 (${-d}일 전)`, d, c:'bad'}; if(d===0) return {t:'오늘까지', d, c:'bad'}; if(d<=90) return {t:`D-${d}`, d, c:'warn'};
+  const [ty,tm,tdd]=td.split('-').map(Number), [ey,em,ed]=ymd.split('-').map(Number); let mo=(ey-ty)*12+(em-tm); if(ed<tdd) mo--;
+  return {t:`${mo}개월 남음`, d, c:mo<6?'warn':''}; }
+function pmShelfOf(k, card){ const s=PSHELF[k]||{}, o={disp:pmN(s.disp), real:pmN(s.real), memo:String(s.memo||'').trim(), src:{}};
+  if(card){ if(o.disp==null&&pmN(card.shelfD)!=null){ o.disp=pmN(card.shelfD); o.src.shD='분해원가'; }
+    if(o.real==null&&pmN(card.shelfR)!=null){ o.real=pmN(card.shelfR); o.src.shR='분해원가'; }
+    if(!o.memo&&String(card.shelfMemo||'').trim()){ o.memo=String(card.shelfMemo).trim(); o.src.shMemo='분해원가'; } }
+  return o; }
+function pmLotCalc(l, sh){ const mfg=pmDate(l.mfg), mR=pmN(l.m)!=null?pmN(l.m):(sh?sh.real:null), xr=pmAddMonths(mfg, mR), xd=pmAddMonths(mfg, sh&&sh.disp), lf=pmLeft(xr);
+  return {...l, mfg, mR:mR??null, xr, xd, left:lf.t, leftD:lf.d, lc:lf.c}; }
+const pmLotSort=(a,b)=>(a.xr||'9999').localeCompare(b.xr||'9999')||(a.mfg||'9999').localeCompare(b.mfg||'9999');
+function pmLotsOf(k, sh, off){ const L=(PSHELF[k]&&Array.isArray(PSHELF[k].lots))?PSHELF[k].lots:[]; return L.filter(l=>!!l.off===!!off).map(l=>pmLotCalc(l, sh)).sort(pmLotSort); }
+function pmLotsSum(ls){ const q=ls.reduce((a,l)=>a+(pmN(l.qty)||0),0), f=ls.find(l=>l.xr);
+  return `로트 ${ls.length}개 · 수량 ${q.toLocaleString('ko-KR')}${f?` · 가장 빠른 만료 ${f.xr} (${f.left})`:' · 만료일은 유통기한(개월)을 넣으면 보여요'}`; }
+const pmLotSup=id=>String((((PMS.lotsup||{}).map||{})[id]||{}).sup||'');   // 로트 공급처(대외비) — 마스터만 읽힘(cost-names)
+const pmShelfTxt=v=>[v.disp!=null&&v.disp!==''&&`표시 ${v.disp}개월`, v.real!=null&&v.real!==''&&`실 ${v.real}개월`, v.memo&&`메모 ${v.memo}`].filter(Boolean).join(' · ')||'아직 안 넣음';
+const pmLotTxt=v=>[v.mfg&&`제조 ${v.mfg}`, v.qty!==''&&v.qty!=null&&`수량 ${v.qty}`, v.inDate&&`입고 ${v.inDate}`, v.m!==''&&v.m!=null&&`${v.m}개월`, v.memo&&`메모 ${v.memo}`].filter(Boolean).join(' · ')||'(빈 값)';
+const pmLotLb=l=>[l.mfg?`제조 ${l.mfg}`:'제조일 없음', pmN(l.qty)!=null?`수량 ${pmN(l.qty).toLocaleString('ko-KR')}`:'', l.inDate?`입고 ${l.inDate}`:''].filter(Boolean).join(' · ');
+const pmMonthsOk=s=>/^\d+$/.test(String(s))&&+s>=1&&+s<=600;
+/* 한 제품 저장 — 그때 서버 값을 다시 읽어 그 위에 바꿈(다른 사람이 같이 넣어도 안 덮음) · fn(지금 값) → 새 값(null = 안 씀) */
+async function pmShelfPut(k, fn, via){
+  const ref=db.collection('product-meta').doc('prod-shelf'), at=new Date().toISOString(), by=(curUser&&curUser.email)||''; let out=null;
+  await db.runTransaction(async tx=>{ out=null; const d=await tx.get(ref), m=(d.exists&&d.data().map&&typeof d.data().map==='object')?d.data().map:{};
+    const nx=fn(m[k]?JSON.parse(JSON.stringify(m[k])):{}, {at, by}); if(!nx) return; nx.at=at; nx.by=by; nx.via=via||'';
+    tx.set(ref, {map:{[k]:nx}, updatedAt:at, updatedBy:by}, {merge:true}); out=nx; });
+  if(out){ PSHELF[k]=out; PSHELF_OK=true; logAct('유통기한·로트', idLabel(k), via||'화면'); }
+  return out; }
+/* 3칸(표시·실·메모) — 바뀐 칸만 · 전 값은 hist */
+function pmShelfApply(cur, v, {at, by}){ const F=['disp','real','memo'], old={}; F.forEach(f=>{ old[f]=cur[f]??''; }); const nx={...old};
+  F.forEach(f=>{ if(f in v) nx[f]=v[f]??''; });
+  if(F.every(f=>String(nx[f])===String(old[f]))) return null;
+  const h=Array.isArray(cur.hist)?cur.hist:[], had=F.some(f=>String(old[f])!=='');
+  return {...cur, ...nx, sAt:at, sBy:by, hist:had?[{at:cur.sAt||cur.at||'', by:cur.sBy||cur.by||'', v:old}, ...h]:h}; }
+/* 📐 창·로트 창에 같이 쓰는 3칸 */
+function pmShelfFields(k, card){ const s=PSHELF[k]||{}, cv=f=>card&&String(card[f]??'').trim()!==''?String(card[f]):'', ph=(f,ex)=>cv(f)?`분해원가 카드: ${cv(f)}`:ex;
+  return `<div class="pm-shf"><div class="pm-shf-h"><b>유통기한</b> <span class="dim">제조일로부터 개월 · 로트마다 다르면 로트 줄에 · 출고 순서는 실 기준</span></div>
+    <div class="pm-grid pm-grid2"><label class="bcdlg-l">표시 유통/사용기간 <span class="dim">(개월 · 라벨·판매)</span><input id="pmS_disp" inputmode="numeric" value="${esc(s.disp??'')}" autocomplete="off" placeholder="${esc(ph('shelfD','예: 36'))}"></label>
+    <label class="bcdlg-l">실 유통기한 <span class="dim">(개월 · 제조사 권장 · 기본값)</span><input id="pmS_real" inputmode="numeric" value="${esc(s.real??'')}" autocomplete="off" placeholder="${esc(ph('shelfR','예: 24'))}"></label></div>
+    <label class="bcdlg-l">유통기한 메모/근거<input id="pmS_memo" value="${esc(s.memo||'')}" autocomplete="off" placeholder="${esc(ph('shelfMemo','예: 제조사 권장 24개월 · 표시는 36개월 (라벨·MSDS·제조사 답)'))}"></label></div>`; }
+function pmShelfRead(root){ const g=f=>String(((root||document).querySelector('#pmS_'+f)||{}).value||'').trim(), bad=[], v={};
+  [['disp','표시 유통/사용기간'],['real','실 유통기한']].forEach(([f,lb])=>{ const s=g(f).replace(/,/g,''); if(s===''){ v[f]=''; return; } if(!pmMonthsOk(s)) bad.push(lb); else v[f]=+s; });
+  v.memo=g('memo').slice(0,300); return {v, bad}; }
+/* 로트 공급처(대외비) 저장 — cost-names/_lots (마스터) · 전 값은 hist */
+async function pmLotSupSave(patch){ if(!pmSeeReal()) return 0; const at=new Date().toISOString(), by=(curUser&&curUser.email)||'', map={}, cur=(PMS.lotsup&&PMS.lotsup.map)||{};
+  Object.entries(patch).forEach(([id,{k,sup}])=>{ const old=cur[id]||{}, h=Array.isArray(old.hist)?old.hist:[]; map[id]={k, sup, at, by, hist:old.at?[{at:old.at, by:old.by||'', sup:old.sup||''}, ...h]:h}; });
+  if(!Object.keys(map).length) return 0;
+  await db.collection('cost-names').doc('_lots').set({map, updatedAt:at, updatedBy:by},{merge:true});
+  PMS.lotsup=PMS.lotsup||{}; PMS.lotsup.map={...(PMS.lotsup.map||{}), ...map}; logAct('유통기한·로트', '로트 공급처(대외비)', `${Object.keys(map).length}줄`); return Object.keys(map).length; }
+function pmShelfRefresh(){ const on=id=>{ const s=$('#'+id); return s&&s.classList.contains('on'); }; if(on('sh-master')) renderMaster(); if(on('sh-expiry')) pmShelfPanel(); }
+/* ── 로트 창 (상품 마스터 🗓 · 재고·유통기한 '직접 넣은 로트') — 넣기·고치기 = 마스터·부마스터 · 보기 = 관리자 화면 모두 · 공급처 칸 = 마스터만 ── */
+function pmLotOpen(k){
+  const p=P.find(x=>pKey(x)===k); if(!p||TEAM_MODE) return;
+  if(pmSeeCost()&&!PMS.cards){ pmLoadCards().then(()=>pmLotOpen(k)); return; }
+  const ed=pmCanEdit(), real=pmSeeReal(), card=pmCardIdx()[k]||null;
+  let el=$('#pmLotDlg'); if(el) el.remove();
+  el=document.createElement('div'); el.id='pmLotDlg'; el.className='bcdlg-bg'; el.setAttribute('role','dialog'); el.setAttribute('aria-label','로트·유통기한');
+  document.body.appendChild(el);
+  let s0='';
+  const snap=()=>[...el.querySelectorAll('input,select,textarea')].map(i=>i.value).join('\u0001')+'|'+[...el.querySelectorAll('tr[data-id]')].map(t=>t.dataset.off).join('');
+  const dirty=()=>ed&&snap()!==s0;
+  const onKey=e=>{ if(e.key==='Escape') tryClose(); }, close=()=>{ el.remove(); document.removeEventListener('keydown',onKey); };
+  const tryClose=()=>{ if(dirty()&&!confirm('저장 안 한 내용이 있어요. 닫을까요?')) return; close(); };
+  document.addEventListener('keydown',onKey);
+  const months=()=>{ const base=pmShelfOf(k, card); if(!ed) return base; const v=pmShelfRead(el).v;
+    return {disp:(v.disp!==''&&v.disp!=null)?v.disp:(card?pmN(card.shelfD):null), real:(v.real!==''&&v.real!=null)?v.real:(card?pmN(card.shelfR):null)}; };
+  const lotRow=(l,isOff)=>{ const h=(l.hist||[]).slice(0,6).map(x=>`${fmtTs(x.at)} ${String(x.by||'').split('@')[0]} · ${x.act||pmLotTxt(x.v||{})}`).join('\n');
+    const tt=h?` title="바뀌기 전 기록&#10;${esc(h).replace(/\n/g,'&#10;')}"`:'', sup=real?pmLotSup(l.id):'', dis=isOff?' disabled':'';
+    if(!ed) return `<tr class="${isOff?'off':''}"${tt}><td data-lb="제조일자">${esc(l.mfg||'')}</td><td class="num" data-lb="수량">${pmN(l.qty)!=null?pmN(l.qty).toLocaleString('ko-KR'):''}</td><td data-lb="입고일">${esc(l.inDate||'')}</td>${real?`<td data-lb="공급처(구매처)">${esc(sup)}</td>`:''}<td class="num" data-lb="유통/사용기간(개월)">${esc(l.m??'')}</td><td data-lb="메모">${esc(l.memo||'')}</td><td data-lb="만료일 (실)">${esc(l.xr||'')}</td><td data-lb="만료일 (표시)">${esc(l.xd||'')}</td><td class="xl ${isOff?'':l.lc||''}" data-lb="남은 기간 (실)">${isOff?'뺀 로트':esc(l.left||'')}</td></tr>`;
+    return `<tr data-id="${esc(l.id||'')}" data-off="${isOff?1:0}" class="${isOff?'off':''}"${tt}>
+      <td data-lb="제조일자"><input type="date" class="lt-mfg" value="${esc(l.mfg||'')}" aria-label="제조일자"${dis}></td>
+      <td data-lb="수량"><input class="lt-qty" inputmode="numeric" value="${esc(l.qty??'')}" aria-label="수량"${dis}></td>
+      <td data-lb="입고일 (선택)"><input type="date" class="lt-in" value="${esc(l.inDate||'')}" aria-label="입고일"${dis}></td>
+      ${real?`<td data-lb="공급처(구매처) · 대외비"><input class="lt-sup" list="ltSupL" value="${esc(sup)}" aria-label="공급처" autocomplete="off"${dis}></td>`:''}
+      <td data-lb="유통/사용기간 (개월 · 이 로트)"><input class="lt-m" inputmode="numeric" value="${esc(l.m??'')}" aria-label="이 로트 유통/사용기간 개월"${dis}></td>
+      <td data-lb="메모"><input class="lt-memo" value="${esc(l.memo||'')}" aria-label="메모"${dis}></td>
+      <td class="xr" data-lb="만료일 (실)"></td><td class="xd" data-lb="만료일 (표시)"></td><td class="xl" data-lb="남은 기간 (실)"></td>
+      <td class="act"><button type="button" class="tbtn lt-off">${isOff?'되살리기':'빼기'}</button></td></tr>`; };
+  const recalc=()=>{ if(!ed) return; const ms=months(); let n=0, q=0;
+    el.querySelectorAll('tr[data-id]').forEach(tr=>{ const off=tr.dataset.off==='1', mi=tr.querySelector('.lt-m'), c=pmLotCalc({mfg:tr.querySelector('.lt-mfg').value, m:mi.value.trim()}, ms);
+      mi.placeholder=ms.real!=null?`기본 ${ms.real}`:'';
+      tr.querySelector('.xr').textContent=c.xr; tr.querySelector('.xd').textContent=c.xd; const xl=tr.querySelector('.xl'); xl.textContent=off?'뺀 로트':c.left; xl.className='xl '+(off?'':c.lc);
+      if(!off){ const qv=pmN(String(tr.querySelector('.lt-qty').value).replace(/,/g,'')); if(c.mfg||qv!=null){ n++; q+=qv||0; } } });
+    const s=el.querySelector('#ltSum'); if(s) s.textContent=n?`로트 ${n}개 · 수량 합계 ${q.toLocaleString('ko-KR')}`:''; };
+  const addRow=focus=>{ const tb=el.querySelector('tbody.lt-act'); tb.insertAdjacentHTML('beforeend', lotRow({id:'',mfg:'',qty:'',inDate:'',m:'',memo:''},false)); if(focus){ const i=tb.lastElementChild.querySelector('.lt-mfg'); if(i) i.focus(); } recalc(); };
+  const draw=()=>{
+    const sh=pmShelfOf(k, card), act=pmLotsOf(k, sh), off=pmLotsOf(k, sh, true), e0=PSHELF[k]||{}, ncol=8+(real?1:0)+(ed?1:0);
+    const sups=real?[...new Set([...Object.values((PMS.lotsup&&PMS.lotsup.map)||{}).map(x=>String(x.sup||'').trim()), ...vdBuild().map(v=>v.name)].filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ko')):[];
+    const head=`<tr><th>제조일자</th><th class="num">수량</th><th>입고일 <span class="dim">(선택)</span></th>${real?'<th>공급처(구매처) <span class="dim">대외비</span></th>':''}<th class="num">유통/사용기간<br><span class="dim">개월 · 이 로트</span></th><th>메모</th><th>만료일<br><span class="dim">실</span></th><th>만료일<br><span class="dim">표시</span></th><th>남은 기간<br><span class="dim">실</span></th>${ed?'<th></th>':''}</tr>`;
+    el.innerHTML=`<div class="bcdlg pm-lotdlg"><div class="bcdlg-h"><b>로트·유통기한</b><span>${esc(idLabel(k))}</span><button type="button" class="bcdlg-x" aria-label="닫기">✕</button></div><div class="bcdlg-b">
+      ${ed?pmShelfFields(k, card):`<div class="pm-shf-h"><b>유통기한</b> ${esc(pmShelfTxt(sh))}</div>`}
+      <div class="pm-lotw"><table class="pm-lot${ed?' ed':''}"><thead>${head}</thead><tbody class="lt-act">${act.map(l=>lotRow(l,false)).join('')}${!act.length&&!ed?`<tr><td colspan="${ncol}" class="dim">아직 넣은 로트가 없어요</td></tr>`:''}</tbody>
+      ${off.length?`<tbody class="lt-offs"><tr class="lt-sep"><td colspan="${ncol}">뺀 로트 ${off.length}개 — 지우지 않고 남겨 둠${ed?' · [되살리기] 뒤 [저장]':''}</td></tr>${off.map(l=>lotRow(l,true)).join('')}</tbody>`:''}</table></div>
+      ${real?`<datalist id="ltSupL">${sups.map(s=>`<option value="${esc(s)}">`).join('')}</datalist>`:''}
+      ${ed?`<div class="bcdlg-btns"><button type="button" class="tbtn" id="ltAdd">＋ 로트 추가</button><span id="ltSum" class="dim"></span></div>
+      <div id="ltChk" class="bcdlg-chk"></div>
+      <div class="bcdlg-btns"><span style="flex:1"></span><button type="button" class="tbtn primary" id="ltSave">저장</button></div>`:`<div class="dim">${esc(pmLotsSum(act))}</div>`}
+      <div class="bcdlg-note">만료일 = 제조일자 + 개월 − 1일 · 실 = 이 로트 유통/사용기간(비면 제품 실 유통기한) · 표시 = 표시 유통/사용기간 · 출고는 실 기준 만료 가까운 순${real?' · 공급처는 대외비(마스터·경영 열람만 · 부마스터·팀원·팀원 링크엔 안 보여요)':''}${ed?' · 빼면 \'뺀 로트\'에 남아요(지우지 않음) · [저장]을 눌러야 반영돼요':''}${e0.at?` · 마지막 ${esc(String(e0.by||'').split('@')[0])} ${fmtTs(e0.at)}`:''}</div>
+    </div></div>`;
+    if(ed&&!act.length) addRow(false);
+    recalc(); s0=snap(); };
+  const save=async btn=>{ const chk=el.querySelector('#ltChk'), sf=pmShelfRead(el), errs=[];
+    const rows=[...el.querySelectorAll('tr[data-id]')].map(tr=>{ const g=c=>{ const i=tr.querySelector(c); return i?String(i.value||'').trim():''; };
+      return {tr, id:tr.dataset.id, off:tr.dataset.off==='1', mfg:g('.lt-mfg'), qty:g('.lt-qty').replace(/,/g,''), inDate:g('.lt-in'), m:g('.lt-m'), memo:g('.lt-memo').slice(0,200), sup:g('.lt-sup').slice(0,100), hasSup:!!tr.querySelector('.lt-sup')}; });
+    rows.forEach(r=>{ r.tr.classList.remove('bad'); if(!r.id&&!r.mfg&&!r.qty&&!r.inDate&&!r.m&&!r.memo&&!r.sup){ r.skip=true; return; } if(r.off) return;
+      const e=[]; if(!pmDate(r.mfg)) e.push('제조일자'); if(!(r.qty!==''&&isFinite(+r.qty)&&+r.qty>0)) e.push('수량'); if(r.inDate&&!pmDate(r.inDate)) e.push('입고일'); if(r.m&&!pmMonthsOk(r.m)) e.push('개월');
+      if(e.length){ errs.push(e.join('·')); r.tr.classList.add('bad'); } });
+    if(sf.bad.length||errs.length){ chk.innerHTML=`<span class="bad">✕ ${esc([sf.bad.length?`1 이상 정수(개월): ${sf.bad.join(', ')}`:'', errs.length?`로트 ${errs.length}줄 확인 — 제조일자·수량(0보다 큰 수)은 꼭 · 개월은 1 이상 정수`:''].filter(Boolean).join(' · '))}</span>`; return; }
+    btn.disabled=true; chk.innerHTML='<span class="dim">저장 중…</span>';
+    const newIds=new Map();
+    try{
+      const out=await pmShelfPut(k, (cur,{at,by})=>{ let ch=false; const s1=pmShelfApply(cur, sf.v, {at,by}); if(s1){ cur=s1; ch=true; }
+        const lots=Array.isArray(cur.lots)?cur.lots.slice():[];
+        rows.forEach((r,ri)=>{ if(r.skip) return; const nv={mfg:pmDate(r.mfg)||r.mfg, qty:r.qty===''?'':+r.qty, inDate:pmDate(r.inDate), m:r.m===''?'':+r.m, memo:r.memo};
+          if(!r.id){ if(r.off) return; const id=newIds.get(ri)||('L'+Date.now().toString(36)+Math.random().toString(36).slice(2,7)); newIds.set(ri,id); lots.push({id, ...nv, at, by, hist:[]}); ch=true; return; }
+          const i=lots.findIndex(l=>l.id===r.id); if(i<0) return; const o=lots[i], l={...o}, ov={mfg:o.mfg||'', qty:o.qty??'', inDate:o.inDate||'', m:o.m??'', memo:o.memo||''};
+          if(r.off){ if(!o.off){ l.off=true; l.offAt=at; l.offBy=by; l.hist=[{at,by,act:'뺌'}, ...(o.hist||[])]; lots[i]=l; ch=true; } return; }
+          if(o.off){ l.off=false; l.hist=[{at,by,act:'되살림'}, ...(l.hist||[])]; ch=true; }
+          if(['mfg','qty','inDate','m','memo'].some(f=>String(nv[f])!==String(ov[f]))){ l.hist=[{at:o.at||'', by:o.by||'', v:ov}, ...(l.hist||[])]; Object.assign(l, nv, {at, by}); ch=true; }
+          lots[i]=l; });
+        if(!ch) return null; cur.lots=lots; return cur; }, '로트 창');
+      let nSup=0; if(real){ const patch={}; rows.forEach((r,ri)=>{ if(r.skip||!r.hasSup||r.off) return; const id=r.id||newIds.get(ri); if(!id) return; if(String(r.sup)!==pmLotSup(id)) patch[id]={k, sup:r.sup}; });
+        nSup=await pmLotSupSave(patch); }
+      gridToast((out||nSup)?`${idLabel(k)} 로트·유통기한 저장`:'바뀐 것이 없어요'); draw(); pmShelfRefresh();
+    }catch(e2){ console.error('[prod-shelf] 로트 저장 실패', e2); chk.innerHTML=`<span class="bad">저장 실패: ${esc(e2.code||e2.message||e2)}</span>`; btn.disabled=false; } };
+  el.addEventListener('input', e=>{ if(e.target.matches('.lt-mfg,.lt-m,.lt-qty,#pmS_disp,#pmS_real')) recalc(); });
+  el.addEventListener('change', e=>{ if(e.target.matches('.lt-mfg,.lt-in')) recalc(); });
+  el.addEventListener('click', e=>{
+    if(e.target===el||e.target.closest('.bcdlg-x')) return tryClose();
+    if(e.target.closest('#ltAdd')) return addRow(true);
+    const ob=e.target.closest('.lt-off'); if(ob){ const tr=ob.closest('tr'); if(!tr.dataset.id){ tr.remove(); recalc(); return; }
+      const off=tr.dataset.off!=='1'; tr.dataset.off=off?'1':'0'; tr.classList.toggle('off',off); tr.querySelectorAll('input').forEach(i=>{ i.disabled=off; }); ob.textContent=off?'되살리기':'빼기'; recalc(); return; }
+    const sb=e.target.closest('#ltSave'); if(sb) return save(sb);
+  });
+  draw();
+}
+/* 재고·유통기한(sh-expiry) 위 '직접 넣은 로트' — 상품 마스터에서 넣은 로트 전부 · 실 기준 만료 가까운 순 = 출고 순서 (3PL 재고와 따로 셈) */
+function pmShelfPanel(){ const box=$('#exManual'); if(!box) return; if(TEAM_MODE){ box.innerHTML=''; return; }
+  if(pmSeeCost()&&!PMS.cards&&!PMS.busy) pmLoadCards().then(pmShelfPanel);
+  const idx=pmCardIdx(), real=pmSeeReal(), br=(typeof EX!=='undefined'&&EX.brand)||'', all=[];
+  P.filter(p=>!isDeletedProd(p)&&(!br||pbrand(p).includes(br))).forEach(p=>{ const k=pKey(p), e=PSHELF[k]; if(!e||!Array.isArray(e.lots)) return; const sh=pmShelfOf(k, idx[k]); pmLotsOf(k, sh).forEach(l=>all.push({p,k,l})); });
+  all.sort((a,b)=>pmLotSort(a.l,b.l));
+  const q=all.reduce((a,x)=>a+(pmN(x.l.qty)||0),0), soon=all.filter(x=>x.l.leftD!=null&&x.l.leftD<=90).length;
+  box.innerHTML=`<div class="panel pm-xpanel"><h3>🗓 직접 넣은 로트 <span class="tag">상품 마스터에서 넣은 제조일자·수량 · 실 유통기한 기준 · 만료 가까운 순 = 출고 순서</span></h3><div class="bd">
+    ${!PSHELF_OK?'<div class="footnote" style="color:var(--red);margin:0 0 6px">유통기한·로트를 못 읽었어요 — 상품 마스터 ↻ 로 다시 읽어 주세요</div>':''}
+    ${all.length?`<div class="pm-lotw"><table class="pm-lot"><thead><tr><th>제품</th><th>제조일자</th><th class="num">수량</th><th>입고일</th>${real?'<th>공급처 <span class="dim">대외비</span></th>':''}<th>만료일 (실)</th><th>만료일 (표시)</th><th>남은 기간 (실)</th><th>메모</th></tr></thead><tbody>
+      ${all.map(({p,k,l})=>`<tr class="pm-xrow" data-pmlot="${esc(k)}" title="눌러서 이 제품 로트 열기"><td class="nm" data-lb="제품"><b>${esc(p.name)}</b> <span class="dim">${esc(p.spec&&p.spec!=='-'?p.spec:'')}</span></td><td data-lb="제조일자">${esc(l.mfg||'')}</td><td class="num" data-lb="수량">${pmN(l.qty)!=null?pmN(l.qty).toLocaleString('ko-KR'):''}</td><td data-lb="입고일">${esc(l.inDate||'')}</td>${real?`<td data-lb="공급처">${esc(pmLotSup(l.id))}</td>`:''}<td data-lb="만료일 (실)">${esc(l.xr||'')}${pmN(l.m)!=null?` <span class="dim">(${esc(l.m)}개월)</span>`:''}</td><td data-lb="만료일 (표시)">${esc(l.xd||'')}</td><td class="xl ${l.lc||''}" data-lb="남은 기간 (실)">${esc(l.left||'')}</td><td data-lb="메모">${esc(l.memo||'')}</td></tr>`).join('')}
+    </tbody></table></div><div class="footnote" style="margin:6px 0 0">로트 ${all.length}개 · 수량 합계 ${q.toLocaleString('ko-KR')}${soon?` · 90일 안에 만료 ${soon}개`:''} · 아래 3PL 재고와 따로 셈(겹쳐 더하지 않음) · 줄을 누르면 그 제품 로트 창</div>`
+    :'<div class="footnote" style="margin:0">아직 직접 넣은 로트가 없어요 — 상품 마스터 줄의 🗓 에서 제조일자·수량을 넣으면 여기 모여요</div>'}
+  </div></div>`;
+}
+
+/* ══ 제조사 CS 이력 (2026-12-03 송희님 12-c "제조사 cs를 이 대시보드에 메모하는것도 필요해보여") ══
+   저장 = cost-names/_cs {items: {id → {id, date, vendor, prodKey, prodLb, lotId, lotLb, kind, text, link, files:[{name,key,size,type}], at0, by0(적은 사람), at, by, hist:[{at,by,v|act}], hidden, hiddenAt, hiddenBy}}, updatedAt, updatedBy}
+   · 지금 규칙 그대로: cost-names = 마스터 읽기·쓰기 + 경영 열람 읽기만 — 부마스터·열람·팀원·팀원 링크·팀원 엑셀엔 안 보임
+   · 고치기 = 전 값 hist · 지우기 없음(숨기기·되살리기) · 첨부 = 견적서와 같은 파일 보관(KV kind quote · 보기 마스터·경영 열람 · 올리기 마스터)
+   · 업체 묶음 = 공급사 한눈에와 같은 규칙(법인 표기 빼기 + 같은 업체로 묶기) */
+const CS_KINDS=['문의','불량','답변','테스트','기타'];
+const CS={q:'', v:'', kind:'', hid:false};
+const csItems=()=>Object.values((PMS.cs&&PMS.cs.items)||{}).filter(x=>x&&x.id);
+const csSort=(a,b)=>String(b.date||'').localeCompare(String(a.date||''))||String(b.at0||b.at||'').localeCompare(String(a.at0||a.at||''));
+const csVKey=n=>{ const s=String(n||'').trim(); return s?vdResolve(vdNorm(s)||s.toLowerCase()):''; };
+function csOfProd(k, all){ return csItems().filter(x=>x.prodKey===k&&(all||!x.hidden)).sort(csSort); }
+function csProdLb(x){ if(!x.prodKey) return ''; return P.some(q=>pKey(q)===x.prodKey)?idLabel(x.prodKey):(x.prodLb||''); }
+const csTxt=v=>[v.date, v.vendor, v.kind, v.text&&String(v.text).slice(0,60)].filter(Boolean).join(' · ')||'(빈 값)';
+const csWho=x=>String(x.by0||x.by||'').split('@')[0];
+/* 파일 보관 (분해원가 견적서와 같은 서버 · functions/api/cost-files) */
+const CSF={api:'/api/cost-files', st:null,
+  async ready(){ if(this.st==null) this.st=await fetch(this.api+'/status',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>!!(j&&j.ready)).catch(()=>false); return this.st; },
+  async call(path,o={}){ const u=auth.currentUser; if(!u) throw new Error('로그인이 필요해요'); const r=await fetch(this.api+path,{...o, headers:{Authorization:'Bearer '+(await u.getIdToken()), ...(o.headers||{})}});
+    if(!r.ok){ let m=''; try{ m=(await r.json()).error||''; }catch(e){} throw new Error(m||`파일 보관 오류 (${r.status})`); } return r; },
+  async upload(f){ if(f.size>20*1048576) throw new Error(`'${f.name}' — 20MB까지 올릴 수 있어요`);
+    if(!/^image\//.test(f.type||'')&&!/pdf$/i.test(f.type||'')&&!/\.(pdf|jpe?g|png|gif|webp|heic|heif)$/i.test(f.name||'')) throw new Error(`'${f.name}' — PDF·이미지만 올릴 수 있어요`);
+    return (await this.call('/upload?kind=quote',{method:'POST', body:f, headers:{'X-File-Name':encodeURIComponent(f.name||'파일')}})).json(); },
+  async open(key,name){ const w=window.open('','_blank'); try{ const b=await (await this.call('/file/'+key+(name?'?name='+encodeURIComponent(name):''))).blob(), u=URL.createObjectURL(b); if(w) w.location=u; else window.open(u,'_blank'); }
+    catch(e){ if(w) w.close(); console.error('[CS 첨부] 열기 실패', e); uiToast('파일을 못 열었어요: '+(e.message||e),'err'); } } };
+async function csPut(id, fn){
+  const ref=db.collection('cost-names').doc('_cs'), at=new Date().toISOString(), by=(curUser&&curUser.email)||''; let out=null;
+  await db.runTransaction(async tx=>{ out=null; const d=await tx.get(ref), items=(d.exists&&d.data().items&&typeof d.data().items==='object')?d.data().items:{};
+    const nx=fn(items[id]?JSON.parse(JSON.stringify(items[id])):null, {at, by}); if(!nx) return; tx.set(ref, {items:{[id]:nx}, updatedAt:at, updatedBy:by}, {merge:true}); out=nx; });
+  if(out){ PMS.cs=PMS.cs||{}; PMS.cs.items={...((PMS.cs&&PMS.cs.items)||{}), [id]:out}; logAct('제조사 CS', '(대외비)', out.kind||''); }   // 활동 기록엔 업체·내용을 안 남김
+  return out; }
+/* 📐 창 안 '제조사 CS 이력' (마스터) */
+function pmCsBlock(k){ if(!pmSeeReal()) return ''; const L=csOfProd(k);
+  return `<div class="pm-csb"><div class="pm-shf-h"><b>제조사 CS 이력</b> <span class="dim">대외비 · 마스터·경영 열람만</span></div>
+    ${L.length?`<ul class="pm-csl">${L.slice(0,3).map(x=>`<li><b>${esc(x.date||'')}</b> · ${esc(x.vendor||'')} · <span class="cs-k cs-${CS_KINDS.indexOf(x.kind)}">${esc(x.kind||'')}</span>${x.lotLb?` · <span class="dim">${esc(x.lotLb)}</span>`:''} — ${esc(String(x.text||'').slice(0,80))}${String(x.text||'').length>80?'…':''}</li>`).join('')}</ul>`:'<div class="dim">아직 없어요</div>'}
+    <div class="bcdlg-btns"><button type="button" class="tbtn" data-csnew="${esc(k)}">＋ CS 적기</button>${L.length?` <button type="button" class="tbtn" data-csall="${esc(k)}">CS 이력 ${L.length}건 보기</button>`:''}</div></div>`; }
+/* CS 적기·고치기 창 */
+function csOpen(id, pre){
+  if(!pmSeeReal()) return; if(!PMS.cards){ pmLoadCards().then(()=>csOpen(id,pre)); return; }
+  const cur=id?((PMS.cs&&PMS.cs.items)||{})[id]:null; if(id&&!cur) return;
+  const v0=cur||{date:pmToday(), vendor:(pre&&pre.vendor)||'', prodKey:(pre&&pre.prodKey)||'', lotId:'', kind:'문의', text:'', link:'', files:[]};
+  const prods=P.filter(p=>!isDeletedProd(p)).map(p=>({k:pKey(p), lb:idLabel(pKey(p))})).sort((a,b)=>a.lb.localeCompare(b.lb,'ko'));
+  const vnames=[...new Set([...vdBuild().map(v=>v.name), ...csItems().map(x=>x.vendor), ...Object.values((PMS.lotsup&&PMS.lotsup.map)||{}).map(x=>x.sup)].map(s=>String(s||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ko'));
+  const idx=pmCardIdx();
+  const lotOpts=k=>{ if(!k) return '<option value="">(제품을 먼저 고르면 로트가 나와요)</option>'; const sh=pmShelfOf(k, idx[k]), L=[...pmLotsOf(k,sh), ...pmLotsOf(k,sh,true)];
+    return `<option value="">(로트 고르지 않음)</option>${L.map(l=>`<option value="${esc(l.id)}"${l.id===v0.lotId?' selected':''}>${esc(pmLotLb(l)+(l.off?' · 뺀 로트':'')+(pmLotSup(l.id)?' · '+pmLotSup(l.id):''))}</option>`).join('')}${v0.lotId&&!L.some(l=>l.id===v0.lotId)?`<option value="${esc(v0.lotId)}" selected>${esc(v0.lotLb||'로트')}</option>`:''}`; };
+  let el=$('#csDlg'); if(el) el.remove(); el=document.createElement('div'); el.id='csDlg'; el.className='bcdlg-bg'; el.setAttribute('role','dialog'); el.setAttribute('aria-label','제조사 CS');
+  const hist=((cur&&cur.hist)||[]).slice(0,8);
+  el.innerHTML=`<div class="bcdlg pm-csdlg"><div class="bcdlg-h"><b>제조사 CS ${id?'고치기':'적기'}</b><span>대외비 · 마스터·경영 열람만</span><button type="button" class="bcdlg-x" aria-label="닫기">✕</button></div><div class="bcdlg-b">
+    <div class="pm-grid pm-grid2"><label class="bcdlg-l">날짜<input type="date" id="csDate" value="${esc(v0.date||'')}"></label>
+      <label class="bcdlg-l">구분<select id="csKind">${CS_KINDS.map(x=>`<option${x===v0.kind?' selected':''}>${x}</option>`).join('')}</select></label></div>
+    <label class="bcdlg-l">제조사·공급사<input id="csVendor" list="csVL" value="${esc(v0.vendor||'')}" placeholder="업체 이름 (목록에서 고르거나 새로 적기)" autocomplete="off"></label>
+    <datalist id="csVL">${vnames.map(s=>`<option value="${esc(s)}">`).join('')}</datalist>
+    <label class="bcdlg-l">제품 <span class="dim">(선택)</span><select id="csProd"><option value="">(제품 고르지 않음)</option>${prods.map(x=>`<option value="${esc(x.k)}"${x.k===v0.prodKey?' selected':''}>${esc(x.lb)}</option>`).join('')}${v0.prodKey&&!prods.some(x=>x.k===v0.prodKey)?`<option value="${esc(v0.prodKey)}" selected>${esc(v0.prodLb||v0.prodKey)}</option>`:''}</select></label>
+    <label class="bcdlg-l">로트 <span class="dim">(선택)</span><select id="csLot">${lotOpts(v0.prodKey)}</select></label>
+    <label class="bcdlg-l">내용<textarea id="csText" rows="5" placeholder="예: 2025년 입고분 문의 — 제조사 답: 보관 온도 확인 요청">${esc(v0.text||'')}</textarea></label>
+    <label class="bcdlg-l">링크 <span class="dim">(선택 · 메일·노션·드라이브 주소)</span><input id="csLink" value="${esc(v0.link||'')}" placeholder="https://…" autocomplete="off"></label>
+    <div class="bcdlg-l">첨부 <span class="dim">(선택 · PDF·이미지 · 20MB까지)</span>
+      ${(v0.files||[]).length?`<div class="cs-files">${v0.files.map(f=>`<button type="button" class="tbtn" data-csfile="${esc(f.key)}" data-csfn="${esc(f.name||'')}">📎 ${esc(f.name||'파일')}</button>`).join(' ')}</div>`:''}
+      <input type="file" id="csFiles" accept=".pdf,image/*" multiple><span id="csFsSt" class="dim"></span></div>
+    <div id="csChk" class="bcdlg-chk"></div>
+    <div class="bcdlg-btns">${id?`<button type="button" class="tbtn" id="csHide">${cur.hidden?'되살리기':'숨기기'}</button>`:''}<span style="flex:1"></span><button type="button" class="tbtn primary" id="csSave">저장</button></div>
+    <div class="bcdlg-note">적은 사람 = ${esc(id?csWho(cur):String((curUser&&curUser.email)||'').split('@')[0])}${id&&cur.at?` · 마지막 고침 ${esc(String(cur.by||'').split('@')[0])} ${fmtTs(cur.at)}`:''} · 고치면 전 내용이 아래 기록에 남아요 · 지우기 없음(숨기기만)</div>
+    ${hist.length?`<div class="bcdlg-gone"><b>바뀌기 전 기록</b>${hist.map(h=>`<div class="dim">${fmtTs(h.at)} ${esc(String(h.by||'').split('@')[0])} · ${esc(h.act||csTxt(h.v||{}))}</div>`).join('')}</div>`:''}
+  </div></div>`;
+  document.body.appendChild(el);
+  const snap=()=>[...el.querySelectorAll('input:not([type=file]),select,textarea')].map(i=>i.value).join('\u0001')+(el.querySelector('#csFiles').files.length);
+  const s0=snap(), onKey=e=>{ if(e.key==='Escape') tryClose(); }, close=()=>{ el.remove(); document.removeEventListener('keydown',onKey); };
+  const tryClose=()=>{ if(snap()!==s0&&!confirm('저장 안 한 내용이 있어요. 닫을까요?')) return; close(); };
+  document.addEventListener('keydown',onKey);
+  CSF.ready().then(ok=>{ if(!ok){ const f=el.querySelector('#csFiles'); if(f) f.disabled=true; const s=el.querySelector('#csFsSt'); if(s) s.textContent='📦 파일 보관 준비 중 — 지금은 링크로 적어 주세요'; } });
+  el.addEventListener('change', e=>{ if(e.target.id==='csProd') el.querySelector('#csLot').innerHTML=lotOpts(e.target.value); });
+  el.addEventListener('click', async e=>{
+    if(e.target===el||e.target.closest('.bcdlg-x')) return tryClose();
+    const fb=e.target.closest('[data-csfile]'); if(fb){ CSF.open(fb.dataset.csfile, fb.dataset.csfn); return; }
+    const hb=e.target.closest('#csHide'); if(hb){ const hide=!cur.hidden; if(!confirm(hide?'이 CS 기록을 숨길까요? (지우지 않아요 · CS 이력 › 숨긴 것도 보기에서 되살려요)':'이 CS 기록을 되살릴까요?')) return;
+      hb.disabled=true; try{ await csPut(id, (c,{at,by})=>c?{...c, hidden:hide, hiddenAt:at, hiddenBy:by, hist:[{at,by,act:hide?'숨김':'되살림'}, ...(c.hist||[])]}:null); gridToast(hide?'숨겼어요':'되살렸어요'); close(); csRefresh(); }
+      catch(e2){ console.error('[cost-names/_cs] 숨기기 실패', e2); el.querySelector('#csChk').innerHTML=`<span class="bad">실패: ${esc(e2.code||e2.message||e2)}</span>`; hb.disabled=false; } return; }
+    const sb=e.target.closest('#csSave'); if(!sb) return;
+    const g=s=>String((el.querySelector(s)||{}).value||'').trim(), chk=el.querySelector('#csChk');
+    const date=pmDate(g('#csDate')), vendor=g('#csVendor').slice(0,100), text=g('#csText').slice(0,4000), link=g('#csLink').slice(0,500), kind=CS_KINDS.includes(g('#csKind'))?g('#csKind'):'기타';
+    const prodKey=g('#csProd'), lotId=g('#csLot'), lotSel=el.querySelector('#csLot'), lotLb=lotId&&lotSel&&lotSel.selectedOptions[0]?lotSel.selectedOptions[0].textContent:'';
+    const bad=[!date&&'날짜', !vendor&&'제조사·공급사', !text&&'내용', link&&!/^https?:\/\//i.test(link)&&'링크(https://…)'].filter(Boolean);
+    if(bad.length){ chk.innerHTML=`<span class="bad">✕ ${esc(bad.join(', '))} 을(를) 넣어 주세요</span>`; return; }
+    sb.disabled=true; const fl=[...(el.querySelector('#csFiles').files||[])], up=[];
+    try{ for(const f of fl){ chk.innerHTML=`<span class="dim">파일 올리는 중… ${esc(f.name)}</span>`; const r=await CSF.upload(f); up.push({name:r.name||f.name, key:r.key, size:r.size||f.size, type:r.type||f.type||''}); } }
+    catch(e2){ console.error('[CS 첨부] 올리기 실패', e2); chk.innerHTML=`<span class="bad">파일 올리기 실패: ${esc(e2.message||e2)} — 저장 안 함</span>`; sb.disabled=false; return; }
+    const nid=id||('cs'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)), nv={date, vendor, prodKey, prodLb:prodKey?idLabel(prodKey):'', lotId, lotLb:lotId?lotLb:'', kind, text, link};
+    try{ const out=await csPut(nid, (c,{at,by})=>{ if(!c) return {id:nid, ...nv, files:up, at0:at, by0:by, at, by, hist:[]};
+        const F=['date','vendor','prodKey','lotId','kind','text','link'], ov={}; F.forEach(f=>{ ov[f]=c[f]??''; }); ov.prodLb=c.prodLb||''; ov.lotLb=c.lotLb||'';
+        if(F.every(f=>String(nv[f])===String(ov[f]))&&!up.length) return null;
+        return {...c, ...nv, files:[...(c.files||[]), ...up], at, by, hist:[{at:c.at||'', by:c.by||'', v:ov}, ...(c.hist||[])]}; });
+      gridToast(out?'CS 기록 저장':'바뀐 것이 없어요'); close(); csRefresh(); }
+    catch(e2){ console.error('[cost-names/_cs] 저장 실패', e2); chk.innerHTML=`<span class="bad">저장 실패: ${esc(e2.code||e2.message||e2)}</span>`; sb.disabled=false; }
+  });
+}
+function csRefresh(){ const on=id=>{ const s=$('#'+id); return s&&s.classList.contains('on'); }; if(on('sh-cs')) renderCs(); if(on('sh-vendors')) renderVendors(); }
+/* 제조사 › CS 이력 탭 (마스터) — 업체별로 묶고 최근 날짜가 위 */
+function renderCs(){ const box=$('#csBody'); if(!box) return;
+  if(!pmSeeReal()){ box.innerHTML='<div class="pm-load">CS 이력은 마스터만 볼 수 있어요 (대외비)</div>'; $('#csFilters').innerHTML=''; $('#csMeta').textContent=''; return; }
+  if(!PMS.cards){ box.innerHTML='<div class="pm-load">불러오는 중…</div>'; pmLoadCards().then(renderCs); return; }
+  const all=csItems(), q=CS.q.trim().toLowerCase(), vname=new Map(); all.slice().sort(csSort).forEach(x=>{ const k=csVKey(x.vendor); if(k&&!vname.has(k)) vname.set(k, x.vendor); });
+  const list=all.filter(x=>(CS.hid||!x.hidden)&&(!CS.v||csVKey(x.vendor)===CS.v)&&(!CS.kind||x.kind===CS.kind)&&(!q||[x.vendor,csProdLb(x),x.text,x.lotLb,x.kind,x.date].some(s=>String(s||'').toLowerCase().includes(q)))).sort(csSort);
+  const opt=(v,l,c)=>`<option value="${esc(v)}"${c===v?' selected':''}>${esc(l)}</option>`;
+  $('#csFilters').innerHTML=`<input class="pm-q" id="csQ" type="search" placeholder="🔍 업체·제품·내용" value="${esc(CS.q)}" aria-label="CS 찾기">
+    <select id="csFV" aria-label="업체">${opt('','업체 전체',CS.v)}${[...vname].sort((a,b)=>a[1].localeCompare(b[1],'ko')).map(([k,n])=>opt(k,n,CS.v)).join('')}</select>
+    <select id="csFK" aria-label="구분">${opt('','구분 전체',CS.kind)}${CS_KINDS.map(x=>opt(x,x,CS.kind)).join('')}</select>
+    <label class="pm-chk"><input type="checkbox" id="csFH"${CS.hid?' checked':''}> 숨긴 것도</label>`;
+  const G=new Map(); list.forEach(x=>{ const k=csVKey(x.vendor)||'-'; if(!G.has(k)) G.set(k,[]); G.get(k).push(x); });
+  const nHid=all.filter(x=>x.hidden).length;
+  $('#csMeta').textContent=`CS ${list.length}건 · 업체 ${G.size}곳${nHid?` · 숨김 ${nHid}`:''}${CS.q||CS.v||CS.kind?` (전체 ${all.filter(x=>!x.hidden).length}건)`:''}`;
+  const row=x=>`<tr class="cs-row${x.hidden?' off':''}" data-csedit="${esc(x.id)}" title="눌러서 고치기 · 숨기기"><td data-lb="날짜">${esc(x.date||'')}</td><td data-lb="제품">${esc(csProdLb(x))}</td><td data-lb="로트">${esc(x.lotLb||'')}</td><td data-lb="구분"><span class="cs-k cs-${CS_KINDS.indexOf(x.kind)}">${esc(x.kind||'')}</span>${x.hidden?' <span class="dim">숨김</span>':''}</td>
+    <td class="cs-t" data-lb="내용">${esc(x.text||'')}${(x.hist||[]).length?` <span class="dim">(고침 ${(x.hist||[]).filter(h=>h.v).length})</span>`:''}</td><td data-lb="첨부">${(x.files||[]).map(f=>`<button type="button" class="tbtn cs-fb" data-csfile="${esc(f.key)}" data-csfn="${esc(f.name||'')}" title="${esc(f.name||'')}">📎</button>`).join('')}${x.link?`<a class="pm-lnk" href="${esc(x.link)}" target="_blank" rel="noopener">링크</a>`:''}</td><td data-lb="적은 사람">${esc(csWho(x))}</td></tr>`;
+  box.innerHTML=!list.length?`<div class="pm-load">${all.length?'조건에 맞는 CS 기록이 없어요.':'아직 CS 기록이 없어요 — [＋ CS 적기]로 첫 기록을 남겨요'}</div>`
+    :`<div class="pm-lotw"><table class="pm-lot cs-tbl"><thead><tr><th>날짜</th><th>제품</th><th>로트</th><th>구분</th><th>내용</th><th>첨부</th><th>적은 사람</th></tr></thead>
+      ${[...G].map(([k,L])=>`<tbody><tr class="lt-sep cs-g"><td colspan="7"><b>${esc(vname.get(k)||L[0].vendor||'')}</b> · ${L.length}건 <button type="button" class="tbtn" data-csnewv="${esc(L[0].vendor||'')}">＋ 이 업체 CS</button></td></tr>${L.map(row).join('')}</tbody>`).join('')}</table></div>`;
+}
+document.addEventListener('click',e=>{
+  const lt=e.target.closest('[data-pmlot]'); if(lt){ pmLotOpen(lt.dataset.pmlot); return; }
+  const cf=e.target.closest('[data-csfile]'); if(cf&&!e.target.closest('#csDlg')){ CSF.open(cf.dataset.csfile, cf.dataset.csfn); return; }
+  const cn=e.target.closest('[data-csnew]'); if(cn){ csOpen(null,{prodKey:cn.dataset.csnew}); return; }
+  const cv=e.target.closest('[data-csnewv]'); if(cv){ csOpen(null,{vendor:cv.dataset.csnewv}); return; }
+  const ca=e.target.closest('[data-csall]'); if(ca){ CS.q=idLabel(ca.dataset.csall); CS.v=''; CS.kind=''; gotoTab('sh-cs'); return; }
+  const cva=e.target.closest('[data-csvall]'); if(cva){ CS.v=cva.dataset.csvall; CS.q=''; CS.kind=''; gotoTab('sh-cs'); return; }
+  const ce=e.target.closest('#csBody [data-csedit]'); if(ce&&!e.target.closest('a,button')){ csOpen(ce.dataset.csedit); return; }
+  if(e.target.closest('#csNew')){ csOpen(null,{vendor:CS.v?(csItems().find(x=>csVKey(x.vendor)===CS.v)||{}).vendor||'':''}); return; }
+  if(e.target.closest('#csReload')){ PMS.cards=null; pmLoadCards(true).then(renderCs); return; }
+  if(e.target.closest('#pmLotAll')){ gotoTab('sh-expiry'); return; }
+});
+document.addEventListener('input',e=>{ if(e.target.id==='csQ'){ CS.q=e.target.value; clearTimeout(CS._t); CS._t=setTimeout(()=>{ const pos=e.target.selectionStart; renderCs(); const q=$('#csQ'); if(q){ q.focus(); try{ q.setSelectionRange(pos,pos); }catch(x){} } },250); } });
+document.addEventListener('change',e=>{ const m={csFV:'v',csFK:'kind'}[e.target.id]; if(m){ CS[m]=e.target.value; renderCs(); return; } if(e.target.id==='csFH'){ CS.hid=e.target.checked; renderCs(); } });
+
 /* 엑셀 양식 받기 / 올리기 (마스터·부마스터) — 칸에 값이 있는 것만 바꿈 · '지움' = 빈 값 */
 const PM_TPL=['제품키(고치지 마세요)','자체상품코드','브랜드','상품명','규격','상품 가로(mm)','상품 세로(mm)','상품 높이(mm)','상품 중량(g)','박스 가로(mm)','박스 세로(mm)','박스 높이(mm)','입수(개/박스)','박스 중량(kg)','비고'];
 function pmLogiTemplate(){
@@ -16422,11 +16798,12 @@ function renderVendors(){
   const det=v=>`<tr class="vd-det"><td colspan="11"><div class="vd-dbox">
       <div><b>취급 제품 ${v.prods.length}</b>${v.prods.length?`<ul>${v.prods.map(x=>`<li>${esc(idLabel(pKey(x.p)))} <span class="dim">· ${esc([...x.roles].join(' · '))} · ${esc(PM_SALE[laGroupOf(x.p)]||laGroupOf(x.p))}</span></li>`).join('')}</ul>`:'<div class="dim">없음</div>'}</div>
       <div><b>견적 ${v.quotes.length}</b>${v.quotes.length?`<ul>${v.quotes.slice().sort((a,b)=>String(b.qd).localeCompare(String(a.qd))).map(q=>`<li>${esc(q.p?idLabel(pKey(q.p)):`${q.item} ${q.spec||''}`)} › ${esc(q.comp)} <span class="dim">· ${esc(q.vid)}${q.on?' 적용':''}${q.cc?' · '+esc(q.cc):''} · ${q.price!=null?esc(pmFmt(q.price,true))+(q.cur?' '+esc(q.cur):'원'):'단가 없음'}${q.qd?' · 견적 '+esc(q.qd):''}${q.vu?' · 유효 '+esc(q.vu):''}${q.notion?' · 노션'+(q.nno?' '+esc(q.nno):''):''}${q.nst?' · '+esc(q.nst):''}</span></li>`).join('')}</ul>`:'<div class="dim">없음</div>'}${v.pend.length?`<div class="vd-pend"><b>연결 필요 ${v.pend.length}줄</b> <span>(노션 견적 · 분해원가 품목에 아직 연결 안 됨 · 원가 비교에 안 넣음 · 분해원가 › 연결 필요에서 연결)</span><ul>${v.pend.map(x=>`<li>${esc(`${x.item} ${x.spec}`.trim()||'(제품 없음)')} › ${esc(x.comp)} · ${x.price!=null?esc(pmFmt(x.price,true))+(x.cur?' '+esc(x.cur):'원'):'단가 없음'}${x.qd?' · 견적 '+esc(x.qd):''}${x.nno?' · '+esc(x.nno):''}${x.sample?' · 샘플':''}</li>`).join('')}</ul></div>`:''}</div>
+      ${real?(()=>{ const L=csItems().filter(x=>!x.hidden&&csVKey(x.vendor)===v.key).sort(csSort); return `<div class="vd-cs"><b>CS 이력 ${L.length}</b> <span class="dim">대외비</span>${L.length?`<ul>${L.slice(0,5).map(x=>`<li>${esc(x.date||'')} · <span class="cs-k cs-${CS_KINDS.indexOf(x.kind)}">${esc(x.kind||'')}</span>${csProdLb(x)?` · ${esc(csProdLb(x))}`:''} — ${esc(String(x.text||'').slice(0,60))}</li>`).join('')}</ul>`:''}<div><button type="button" class="tbtn" data-csnewv="${esc(v.name)}">＋ CS 적기</button>${L.length?` <button type="button" class="tbtn" data-csvall="${esc(v.key)}">CS 이력 전부</button>`:''}</div></div>`; })():''}
       ${v.addr?`<div class="dim">주소: ${esc(v.addr)}</div>`:''}${v.alias.length?`<div class="dim">같이 묶인 이름: ${esc(v.alias.join(' · '))}</div>`:''}
       ${real?`<div class="vd-merge">같은 업체로 묶기: <input list="vdNames" class="vd-to" data-vdkey="${esc(v.key)}" placeholder="합칠 업체 이름"> <button type="button" class="tbtn" data-vdmerge="${esc(v.key)}">묶기</button>${v.norms.some(n=>VALIAS[n]&&VALIAS[n].to)?` <button type="button" class="tbtn" data-vdsplit="${esc(v.key)}">묶음 풀기</button>`:''}</div>`:''}
     </div></td></tr>`;
   box.innerHTML=!list.length?'<div class="pm-load">공급사가 없어요.</div>':`<div class="pm-wrap-t"><table class="grid pm-tbl vd-tbl"><thead><tr><th class="pm-nm">공급사</th><th>구분</th><th>유형</th><th>진행 상태</th><th>취급 제품</th><th>견적 받은 제품</th><th>관련 브랜드</th><th class="num">판매중</th><th class="num">개발중·준비중</th><th>마지막 견적일</th><th></th></tr></thead><tbody>
-    ${list.map(v=>`<tr class="vd-row" data-vdopen="${esc(v.key)}"><td class="pm-nm"><b>${esc(v.name)}</b>${v.notion?' <span class="tag">노션</span>':''}${v.alias.length?` <span class="dim">외 ${v.alias.length}</span>`:''}</td><td class="${v.region===PM_E.chk?'pm-e pm-flag':''}">${esc(v.region)}</td><td>${esc(v.type)}</td><td class="${v.status===PM_E.unm?'pm-e':''}">${esc(v.status)}</td>
+    ${list.map(v=>`<tr class="vd-row" data-vdopen="${esc(v.key)}"><td class="pm-nm"><b>${esc(v.name)}</b>${v.notion?' <span class="tag">노션</span>':''}${real?(n=>n?` <span class="tag cs">CS ${n}</span>`:'')(csItems().filter(x=>!x.hidden&&csVKey(x.vendor)===v.key).length):''}${v.alias.length?` <span class="dim">외 ${v.alias.length}</span>`:''}</td><td class="${v.region===PM_E.chk?'pm-e pm-flag':''}">${esc(v.region)}</td><td>${esc(v.type)}</td><td class="${v.status===PM_E.unm?'pm-e':''}">${esc(v.status)}</td>
       <td class="pm-wrap">${esc(v.prodTxt)}</td><td class="pm-wrap">${esc(v.quoteTxt)}${v.pendTxt?`${v.quoteTxt?'<br>':''}<span class="vd-pend" title="노션 견적 중 아직 분해원가 품목에 연결 안 된 줄 — 원가 비교에는 안 들어가요">${esc(v.pendTxt)} · 연결 필요 ${v.pend.length}줄</span>`:''}</td><td>${esc(v.brands)}</td><td class="num">${v.sale}</td><td class="num">${v.prep}</td><td class="${v.last===PM_E.unm?'pm-e':''}">${esc(v.last)}</td><td>${VD.open[v.key]?'▴':'▾'}</td></tr>${VD.open[v.key]?det(v):''}`).join('')}</tbody></table></div>
     ${real?`<datalist id="vdNames">${all.map(v=>`<option value="${esc(v.name)}">`).join('')}</datalist>`:''}`;
 }
@@ -16573,16 +16950,16 @@ async function pmExportBook(){
     const PH={v:'',s:0};
     // ② 상품 마스터 — 상품명 왼쪽 '사진' (세트는 비움)
     const iNm=cols0.findIndex(c=>c[0]==='name'), cols=[...cols0.slice(0,iNm), ['photo','사진',PM_PHOTO.w], ...cols0.slice(iNm)], im2=[], ht2={};
-    const s2=[H(cols.map(c=>c[1])), ...rows.map((r,i)=>{ photoAt(im2,ht2,i+1,iNm,pmCardPhoto(cardOf(r))); return cols.map(c=>{ if(c[0]==='photo') return PH; const v0=r[c[0]], v=(r.src&&r.src[c[0]])?`${v0} (${r.src[c[0]]})`:v0, c2=pmCell(v,c[0]==='memo'||c[0]==='comp'?'wrap':''); if(r.chk.has(c[0])) c2.s=typeof c2.v==='number'?9:4; return c2; }); })];
+    const s2=[H(cols.map(c=>c[1])), ...rows.map((r,i)=>{ photoAt(im2,ht2,i+1,iNm,pmCardPhoto(cardOf(r))); return cols.map(c=>{ if(c[0]==='photo') return PH; const v0=r[c[0]], v=(r.src&&r.src[c[0]])?`${v0} (${r.src[c[0]]})`:v0, c2=pmCell(v,['memo','comp','shMemo','lots'].includes(c[0])?'wrap':''); if(r.chk.has(c[0])) c2.s=typeof c2.v==='number'?9:4; return c2; }); })];
     // ③ 개당 원가 한눈에 · ④ 개당 원가 분해 (분해 완료 단품)
     const done=rowsDone, names=PMS.names||{}, im3=[], ht3={}, im4=[], ht4={};
     const vName=(card,r)=>{ const v=(window.PCC?PCC.vendorsOf(r):[]).find(x=>x.vid===(r.sel||'A'))||{}; if(real){ const m=((names[card.id]||{}).vsup||{})[r.id]||{}; return m[v.vid]||v.alias||''; } return v.alias||''; };
-    const s3=[H(['브랜드','사진','상품명','규격','개당 원가','상품원가','부자재원가','물류·통관·1회 비용','확정/임시','가격정책표 원가','차이','원가 구성(큰 순서)'])], s4=[H(['브랜드','상품명','규격','분류','구분','사진','구성요소','적용 업체','통화','견적 단가','단가(부가세 별도·원)','개당 사용량','개당/1회','생산 수량','개당 금액','상태'])];
+    const s3=[H(['브랜드','사진','상품명','규격','개당 원가(V-)','상품원가(V-)','부자재원가(V-)','물류·통관·1회 비용(V-)','확정/임시','가격정책표 원가(V-)','차이(V-)','원가 구성(큰 순서 · V-)'])], s4=[H(['브랜드','상품명','규격','분류','구분','사진','구성요소','적용 업체','통화','견적 단가(부가세 칸대로)','단가(V-·원)','개당 사용량','개당/1회','생산 수량','개당 금액(V-)','상태'])];
     done.forEach(r=>{ const card=r.calc.card, x=r.calc.x, parts=(card.rows||[]).map((row,i)=>({row, m:x.rows[i]})).filter(o=>!PCC.rowEmpty(o.row));
       const top=parts.slice().sort((a,b)=>b.m.per-a.m.per).filter(o=>o.m.per>0).map(o=>`${o.row.name||o.row.kind} ${Math.round(o.m.per).toLocaleString('ko-KR')}`).join(' > ');
       photoAt(im3,ht3,s3.length,1,pmCardPhoto(card)); s3.push([pmCell(r.brand),PH,pmCell(r.name),pmCell(r.spec),pmCell(r.unit),pmCell(r.cp),pmCell(r.cs),pmCell(r.cl),pmCell(r.st),pmCell(r.pt),pmCell(r.diff),pmCell(top,'wrap')]);
-      parts.forEach(o=>{ const row=o.row, cls=PCC.clsOf(row); photoAt(im4,ht4,s4.length,5,pmRowPhoto(row)); s4.push([pmCell(r.brand),pmCell(r.name),pmCell(r.spec),pmCell(PCC.CLS_NAME[cls]),pmCell(row.kind||'기타'),PH,pmCell(row.name||''),pmCell(vName(card,row)||PM_E.unm),pmCell(row.cur||'원'),pmCell(pmN(row.price)??PM_E.chk),pmCell(o.m.unitV,'dec'),pmCell(pmN(row.usage)??''),pmCell(row.per||'개당'),pmCell(pmN(card.qty)??PM_E.chk),pmCell(o.m.per,'dec'),pmCell(o.m.st)]); });
-      s4.push([{v:r.brand,s:5},{v:r.name,s:5},{v:r.spec,s:5},{v:'소계',s:5},{v:`상품 ${Math.round(r.cp).toLocaleString('ko-KR')} · 부자재 ${Math.round(r.cs).toLocaleString('ko-KR')} · 물류·1회 ${Math.round(r.cl).toLocaleString('ko-KR')}`,s:5},{v:'',s:5},{v:'',s:5},{v:'',s:5},{v:'',s:5},{v:'',s:5},{v:'',s:5},{v:'',s:5},{v:'',s:5},{v:'',s:5},{v:Math.round(r.unit*100)/100,s:6},{v:r.st,s:5}]); });
+      parts.forEach(o=>{ const row=o.row, cls=PCC.clsOf(row); photoAt(im4,ht4,s4.length,5,pmRowPhoto(row)); s4.push([pmCell(r.brand),pmCell(r.name),pmCell(r.spec),pmCell(PCC.CLS_NAME[cls]),pmCell(row.kind||'기타'),PH,pmCell(row.name||''),pmCell(vName(card,row)||PM_E.unm),pmCell(row.cur||'원'),pmCell(pmN(row.price)??PM_E.chk),pmCell(o.m.unitV,'dec'),pmCell(pmN(row.usage)??''),pmCell(row.per||'개당'),pmCell(r.qn?PM_QN:(pmN(card.qty)??PM_E.chk)),pmCell(r.qn?PM_QN:o.m.per,'dec'),pmCell(o.m.st)]); });
+      s4.push([{v:r.brand,s:5},{v:r.name,s:5},{v:r.spec,s:5},{v:'소계',s:5},{v:r.qn?'수량 필요 — 분해원가 카드에 생산 수량을 넣으면 계산돼요':`상품 ${Math.round(r.cp).toLocaleString('ko-KR')} · 부자재 ${Math.round(r.cs).toLocaleString('ko-KR')} · 물류·1회 ${Math.round(r.cl).toLocaleString('ko-KR')}`,s:5},{v:'',s:5},{v:'',s:5},{v:'',s:5},{v:'',s:5},{v:'',s:5},{v:'',s:5},{v:'',s:5},{v:'',s:5},{v:'',s:5},{v:r.qn?PM_QN:Math.round(r.unit*100)/100,s:r.qn?5:6},{v:r.st,s:5}]); });
     // ⑤ 공급사별 보기
     const vds=seeCost?vdBuild():[];
     const s5=[H(['공급사','구분','유형','진행 상태','취급 제품','견적 받은 제품','관련 브랜드','판매중 제품(수)','개발중·준비중 제품(수)','마지막 견적일','주소'])];
@@ -16610,9 +16987,19 @@ async function pmExportBook(){
       ['출고박스 규격','상품 마스터 › 규격·중량 (product-meta/prod-logi)',filled(rows,'box'),tot,''],
       ['입수','상품 마스터 › 규격·중량 (product-meta/prod-logi)',filled(rows,'inq'),tot,''],
       ['중량','상품 마스터 › 규격·중량 (product-meta/prod-logi · 상품 g · 박스 kg)',filled(rows,'wt'),tot,''],
+      ['표시 유통/사용기간','상품 마스터 › 📐 유통기한 (product-meta/prod-shelf · 2026-12-03 새로) · 비면 분해원가 카드',filled(rows,'shD'),tot,fbN('shD')?`분해원가에서 가져온 ${fbN('shD')}개 포함(저장 안 함)`:'개월 · 라벨·판매'],
+      ['실 유통기한','상품 마스터 › 📐 유통기한 (product-meta/prod-shelf) · 제조사 권장 · 비면 분해원가 카드',filled(rows,'shR'),tot,fbN('shR')?`분해원가에서 가져온 ${fbN('shR')}개 포함(저장 안 함)`:'개월 · 로트 기본값'],
+      ['유통기한 메모/근거','상품 마스터 › 📐 유통기한 (product-meta/prod-shelf)',filled(rows,'shMemo'),tot,''],
+      ['로트(입고분)','상품 마스터 › 🗓 로트 (product-meta/prod-shelf · 제조일자·수량·입고일·개월 · 공급처 = 마스터만)',rows.filter(r=>r.lotN>0).length,tot,'만료일 = 제조일자 + 개월 − 1일 · ⑦ 시트'],
       ['판매 상태','가격정책표 › 상태 탭 (product-meta/prod-status · 단종예정)',filled(rows,'sale'),tot,'판매중·준비중·단종예정·단종']];
     const s6=[H(['항목','관리 위치','관리 여부','채워진 수','대상 수','채움 %','비고'])];
     it.forEach(([a,b,n,d,c])=>{ const g=st6(n,d), c2=pmCell(g); if(g!=='관리 중'&&g!=='해당 없음') c2.s=4; s6.push([pmCell(a),pmCell(b,'wrap'),c2,pmCell(n),pmCell(d),{v:d?Math.round(n/d*1000)/10:'',s:8},pmCell(c,'wrap')]); });
+    // ⑦ 로트·유통기한 (2026-12-03 12-b·12-c) — 실 기준 만료 가까운 순(= 출고 순서) · 뺀 로트는 아래 · 공급처 = 마스터만
+    const s7=[H(['브랜드','상품명','규격','자체상품코드','제조일자','수량','입고일',...(real?['공급처(구매처) · 대외비']:[]),'이 로트 유통/사용기간(개월)','적용 실 기간(개월)','표시 유통/사용기간(개월)','만료일(실 기준)','만료일(표시 기준)','남은 기간(실)','메모','상태'])], lotAll=[];
+    rows.forEach(r=>{ const sh=r.shelf||{}; pmLotsOf(r.k, sh).forEach(l=>lotAll.push({r,l,sh,off:0})); pmLotsOf(r.k, sh, true).forEach(l=>lotAll.push({r,l,sh,off:1})); });
+    lotAll.sort((a,b)=>(a.off-b.off)||pmLotSort(a.l,b.l));
+    lotAll.forEach(({r,l,sh,off})=>s7.push([pmCell(r.brand),pmCell(r.name),pmCell(r.spec),pmCell(r.code===PM_E.unm?'':r.code),pmCell(l.mfg||''),pmCell(pmN(l.qty)??''),pmCell(l.inDate||''),...(real?[pmCell(pmLotSup(l.id))]:[]),pmCell(pmN(l.m)??''),pmCell(l.mR??''),pmCell(sh.disp??''),pmCell(l.xr||''),pmCell(l.xd||''),pmCell(off?'':(l.left||'')),pmCell(l.memo||'','wrap'),pmCell(off?'뺀 로트':'')]));
+    if(!lotAll.length) s7.push([pmCell('아직 넣은 로트가 없어요 — 상품 마스터 🗓 에서 넣어요')]);
     // ① 작성 기준
     const who=(curUser&&curUser.email)||'', role=real?'마스터 (실제 이름)':seeCost?'부마스터 (제조사 = 가칭 · 공급처 = 마스터 전용)':TEAM_MODE?'팀원 (원가·제조사·공급처 칸 없음)':'열람 (원가·제조사·공급처 칸 없음)';
     const s1=[[{v:'상품 마스터 — 1차 현황조사(AS-IS) 작성 기준',s:3}],[],H(['구분','내용']),
@@ -16625,15 +17012,19 @@ async function pmExportBook(){
         ['세트','구성 단품 × 수량 합 · 구성 단품이 모두 분해 완료면 분류별 합도 · 아니면 분류 칸 = 확인 필요 · 확정/임시 = 구성 단품이 모두 확정이면 확정'],
         ['차이','개당 원가 − 가격정책표 원가 (분해 완료만 · + = 분해원가가 더 큼)'],
         ['표기 규칙','기준 없음 = 비교·판단할 기준 값이 없음(예: 가격정책표 원가 없이 분해만 있음, 카드 없는 제품의 확정/임시) · 입력 전 = 칸은 있으나 아직 안 넣음(바코드·코드·규격·중량·제조사 등) · (분해원가) = 가격정책표 칸이 비어 분해원가 카드에서 가져와 보여 준 값(저장은 안 함) · 확인 필요 = 값이 없거나 맞는지 봐야 함(분해 전 부자재·물류, 생산 방식, 바코드 검사 오류 · 노란 칸) · 해당 없음 = 그 제품엔 없는 칸(단품의 구성품, 세트의 제조사·생산 방식 등)'],
+        ['부가세 표기','(V-) = 부가세 별도 · 이 파일의 원가 칸은 모두 부가세 별도(V-) · 판매가는 채널마다 (V+ 부가세 포함 / V- 별도)'],
+        ['수량 필요','분해원가 카드에 생산 수량이 비어 개당 금액이 0인 제품 — 0원 대신 이렇게 적음(계산식은 엑셀 표준_원가계산기_v7 그대로) · 카드에 생산 수량을 넣으면 계산돼요'],
+        ['유통기한·로트','표시 유통/사용기간·실 유통기한(제조사 권장)·메모 = 상품 마스터 📐 창(product-meta/prod-shelf · 2026-12-03 새로 · 비면 분해원가 카드 값 (분해원가)) · 로트 = 제조일자·수량·입고일·이 로트 유통/사용기간·메모(+ 공급처 = 마스터만) → 만료일(실) = 제조일자 + (로트 개월 → 없으면 실 유통기한) − 1일 · 만료일(표시) = 제조일자 + 표시 유통/사용기간 − 1일 · ⑦ 시트'],
         ['사진','② ③ = 분해원가 카드 사진(썸네일) · ④ = 구성요소 줄 사진(없으면 적용 업체 사진) · 분해원가에 저장된 작은 사진만 넣음(원본 아님) · 세트·사진 없는 줄 = 빈칸 · 분해원가 카드를 못 읽는 계정(열람·팀원)은 사진 칸이 비어요'],
-        ['시트','① 작성 기준 · ② 상품 마스터 · ③ 개당 원가 한눈에(분해 완료) · ④ 개당 원가 분해(구성요소 줄 + 소계) · ⑤ 공급사별 보기 · ⑥ 항목별 관리 현황']].map(([a,b])=>[pmCell(a),pmCell(b,'wrap')])];
+        ['시트','① 작성 기준 · ② 상품 마스터 · ③ 개당 원가 한눈에(분해 완료) · ④ 개당 원가 분해(구성요소 줄 + 소계) · ⑤ 공급사별 보기 · ⑥ 항목별 관리 현황 · ⑦ 로트·유통기한']].map(([a,b])=>[pmCell(a),pmCell(b,'wrap')])];
     const W2=cols.map(c=>c[2]);
     const sheets=[{name:'① 작성 기준', rows:s1, widths:[16,110]},
       {name:'② 상품 마스터', rows:s2, widths:W2, freeze:{r:1,c:iNm+2}, filter:true, images:im2, rowHt:ht2},
       ...(seeCost?[{name:'③ 개당 원가 한눈에', rows:s3, widths:[12,PM_PHOTO.w,26,10,11,11,11,12,9,12,10,60], freeze:{r:1,c:4}, filter:true, images:im3, rowHt:ht3},
         {name:'④ 개당 원가 분해', rows:s4, widths:[12,26,10,12,11,PM_PHOTO.w,22,18,6,11,12,9,8,9,11,9], freeze:{r:1,c:3}, filter:true, images:im4, rowHt:ht4},
         {name:'⑤ 공급사별 보기', rows:s5, widths:[22,8,14,10,50,40,22,10,12,12,26], freeze:{r:1,c:1}, filter:true}]:[]),
-      {name:'⑥ 항목별 관리 현황', rows:s6, widths:[16,56,11,10,9,9,40], freeze:{r:1,c:1}, filter:true}];
+      {name:'⑥ 항목별 관리 현황', rows:s6, widths:[16,56,11,10,9,9,40], freeze:{r:1,c:1}, filter:true},
+      {name:'⑦ 로트·유통기한', rows:s7, widths:[12,26,10,13,11,8,11,...(real?[18]:[]),12,11,12,12,12,14,30,9], freeze:{r:1,c:3}, filter:true}];
     // 사진이 든 시트는 모든 줄 높이를 미리 적음 — 높이가 안 정해진 줄(머리줄·긴 글자)은 LibreOffice 가 연 뒤 높이를 바꿔 그림이 어긋남 (엑셀은 칸 기준이라 그대로)
     const estHt=(row,ws)=>{ let ln=1; row.forEach((c,i)=>{ if(!c||typeof c!=='object'||![1,4,7].includes(c.s)) return; const t=String(c.v??''); if(!t) return; const w=Math.max(2,(ws[i]||10)-1); let u=0; for(const ch of t) u+=/[\u1100-\u11FF\u3130-\u318F\uAC00-\uD7AF\u4E00-\u9FFF]/.test(ch)?1.75:1; ln=Math.max(ln,Math.ceil(u/w)); }); return Math.min(409,Math.round(ln*13.5+3)); };
     sheets.forEach(sh=>{ if(!(sh.images||[]).length) return; sh.rowHt=sh.rowHt||{}; sh.rows.forEach((r,i)=>{ const e=estHt(r,sh.widths||[]); sh.rowHt[i]=Math.max(sh.rowHt[i]||0, i===0?Math.max(30,e):Math.max(15,e)); }); });

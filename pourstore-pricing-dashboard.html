@@ -5285,25 +5285,52 @@ window.vatCheck=vatCheck;
 function setCheck(){
   const sets=P.filter(p=>!isDeletedProd(p)&&isPackage(p)), out={nSets:sets.length, chans:[]};
   COLS().forEach(ch=>{ const on=chSetAll(ch), r={uid:ch.uid, ch:(chCode(ch)?chCode(ch)+' ':'')+chDisp(ch), on, shown:0, wouldBlank:0, blankNow:0, ex:[]};
-    sets.forEach(p=>{ const cur=effPrice(p,ch.uid), loose=pkgPriceLoose(p,ch.uid), gaps=pkgGaps(p,ch.uid);
+    r.ovr=[]; r.nOvr=0; r.ghOwn=[]; r.nGhOwn=0;
+    sets.forEach(p=>{ const cur=effPrice(p,ch.uid), loose=pkgPriceLoose(p,ch.uid), gaps=pkgGaps(p,ch.uid), ov=pkgOvr(p,ch.uid);
       if(cur!=null) r.shown++;
+      if(ov!=null){ r.nOvr++; if(r.ovr.length<30) r.ovr.push({p:p.name+(p.spec&&p.spec!=='-'?' ('+p.spec+')':''), sum:pkgSumLabel(p,ch.uid), v:priceRound(ch.uid,ov)}); return; }   // 직접 넣은 세트 값이 먼저 (13c)
+      if(GHCH_BY_UID[ch.uid]){ const g=GHCH_BY_UID[ch.uid], id=ghIdOf(p), own=id?+((GHPP[id]||{})[g.ghName]):0; if(own>0 && own!==cur){ r.nGhOwn++; if(r.ghOwn.length<30) r.ghOwn.push({p:p.name+(p.spec&&p.spec!=='-'?' ('+p.spec+')':''), cur, own}); } }   // GroHome 에 세트 자체 가격이 있는데 화면은 구성품 합 (보기만)
       if(loose!=null && gaps.length){ if(on) r.blankNow++; else r.wouldBlank++;
         if(r.ex.length<30) r.ex.push({p:p.name+(p.spec&&p.spec!=='-'?' ('+p.spec+')':''), v:priceRound(ch.uid,loose), gaps}); } });
     out.chans.push(r); });
   return out;
 }
 window.setCheck=setCheck;
+/* 원 단위 점검 (13 · 2026-12-04) — '원 단위 그대로' 채널에서 100원 올림을 안 해서 달라진 칸(전 = 100원 올림 → 후 = 원 단위) · 부가세 별도로 바뀐 그로홈 채널 마진 전→후 · 콘솔 wonCheck() */
+function wonCheck(){
+  const live=P.filter(p=>!isDeletedProd(p)), out=[];
+  COLS().filter(chWon).forEach(ch=>{ const r={uid:ch.uid, ch:(chCode(ch)?chCode(ch)+' ':'')+chDisp(ch), vat:chVat(ch), cells:0, diff:0, ex:[], vatEx:[]};
+    live.forEach(p=>{ const v=effPrice(p,ch.uid); if(v==null) return; r.cells++;
+      if(ceil100(v)!==v){ r.diff++; if(r.ex.length<30) r.ex.push({p:p.name+(p.spec&&p.spec!=='-'?' ('+p.spec+')':''), before:ceil100(v), after:v, set:isPackage(p)}); }
+      if(GHCH_BY_UID[ch.uid] && r.vat!=='inc' && r.vatEx.length<5){ const mc=mCost(p); if(mc!=null){ const a=PCC.vatMargin(v,mc,'inc'), b=PCC.vatMargin(v,mc,r.vat); if(a&&b) r.vatEx.push({p:p.name+(p.spec&&p.spec!=='-'?' ('+p.spec+')':''), v, mb:a.amt, rb:a.rate, ma:b.amt, ra:b.rate}); } } });
+    out.push(r); });
+  return out;
+}
+window.wonCheck=wonCheck;
 function renderSetCheck(){
   const box=$('#setCheckBox'); if(!box) return; if(TEAM_MODE){ box.innerHTML=''; return; }
-  const r=setCheck(), hit=r.chans.filter(x=>x.wouldBlank||x.blankNow);
+  const r=setCheck(), hit=r.chans.filter(x=>x.wouldBlank||x.blankNow), ovr=r.chans.filter(x=>x.nOvr), gho=r.chans.filter(x=>x.nGhOwn), wc=wonCheck();
+  const nm=p=>esc(p), sec=(t)=>`<div style="margin-top:10px;font-weight:700;color:var(--xl-green-dark)">${t}</div>`;
+  const row=(head,line,exs,more)=>`<div style="border-top:1px solid var(--border,#E5E7EB);padding:7px 0">
+      <div style="display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline">${head}${line}</div>
+      ${exs.length?`<details style="margin-top:2px"><summary style="cursor:pointer;color:var(--blue)">예 ${exs.length}개${more>exs.length?' (처음 '+exs.length+'개만)':''}</summary>${exs.map(e=>`<div style="margin:3px 0 3px 10px;word-break:keep-all;overflow-wrap:anywhere">${e}</div>`).join('')}</details>`:''}</div>`;
   box.innerHTML=`<div class="panel"><h3>세트 가격 점검 <span class="tag">지금 데이터 · 값은 안 바꿈 · 세트 ${r.nSets.toLocaleString()}개</span></h3><div class="bd" style="font-size:12.5px;line-height:1.7">
-    세트 판매가 = 구성품 × 수량 합. '세트 다 있을 때만'(아래 표)을 켠 채널은 구성품 중 하나라도 그 채널 가격이 없으면 세트 칸이 빈칸이 돼요(마우스 = 빠진 구성품). 꺼 둔 채널은 예전처럼 있는 구성품만 더해요.<br>
-    ${hit.length?'':'<b>모든 채널에서 바뀌는 세트 칸 없음</b> — 켜도 지금 보이는 값은 그대로예요.'}
-    ${hit.map(x=>`<div style="border-top:1px solid var(--border,#E5E7EB);padding:7px 0">
-      <div style="display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline"><b>${esc(x.ch)}</b>
-        ${x.on?`<span style="color:var(--xl-green-dark);font-weight:700">적용 중</span><span>빈칸 <b>${x.blankNow.toLocaleString()}</b>칸 (구성품 가격 빠짐)</span>`
-              :`<span style="color:var(--amber);font-weight:700">결정 대기</span><span>켜면 빈칸이 되는 칸 <b>${x.wouldBlank.toLocaleString()}</b> / 지금 값 있는 세트 칸 ${x.shown.toLocaleString()}</span>`}</div>
-      <details style="margin-top:2px"><summary style="cursor:pointer;color:var(--blue)">예 ${x.ex.length}개${(x.on?x.blankNow:x.wouldBlank)>x.ex.length?' (처음 '+x.ex.length+'개만)':''}</summary>${x.ex.map(e=>`<div style="margin:3px 0 3px 10px;word-break:keep-all;overflow-wrap:anywhere">${esc(e.p)} · <b>${won(e.v)}</b>${x.on?' → 빈칸':''} · <span class="dim">빠짐: ${esc(e.gaps.join(', '))}</span></div>`).join('')}</details></div>`).join('')}
+    세트 판매가 = <b>직접 넣은 세트 값이 있으면 그 값</b>, 없으면 구성품 × 수량 합. '세트 다 있을 때만'(아래 표)을 켠 채널은 구성품 중 하나라도 그 채널 가격이 없으면 세트 칸이 빈칸이 돼요(마우스 = 빠진 구성품). 꺼 둔 채널은 예전처럼 있는 구성품만 더해요. 세트 칸을 더블클릭하면 값을 넣거나 구성품 합으로 되돌릴 수 있어요.
+    ${sec('① 구성품 가격이 빠진 세트')}
+    ${hit.length?'':'<div><b>모든 채널에서 바뀌는 세트 칸 없음</b> — 켜도 지금 보이는 값은 그대로예요.</div>'}
+    ${hit.map(x=>row(`<b>${esc(x.ch)}</b>`, x.on?`<span style="color:var(--xl-green-dark);font-weight:700">적용 중</span><span>빈칸 <b>${x.blankNow.toLocaleString()}</b>칸 (구성품 가격 빠짐)</span>`
+        :`<span style="color:var(--amber);font-weight:700">결정 대기</span><span>켜면 빈칸이 되는 칸 <b>${x.wouldBlank.toLocaleString()}</b> / 지금 값 있는 세트 칸 ${x.shown.toLocaleString()}</span>`,
+        x.ex.map(e=>`${nm(e.p)} · <b>${won(e.v)}</b>${x.on?' → 빈칸':''} · <span class="dim">빠짐: ${esc(e.gaps.join(', '))}</span>`), x.on?x.blankNow:x.wouldBlank)).join('')}
+    ${sec('② 직접 넣은 세트 값 (구성품 합 대신 이 값)')}
+    ${ovr.length?ovr.map(x=>row(`<b>${esc(x.ch)}</b>`, `<span>직접 넣은 세트 <b>${x.nOvr.toLocaleString()}</b>개</span>`,
+        x.ovr.map(e=>`${nm(e.p)} · 구성품 합 ${esc(e.sum)} → <b>${won(e.v)}</b>`), x.nOvr)).join(''):'<div class="dim">직접 넣은 세트 값 없음</div>'}
+    ${gho.length?sec('③ GroHome 에 세트 자체 가격이 있는데 화면은 구성품 합 (보기만 · 결정 대기)')+gho.map(x=>row(`<b>${esc(x.ch)}</b>`, `<span>${x.nGhOwn.toLocaleString()}칸</span>`,
+        x.ghOwn.map(e=>`${nm(e.p)} · 화면 ${e.cur==null?'빈칸':won(e.cur)} · GroHome ${won(e.own)}`), x.nGhOwn)).join(''):''}
+  </div></div>
+  <div class="panel"><h3>원 단위 점검 <span class="tag">'원 단위 그대로' 채널 · 값은 안 바꿈</span></h3><div class="bd" style="font-size:12.5px;line-height:1.7">
+    '원 단위 그대로'를 켠 채널은 넣은 값을 100원 올림 없이 그대로 보여 줘요. 아래 '전'은 100원 올림했을 때, '후'는 지금 화면이에요(📦 세트의 예전 화면 값은 위 '세트 가격 점검' ②의 구성품 합).
+    ${wc.length?wc.map(x=>row(`<b>${esc(x.ch)}</b>`, `<span>부가세 ${VAT_SHORT[x.vat]||'V?'}</span><span>값 있는 칸 ${x.cells.toLocaleString()} · 100원 올림이 빠져 달라진 칸 <b>${x.diff.toLocaleString()}</b></span>`,
+        x.ex.map(e=>`${nm(e.p)}${e.set?' 📦':''} · 전 ${won(e.before)} → 후 <b>${won(e.after)}</b>`).concat(x.vatEx.map(e=>`<span class="dim">부가세 별도로 계산:</span> ${nm(e.p)} · ${won(e.v)} · 마진 ${won(e.mb)} (${pct(e.rb)}, V+ 기준) → <b>${won(e.ma)} (${pct(e.ra)})</b>`)), x.diff)).join(''):'<div class="dim">\'원 단위 그대로\'를 켠 채널 없음</div>'}
   </div></div>`;
 }
 function renderVatCheck(){
@@ -5779,7 +5806,7 @@ function renderGrid(){   // 채널 열은 고른 브랜드의 채널만(계산�
       const rtDraft=!pkg && isAnchor && !rtMed && PREVIEW && (k in DRETAIL);   // 자사몰정가 개정안 표시
       const est=!pkg && isEst(p,c.uid);   // 정가 기반 추정값 → 확정가와 구분
       const todo=!pkg && isTodo(p,c.uid) && pr==null;   // 값이 채워졌으면 '미정' 표시를 거둔다
-      const ovr=!pkg && hasOvr(p,c.uid), ovrMed=!pkg && (ovrKey(p,c.uid) in MEDIT.ovr), ovrD=!pkg && !ovrMed && isOvrDraft(p,c.uid);
+      const ovr=hasOvr(p,c.uid), ovrMed=(ovrKey(p,c.uid) in MEDIT.ovr), ovrD=!ovrMed && isOvrDraft(p,c.uid);   // 세트도 직접 조정 값 표시 (13c)
       const low=showCost && m!=null && pr>0 && m>=0 && mm.rate<LOW_MARGIN;
       const over=!pkg && !isAnchor && pr!=null && (()=>{ const rp=effPrice(p,rUid); return rp!=null && pr>rp; })();
       const cls=['num']; if(editable)cls.push('editable'); else if(pkg)cls.push('pkglock'); else cls.push('autolock'); if(m!=null&&m<0)cls.push('neg','warn'); else if(low||over) cls.push('lowm'); if(est)cls.push('estcell'); if(ovr)cls.push('ovrcell'); if(rtMed||ovrMed) cls.push('medcell');
@@ -5791,12 +5818,13 @@ function renderGrid(){   // 채널 열은 고른 브랜드의 채널만(계산�
       if(ovr) disp+=`<span class="ovrbadge"${ovrD?' style="color:var(--amber)"':''}>✎${ovrD?' 개정안':''}</span>`;
       if(rtMed||ovrMed) disp+='<span class="mrate medit">저장 전</span>'; else if(rtDraft) disp+='<span class="mrate" style="color:var(--amber);font-weight:700">개정안</span>';
       const gaps = pkg ? pkgGaps(p,c.uid) : null;   // 세트: 이 채널 가격이 없는 구성품 (13)
-      const tt = (pkg && gaps.length && pkgPriceLoose(p,c.uid)!=null) ? esc(`구성품 가격 빠짐: ${gaps.join(', ')}`+(uidSetAll(c.uid)?' — 이 채널은 구성품 가격이 다 있어야 세트 가격을 내요':(pr!=null?' — 빠진 구성품은 빼고 더한 값이에요':'')))
+      const tt = (pkg && ovr) ? esc(`직접 넣은 세트 값이에요 — 구성품 합 ${pkgSumLabel(p,c.uid)}${gaps.length?' · 구성품 가격 빠짐: '+gaps.join(', '):''} · 더블클릭해 고치기·되돌리기`)
+               : (pkg && gaps.length && pkgPriceLoose(p,c.uid)!=null) ? esc(`구성품 가격 빠짐: ${gaps.join(', ')}`+(uidSetAll(c.uid)?' — 이 채널은 구성품 가격이 다 있어야 세트 가격을 내요':(pr!=null?' — 빠진 구성품은 빼고 더한 값이에요':'')))
                : todo?'아직 단가를 정하지 않은 칸입니다 — 값을 입력하면 미정이 풀립니다'
                : est?'정가 기준 추정값입니다 — 실제 값을 입력하면 대체됩니다'
                : ovr?'직접 조정된 단가입니다 — 더블클릭해 수정·해제'
                : (!pkg&&!editable)?'더블클릭하면 이 제품만 단가를 직접 조정할 수 있습니다':'';
-      return `<td class="${cls.join(' ')}"${editable?` data-id="${p.id}" data-f="u${c.uid}"`:''}${(!editable&&!pkg)?` data-cuid="${esc(c.uid)}"`:''}${tt?` title="${tt}"`:''}>${disp}</td>`;
+      return `<td class="${cls.join(' ')}"${editable?` data-id="${p.id}" data-f="u${c.uid}"`:''}${(!editable)?` data-cuid="${esc(c.uid)}"`:''}${tt?` title="${tt}"`:''}>${disp}</td>`;   // 세트 칸도 data-cuid (13c · 직접 조정 창)
     }).join('');
     const pkgInfo=pkg?(()=>{
       /* 세트는 값이 전부 비어 있으면 이유를 행에서 바로 알 수 있게 표시한다 */
@@ -6098,7 +6126,11 @@ document.addEventListener('dblclick',e=>{
   const td=e.target.closest('#priceGrid td'); if(!td || td.classList.contains('editable') || td.querySelector('input')) return;
   clearDblSel();
   if(td.classList.contains('autolock') && costAllowed && !rowEditing(td)){ editLockToast(); return; }
-  if(td.classList.contains('pkglock')){ gridToast('세트 가격은 구성 단품에서 자동 합산됩니다 — 구성 단품(단품 행)의 업체단가·정가를 수정하세요.'); return; }
+  if(td.classList.contains('pkglock')){
+    /* 세트 채널 칸 = 직접 조정 창 (13c · 2026-12-04 · 값이 있으면 그 값 먼저 · 되돌리면 구성품 합) · 업체단가 칸은 그대로 안내 */
+    const tr=td.closest('tr'), p=tr&&P.find(x=>x.id==tr.dataset.id), uid=(td.dataset.cuid||'');
+    if(p && uid && costAllowed && !rowEditing(td)){ openOvrPanel(p, uid, td); return; }
+    gridToast('세트 가격은 구성 단품에서 자동 합산됩니다 — 구성 단품(단품 행)의 업체단가·정가를 수정하세요.'); return; }
   if(td.classList.contains('autolock')){
     // 자동계산 채널이라도 이 제품만 직접 조정할 수 있게 — 앞뒤 채널을 보며 입력(가격 역전 방지)
     if(!costAllowed){ gridToast('이 채널은 업체단가~정가 사다리로 자동 계산됩니다.'); return; }
@@ -6106,7 +6138,7 @@ document.addEventListener('dblclick',e=>{
     if(p && uid) openOvrPanel(p, uid, td); else gridToast('이 채널은 업체단가~정가 사다리로 자동 계산됩니다 — 업체단가나 자사몰정가를 더블클릭해 수정하세요.');
   }
 });
-document.addEventListener('mousedown',e=>{ const el=$('#ovrPanel'); if(el&&el.style.display==='block'&&!e.target.closest('#ovrPanel')&&!e.target.closest('#priceGrid td.autolock')) closeOvrPanel(); });
+document.addEventListener('mousedown',e=>{ const el=$('#ovrPanel'); if(el&&el.style.display==='block'&&!e.target.closest('#ovrPanel')&&!e.target.closest('#priceGrid td.autolock')&&!e.target.closest('#priceGrid td.pkglock[data-cuid]')) closeOvrPanel(); });
 /* ══════════ 찾기(Ctrl+F처럼) + 선택 제품 요약 ══════════
    · 입력하면 표는 그대로 두고 맞는 행에 표시 → 첫 번째로 이동 · Enter 다음 / Shift+Enter 이전
    · 행을 누르면(또는 찾기로 이동하면) 그 제품의 원가·채널가·마진을 위쪽 요약줄에 정리 */
@@ -9518,6 +9550,9 @@ function pkgPriceLoose(p,uid){ const cs=pkgComps(p); if(!cs.length)return null; 
 function pkgUnmatched(p){ _fpFresh(); const str=String(pkgSetItems(p)||''); let r=_fp.miss.get(str); if(!r){ r=parseSetItems(str).filter(it=>!findProd(it.name)).map(it=>it.name); _fp.miss.set(str,r); } return r.slice(); }
 function pkgGaps(p,uid){ if(!isPackage(p)) return []; return [...pkgUnmatched(p).map(n=>n+' (제품 못 찾음)'), ...pkgComps(p).filter(c=>gp(c.prod,uid)==null).map(c=>compLabel(c.prod))]; }   // 이 채널 가격이 없는 구성품
 /* 세트 판매가 = 구성품 × 수량 합 · 채널이 '세트: 구성품 가격이 다 있을 때만'(setAll)이면 하나라도 빠지면 빈칸 (13 · 2026-12-04 · 나비엠알오) */
+/* 세트 직접 조정 값 (13c · 2026-12-04 송희님 확정) — product-meta/price-overrides 에 세트 값이 있으면 그 값 먼저 · 없을 때만 구성품 합 */
+function pkgSumLabel(p,uid){ const sm=pkgPrice(p,uid), lo=pkgPriceLoose(p,uid); return sm!=null?won(priceRound(uid,sm)):(lo!=null?'빈칸 (있는 구성품만 더하면 '+won(priceRound(uid,lo))+')':'없음'); }
+function pkgOvr(p,uid){ const v=effOvr(ovrKey(p,uid)); return (v!=null&&+v>0)?Number(v):null; }
 function pkgPrice(p,uid){ const v=pkgPriceLoose(p,uid); if(v==null) return null; if(uidSetAll(uid) && pkgGaps(p,uid).length) return null; return v; }
 function pkgVbase(p){ const cs=pkgComps(p); if(!cs.length)return null; let s=0,any=false; cs.forEach(c=>{ const v=effVbase(pKey(c.prod)); if(v!=null){s+=v*c.qty;any=true;} }); return any?s:null; }
 /* 패키지면 합산값, 아니면 원래값 */
@@ -9538,7 +9573,7 @@ function mCost(p){ const c=effCost(p); return c==null?null:c+shipOf(p); }   // �
    앵커(업체단가·자사몰정가)까지 포함 — 예전엔 앵커를 예외로 둬서 32,643 처럼
    1원 단위가 그대로 표에 나왔다. 표·CSV·단가표·CRM 이 전부 이 함수를 쓴다.
    예외: 채널 설정 '원 단위 그대로'(won · 나비엠알오) = 원 단위 그대로 (13 · 2026-12-04) */
-function effPrice(p,uid){ const v=isPackage(p)?pkgPrice(p,uid):gp(p,uid); return v==null?null:priceRound(uid,v); }   // 원 단위 그대로 채널 = 원 단위 (13)
+function effPrice(p,uid){ const v=isPackage(p)?(pkgOvr(p,uid)??pkgPrice(p,uid)):gp(p,uid); return v==null?null:priceRound(uid,v); }   // 원 단위 그대로 채널 = 원 단위 · 세트 = 직접 조정 값 먼저 (13)
 function effVb(p){ return isPackage(p)?pkgVbase(p):effVbase(pKey(p)); }
 /* ══ 분류 묶음 순서 (2026-12-02 송희님 10-3 '추천대로') ══
    · 지금 화면 묶음 = pcat l1(대분류)·l2(중분류) — 예전 분류 관리(cat-config)는 p.cat 기준이라 따로 둠
@@ -11102,10 +11137,12 @@ async function bulkSave(){
    · 이 대시보드에는 복사본을 두지 않는다(gp 가 바로 읽음) → 두 곳 값이 어긋나지 않음
    · 가격정책표에서 고치면 GroHome 과 똑같이 GroHome platformPrices + 중앙(commerce-division) platformPrices 에 저장
    · 제품 연결: 그로홈 가져오기 연결(PGHLINK) 우선, 없으면 이름 */
+const isGhNavi=n=>String(n||'').replace(/\s/g,'')==='나비엠알오';
 function ghChAppend(){
   GHCH_BY_UID={};
   GHPL.filter(x=>x.name).forEach((x,i)=>{
     const uid='ghp-'+x.id, ch={uid,g:'그로홈',code:'G'+(i+1),name:x.name,short:x.name,st:'운영',tgt:null,desc:'GroHome 플랫폼별 가격 · 여기서 고치면 GroHome에도 저장',col:true,role:'',ord:950+i,brands:['GROHOME'],ghName:x.name};
+    if(isGhNavi(x.name)){ ch.won=true; ch.vat='ex'; }   // 그로홈 나비엠알오 = 납품가(부가세 별도 · 원 단위) 기본 (13d · 2026-12-04 · 채널·브랜드에서 고친 값이 있으면 그 값)
     { const pv=CHPATCH[uid]; if(pv){ ['dcode','dname','vat'].forEach(f=>{ if(typeof pv[f]==='string') ch[f]=pv[f]; }); ['won','setAll'].forEach(f=>{ if(typeof pv[f]==='boolean') ch[f]=pv[f]; }); } }   // 화면 코드·이름·부가세만 이 화면에서 고침 (2026-12-02)
     GHCH_BY_UID[uid]=ch;
     const at=CHANNELS.findIndex(c=>c.uid===uid); if(at>=0) CHANNELS[at]={...CHANNELS[at],...ch}; else CHANNELS.push(ch);
@@ -12885,13 +12922,14 @@ function renderOvrPanel(){
     <div class="ovr-hd"><b>${esc(c.code)} · ${esc(c.name)}</b> 단가 직접 조정<button data-ovr="close" aria-label="닫기">✕</button></div>
     <div class="ovr-bd">
       <div class="ovr-prod">${esc(p.name)} <span class="dim">${esc(p.spec||'')}</span></div>
+      ${isPackage(p)?(()=>{ const gp_=pkgGaps(p,uid); return `<div class="ovr-note" style="margin:0 0 6px">📦 세트 · 구성품 합 <b>${pkgSumLabel(p,uid)}</b>${gp_.length?' · 구성품 가격 빠짐: '+esc(gp_.join(', ')):''} — 값을 넣으면 그 값이 먼저예요</div>`; })():''}
       <div class="ovr-list">${rows}</div>
       <label class="ovr-lb">이 채널 단가</label>
       <input type="number" id="ovrInput" value="${ov!=null?ov:(cur??'')}" placeholder="${cur??''}" step="${uidWon(uid)?1:100}">
       <div class="ovr-note" style="margin:2px 0 0">${uidWon(uid)?'원 단위 그대로 저장 (100원 올림 안 함 · 채널 설정)':'100원 단위로 올려 저장'}</div>
       <div id="ovrMsg" class="ovr-msg"></div>
       <div class="ovr-ft">
-        <button class="tbtn" data-ovr="clear"${ov==null?' disabled':''}>자동계산으로 되돌리기</button>
+        <button class="tbtn" data-ovr="clear"${ov==null?' disabled':''}>${isPackage(p)?'구성품 합으로 되돌리기':'자동계산으로 되돌리기'}</button>
         <button class="tbtn primary" data-ovr="save">확정</button>
       </div>
       <p class="ovr-note">· 앞 채널보다 싸거나 뒤 채널보다 비싸면 경고합니다(가격 역전 방지).<br>· ${masterDirect()?'마스터: 확정 뒤 위 <b>[저장]</b>을 누르면 바로 반영돼요(기록 남음).':'실제 반영은 <b>상급자 승인 후</b>입니다.'}</p>

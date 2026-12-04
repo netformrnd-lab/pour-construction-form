@@ -2356,6 +2356,7 @@ table.pm-lot td.cs-t{white-space:pre-wrap;min-width:240px;max-width:520px}table.
         </div>
       </div>
       <div id="vatCheckBox"></div>
+      <div id="setCheckBox"></div>
       <div id="chGroups"></div>
       <p class="footnote">· <span class="pill g">정가 기준</span> = 소비자가 기준(채널 마진·이익배분 계산의 100%), <span class="pill a">MOQ 하한</span> = 수량구간 할인의 하한가. 역할은 각 행의 "역할" 선택으로 옮길 수 있습니다.<br>· 채널을 삭제하면 그 채널에 입력된 제품별 가격도 함께 삭제됩니다. "채널 설정 저장"을 눌러야 브라우저에 유지됩니다.</p>
     </div>
@@ -4282,6 +4283,15 @@ function chDisp(c){ if(!c) return ''; if(typeof c.dname==='string'&&c.dname.trim
 function chVatDefault(c){ if(!c) return ''; if(c.role==='export') return 'zero'; const d=chDispDef(c); if(d) return d.vat; if(_chOnlyGh(c)) return 'inc'; return ''; }
 function chVat(c){ return (c&&typeof c.vat==='string'&&VAT_KEYS.includes(c.vat))?c.vat:chVatDefault(c); }
 function uidVat(uid){ return uid===VBASE_COL?VBASE_VAT:chVat(chByUid(uid)); }
+/* 13) 2026-12-04 송희님 — 채널 설정 두 가지 (custom-channels.patch.won·setAll · 나비엠알오 기본 켬 · 다른 채널은 꺼짐 = 예전 그대로)
+   won    = '원 단위 그대로': 직접 조정·엑셀 올리기·칸 입력 값을 100원 올림 없이 원 단위로 저장·표시 (납품가를 원 단위로 받는 채널)
+   setAll = '세트: 구성품 가격이 다 있을 때만': 구성품 중 하나라도 이 채널 가격이 없으면(못 찾은 구성품 포함) 세트 칸 = 빈칸 · 마우스 = 빠진 구성품
+            (꺼 두면 예전처럼 있는 구성품만 더함 · 바꾸면 달라지는 칸 = 설정 › 채널·브랜드 '세트 가격 점검') */
+function chWon(c){ return !!(c&&c.won===true); }
+function chSetAll(c){ return !!(c&&c.setAll===true); }
+const uidWon=uid=>uid!==VBASE_COL&&chWon(chByUid(uid));
+const uidSetAll=uid=>uid!==VBASE_COL&&chSetAll(chByUid(uid));
+const priceRound=(uid,v)=>uidWon(uid)?Math.round(v):ceil100(v);   // 저장·표시 반올림: 원 단위 채널 = 원 단위 · 그 밖 = 100원 올림(예전 그대로)
 function vatTag(v){ v=v||''; return `<span class="vatg vat-${v||'na'}" title="부가세 ${PCC.vatName(v)}${v?'':' — 설정 › 채널·브랜드에서 정해 주세요 (그 전엔 판매가 그대로 계산)'}">(${VAT_SHORT[v]})</span>`; }
 const vatTxt=v=>`(${VAT_SHORT[v||'']})`;
 const chLabelV=c=>`${chDisp(c)}${vatTxt(chVat(c))}`;            // 단가표·공유 링크 머리: '위탁판매(V+)'
@@ -4321,7 +4331,7 @@ const GH_CH_BUILTIN=[['ghc-smart','GH1','스마트스토어'],['ghc-coupang','GH
   .map(([uid,code,name],i)=>({uid,g:'그로홈',code,name,short:name,st:'운영',tgt:null,desc:'그로홈 판매 채널 · 매출 화면과 같은 이름 · 가격 직접 입력',col:true,role:'',ord:900+i,brands:['GROHOME']}));
 /* POUR스토어 나비엠알오 (2026-12-02 송희님) — P4 묶음 · 부가세 별도 · 값은 비워 둠(가격 직접 입력) · 그로홈 G 채널 '나비엠알오'와 따로
    · 그로홈 기본 채널처럼 화면이 늘 넣어 주는 채널(서버에 새로 쓰지 않음) · 고치면 custom-channels.patch 에 저장 */
-const POUR_CH_BUILTIN=[{uid:'pcb-navi',g:'KR2',code:'NAVI',name:'나비엠알오',short:'나비엠알오',st:'운영',tgt:null,desc:'POUR스토어 나비엠알오 판매가 · 가격 직접 입력 · 그로홈 나비엠알오와 따로',col:true,role:'',ord:880,brands:['POUR스토어'],dcode:'P4',dname:'나비엠알오',vat:'ex'}];
+const POUR_CH_BUILTIN=[{uid:'pcb-navi',g:'KR2',code:'NAVI',name:'나비엠알오',short:'나비엠알오',st:'운영',tgt:null,desc:'POUR스토어 나비엠알오 판매가 · 가격 직접 입력 · 그로홈 나비엠알오와 따로',col:true,role:'',ord:880,brands:['POUR스토어'],dcode:'P4',dname:'나비엠알오',vat:'ex',won:true,setAll:true}];   // won·setAll = 13) 2026-12-04
 let P=[];
 let BASE_N=0;                        // 원본(로드) 제품 수 — 이 뒤로는 직접 추가한 제품
 let M=[];                            // 상품명 매칭 — 잠금 해제 후
@@ -4507,6 +4517,7 @@ function chHasBrand(c,b){ return !b || chBrands(c).includes(b); }
 function noteChannelEdit(c){
   const cu=CHCUSTOM.find(x=>x.uid===c.uid), isDef=CH_DEF.some(d=>d.uid===c.uid);
   const dv={}; ['dcode','dname','vat'].forEach(f=>{ if(typeof c[f]==='string') dv[f]=c[f]; });   // 화면 코드·이름·부가세 (2026-12-02 · 고친 것만)
+  ['won','setAll'].forEach(f=>{ if(typeof c[f]==='boolean') dv[f]=c[f]; });   // 원 단위 그대로 · 세트 다 있을 때만 (13 · 2026-12-04)
   if(cu){ Object.assign(cu,{g:c.g,code:c.code,name:c.name,short:c.short,st:c.st,tgt:c.tgt,desc:c.desc,col:c.col,role:c.role,ord:c.ord,brands:c.brands||null},dv); }
   /* 시딩 채널은 화면이 CH_DEF + patch 로 그리므로 늘 patch 에도 기록 — 예전엔 list 에 같은 uid 가 있으면 list 만 고쳐 화면에 반영이 안 됐다 (2026-11-03) */
   if(!cu || isDef){ CHPATCH[c.uid]={code:c.code,name:c.name,short:c.short,st:c.st,tgt:c.tgt??null,desc:c.desc??'',col:c.col,role:c.role??'',brands:c.brands||null,...dv}; }
@@ -5270,6 +5281,31 @@ function vatCheck(){
   return out;
 }
 window.vatCheck=vatCheck;
+/* 세트 가격 점검 (13 · 2026-12-04 송희님) — '구성품 가격이 다 있을 때만' 규칙을 채널마다 켜면 지금 보이는 세트 칸 중 빈칸이 되는 것 · 값은 안 바꿈 · 콘솔 setCheck() */
+function setCheck(){
+  const sets=P.filter(p=>!isDeletedProd(p)&&isPackage(p)), out={nSets:sets.length, chans:[]};
+  COLS().forEach(ch=>{ const on=chSetAll(ch), r={uid:ch.uid, ch:(chCode(ch)?chCode(ch)+' ':'')+chDisp(ch), on, shown:0, wouldBlank:0, blankNow:0, ex:[]};
+    sets.forEach(p=>{ const cur=effPrice(p,ch.uid), loose=pkgPriceLoose(p,ch.uid), gaps=pkgGaps(p,ch.uid);
+      if(cur!=null) r.shown++;
+      if(loose!=null && gaps.length){ if(on) r.blankNow++; else r.wouldBlank++;
+        if(r.ex.length<30) r.ex.push({p:p.name+(p.spec&&p.spec!=='-'?' ('+p.spec+')':''), v:priceRound(ch.uid,loose), gaps}); } });
+    out.chans.push(r); });
+  return out;
+}
+window.setCheck=setCheck;
+function renderSetCheck(){
+  const box=$('#setCheckBox'); if(!box) return; if(TEAM_MODE){ box.innerHTML=''; return; }
+  const r=setCheck(), hit=r.chans.filter(x=>x.wouldBlank||x.blankNow);
+  box.innerHTML=`<div class="panel"><h3>세트 가격 점검 <span class="tag">지금 데이터 · 값은 안 바꿈 · 세트 ${r.nSets.toLocaleString()}개</span></h3><div class="bd" style="font-size:12.5px;line-height:1.7">
+    세트 판매가 = 구성품 × 수량 합. '세트 다 있을 때만'(아래 표)을 켠 채널은 구성품 중 하나라도 그 채널 가격이 없으면 세트 칸이 빈칸이 돼요(마우스 = 빠진 구성품). 꺼 둔 채널은 예전처럼 있는 구성품만 더해요.<br>
+    ${hit.length?'':'<b>모든 채널에서 바뀌는 세트 칸 없음</b> — 켜도 지금 보이는 값은 그대로예요.'}
+    ${hit.map(x=>`<div style="border-top:1px solid var(--border,#E5E7EB);padding:7px 0">
+      <div style="display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline"><b>${esc(x.ch)}</b>
+        ${x.on?`<span style="color:var(--xl-green-dark);font-weight:700">적용 중</span><span>빈칸 <b>${x.blankNow.toLocaleString()}</b>칸 (구성품 가격 빠짐)</span>`
+              :`<span style="color:var(--amber);font-weight:700">결정 대기</span><span>켜면 빈칸이 되는 칸 <b>${x.wouldBlank.toLocaleString()}</b> / 지금 값 있는 세트 칸 ${x.shown.toLocaleString()}</span>`}</div>
+      <details style="margin-top:2px"><summary style="cursor:pointer;color:var(--blue)">예 ${x.ex.length}개${(x.on?x.blankNow:x.wouldBlank)>x.ex.length?' (처음 '+x.ex.length+'개만)':''}</summary>${x.ex.map(e=>`<div style="margin:3px 0 3px 10px;word-break:keep-all;overflow-wrap:anywhere">${esc(e.p)} · <b>${won(e.v)}</b>${x.on?' → 빈칸':''} · <span class="dim">빠짐: ${esc(e.gaps.join(', '))}</span></div>`).join('')}</details></div>`).join('')}
+  </div></div>`;
+}
 function renderVatCheck(){
   const box=$('#vatCheckBox'); if(!box) return; if(!costAllowed){ box.innerHTML=''; return; }
   const r=vatCheck();
@@ -5282,7 +5318,7 @@ function renderVatCheck(){
   </div></div>`;
 }
 function renderChMan(){
-  renderBrandPanel(); renderVatCheck();
+  renderBrandPanel(); renderVatCheck(); renderSetCheck();
   const nb=$('#ncBrands'); if(nb) nb.innerHTML=BRAND_LIST.map(b=>{ const st=brandStyle(b); return `<label><input type="checkbox" value="${esc(b)}"${b===(BRAND_FILTER||BRAND_DEFAULT)?' checked':''}><span style="color:${st.fg};font-weight:700">${esc(b)}</span></label>`; }).join('');
   const live=CHANNELS.filter(c=>!isDeletedChan(c.uid));   // 삭제된 채널은 휴지통으로
   const groups=[...new Set(live.map(c=>c.g))];
@@ -5303,6 +5339,8 @@ function renderChMan(){
         <td><select data-cs="st" style="border:1px solid var(--xl-grid);border-radius:3px;padding:2px 4px;font-size:11.5px;background:${c.st==='운영'?'var(--xl-sel)':'#FCEFD9'}">
           ${['운영','준비','중지'].map(o=>`<option ${o===c.st?'selected':''}>${o}</option>`).join('')}</select></td>
         <td style="text-align:center"><input type="checkbox" data-cs="col" ${c.col?'checked':''}></td>
+        <td style="text-align:center" title="직접 조정·엑셀 올리기 값을 100원 올림 없이 원 단위 그대로 저장·표시 (납품가를 원 단위로 받는 채널)"><input type="checkbox" data-cs="won" ${chWon(c)?'checked':''} aria-label="원 단위 그대로"></td>
+        <td style="text-align:center" title="켜면 구성품 중 하나라도 이 채널 가격이 없을 때 세트 칸을 빈칸으로 (꺼 두면 있는 구성품만 더함) · 바뀌는 칸 = 위 '세트 가격 점검'"><input type="checkbox" data-cs="setAll" ${chSetAll(c)?'checked':''} aria-label="세트: 구성품 가격이 다 있을 때만"></td>
         <td><select data-cs="role" style="border:1px solid var(--xl-grid);border-radius:3px;padding:2px 4px;font-size:11.5px">
           <option value="" ${!c.role?'selected':''}>—</option>
           <option value="retail" ${c.role==='retail'?'selected':''}>정가 기준</option>
@@ -5319,7 +5357,7 @@ function renderChMan(){
       <div class="bd" style="padding:0;overflow-x:auto">
         <table class="grid" style="width:100%"><thead><tr>
           <th style="min-width:56px" title="가격정책표·단가표·공유 링크에 보이는 코드">화면 코드</th><th style="min-width:130px">화면 이름</th><th style="min-width:96px">부가세</th><th style="min-width:56px" title="계산에 쓰는 코드(사다리 계수·수수료·엑셀 올리기)">계산 코드</th><th style="min-width:150px">채널명(원래)</th><th>짧은이름</th>
-          <th class="num" style="min-width:110px">목표 매출</th><th>상태</th><th>가격열</th><th style="min-width:100px">역할</th><th style="min-width:120px">브랜드</th><th>설명</th><th></th>
+          <th class="num" style="min-width:110px">목표 매출</th><th>상태</th><th>가격열</th><th title="100원 올림 없이 원 단위 그대로">원 단위</th><th title="구성품 가격이 다 있을 때만 세트 가격">세트 다 있을 때만</th><th style="min-width:100px">역할</th><th style="min-width:120px">브랜드</th><th>설명</th><th></th>
         </tr></thead><tbody>${rows}</tbody></table>
       </div></div>`;
   }).join('');
@@ -5342,6 +5380,7 @@ document.addEventListener('change',e=>{
   const el=e.target.closest('#chGroups [data-cs]'); if(!el)return;
   const c=chByUid(el.closest('tr').dataset.uid), f=el.dataset.cs;
   if(f==='col'){ c.col=el.checked; }
+  else if(f==='won'||f==='setAll'){ c[f]=el.checked; }   // 13 · 2026-12-04
   else if(f==='role'){
     const v=el.value;
     if(v==='retail'||v==='dealer') CHANNELS.forEach(x=>{ if(x!==c&&x.role===v)x.role=''; });
@@ -5751,7 +5790,9 @@ function renderGrid(){   // 채널 열은 고른 브랜드의 채널만(계산�
       if(over) disp+='<span class="overbadge" title="정가보다 비쌉니다 — 직접 조정된 옛 값이 남아 있거나 채널 규칙을 확인하세요">↑정가</span>';
       if(ovr) disp+=`<span class="ovrbadge"${ovrD?' style="color:var(--amber)"':''}>✎${ovrD?' 개정안':''}</span>`;
       if(rtMed||ovrMed) disp+='<span class="mrate medit">저장 전</span>'; else if(rtDraft) disp+='<span class="mrate" style="color:var(--amber);font-weight:700">개정안</span>';
-      const tt = todo?'아직 단가를 정하지 않은 칸입니다 — 값을 입력하면 미정이 풀립니다'
+      const gaps = pkg ? pkgGaps(p,c.uid) : null;   // 세트: 이 채널 가격이 없는 구성품 (13)
+      const tt = (pkg && gaps.length && pkgPriceLoose(p,c.uid)!=null) ? esc(`구성품 가격 빠짐: ${gaps.join(', ')}`+(uidSetAll(c.uid)?' — 이 채널은 구성품 가격이 다 있어야 세트 가격을 내요':(pr!=null?' — 빠진 구성품은 빼고 더한 값이에요':'')))
+               : todo?'아직 단가를 정하지 않은 칸입니다 — 값을 입력하면 미정이 풀립니다'
                : est?'정가 기준 추정값입니다 — 실제 값을 입력하면 대체됩니다'
                : ovr?'직접 조정된 단가입니다 — 더블클릭해 수정·해제'
                : (!pkg&&!editable)?'더블클릭하면 이 제품만 단가를 직접 조정할 수 있습니다':'';
@@ -6030,7 +6071,7 @@ function cellCommit(p,f,v){
       if(v!=null && isTodo(p,uid)) draftSetTodo(p,uid,false);                     // 값을 넣으면 미정 해제
       if(uid===rUid){ draftSetRetail(p,v); if(!masterDirect()) PREVIEW=true; recalcVendor(); }        // 자사몰 정가 → 개정안 (마스터는 저장 전 칸)
       else{ delete EST[estKey(p,uid)];                                            // 직접 입력 → 더는 추정값이 아님
-            if(v==null)delete p.pr[uid]; else p.pr[uid]=ceil100(v); LOCAL_EDITS.add(pKey(p)+'|'+uid); } }           // 그 외 수동 채널(100원 올림)
+            if(v==null)delete p.pr[uid]; else p.pr[uid]=priceRound(uid,v); LOCAL_EDITS.add(pKey(p)+'|'+uid); } }           // 그 외 수동 채널(100원 올림 · 원 단위 채널은 원 단위 · 13)
     refreshAll();
 }
 
@@ -9473,7 +9514,11 @@ function pkgComps(p){   // 구성 문자열이 같으면 같은 결과(문자열
   return r.map(x=>({prod:x.prod, qty:x.qty}));   // 부르는 쪽이 고쳐도 기억이 안 바뀌게 복사
 }
 function pkgCost(p){ const cs=pkgComps(p); if(!cs.length)return null; let s=0,any=false; cs.forEach(c=>{ const uc=unitCost(c.prod); if(uc!=null){s+=uc*c.qty;any=true;} }); return any?s:null; }
-function pkgPrice(p,uid){ const cs=pkgComps(p); if(!cs.length)return null; let s=0,any=false; cs.forEach(c=>{ const v=gp(c.prod,uid); if(v!=null){s+=v*c.qty;any=true;} }); return any?s:null; }
+function pkgPriceLoose(p,uid){ const cs=pkgComps(p); if(!cs.length)return null; let s=0,any=false; cs.forEach(c=>{ const v=gp(c.prod,uid); if(v!=null){s+=v*c.qty;any=true;} }); return any?s:null; }   // 예전 식 = 있는 구성품만 더함
+function pkgUnmatched(p){ _fpFresh(); const str=String(pkgSetItems(p)||''); let r=_fp.miss.get(str); if(!r){ r=parseSetItems(str).filter(it=>!findProd(it.name)).map(it=>it.name); _fp.miss.set(str,r); } return r.slice(); }
+function pkgGaps(p,uid){ if(!isPackage(p)) return []; return [...pkgUnmatched(p).map(n=>n+' (제품 못 찾음)'), ...pkgComps(p).filter(c=>gp(c.prod,uid)==null).map(c=>compLabel(c.prod))]; }   // 이 채널 가격이 없는 구성품
+/* 세트 판매가 = 구성품 × 수량 합 · 채널이 '세트: 구성품 가격이 다 있을 때만'(setAll)이면 하나라도 빠지면 빈칸 (13 · 2026-12-04 · 나비엠알오) */
+function pkgPrice(p,uid){ const v=pkgPriceLoose(p,uid); if(v==null) return null; if(uidSetAll(uid) && pkgGaps(p,uid).length) return null; return v; }
 function pkgVbase(p){ const cs=pkgComps(p); if(!cs.length)return null; let s=0,any=false; cs.forEach(c=>{ const v=effVbase(pKey(c.prod)); if(v!=null){s+=v*c.qty;any=true;} }); return any?s:null; }
 /* 패키지면 합산값, 아니면 원래값 */
 /* 매입원가 덮어쓰기 — products 컬렉션은 앱이 읽기만 하므로, 기본 제품의 원가 수정분은
@@ -9491,8 +9536,9 @@ function shipOf(p){ const v=+PSHIP[pKey(p)]; return v>0?v:0; }
 function mCost(p){ const c=effCost(p); return c==null?null:c+shipOf(p); }   // 마진 계산용 원가(택배비 포함)
 /* 단가는 출처와 무관하게 100원 단위 올림으로 내보낸다.
    앵커(업체단가·자사몰정가)까지 포함 — 예전엔 앵커를 예외로 둬서 32,643 처럼
-   1원 단위가 그대로 표에 나왔다. 표·CSV·단가표·CRM 이 전부 이 함수를 쓴다. */
-function effPrice(p,uid){ const v=isPackage(p)?pkgPrice(p,uid):gp(p,uid); return v==null?null:ceil100(v); }
+   1원 단위가 그대로 표에 나왔다. 표·CSV·단가표·CRM 이 전부 이 함수를 쓴다.
+   예외: 채널 설정 '원 단위 그대로'(won · 나비엠알오) = 원 단위 그대로 (13 · 2026-12-04) */
+function effPrice(p,uid){ const v=isPackage(p)?pkgPrice(p,uid):gp(p,uid); return v==null?null:priceRound(uid,v); }   // 원 단위 그대로 채널 = 원 단위 (13)
 function effVb(p){ return isPackage(p)?pkgVbase(p):effVbase(pKey(p)); }
 /* ══ 분류 묶음 순서 (2026-12-02 송희님 10-3 '추천대로') ══
    · 지금 화면 묶음 = pcat l1(대분류)·l2(중분류) — 예전 분류 관리(cat-config)는 p.cat 기준이라 따로 둠
@@ -10134,7 +10180,7 @@ function applyImportChannel(sel){
         if(POVR[ok]==null) delete DPOVR[ok]; else DPOVR[ok]=null;   // null=조정 해제
         nClear++; }
       else { if(isTodo(r.p,m.uid)) draftSetTodo(r.p,m.uid,false);
-        const v=ceil100(m.val);
+        const v=priceRound(m.uid, m.val);   // 원 단위 채널 = 원 단위 (13)
         if(Number(v)===Number(POVR[ok])) delete DPOVR[ok]; else DPOVR[ok]=v;
         nMan++; } });
     /* 파일의 사다리 채널 값을 받은 제품은 '📌 파일값 고정'으로 바꾼다.
@@ -10364,11 +10410,11 @@ function _pickProd(pool,it){
    기억은 '찾는 데 쓰는 것'이 바뀌면 통째로 버린다: 제품 목록(P 새로 만듦·개수) · 휴지통(PDEL) · 이름 바꾸기(PNAME_GEN)
    값(원가·가격)은 기억하지 않는다 — 찾은 제품의 지금 값을 그때그때 읽으므로 숫자는 예전과 같다 */
 let PNAME_GEN=0;
-const _fp={P:null,n:-1,del:null,delKeys:'',gen:-1,find:new Map(),comps:new Map()};
+const _fp={P:null,n:-1,del:null,delKeys:'',gen:-1,find:new Map(),comps:new Map(),miss:new Map()};
 function _fpFresh(){
   const dk=Object.keys(PDEL).join('\u0001');
   if(_fp.P!==P || _fp.n!==P.length || _fp.del!==PDEL || _fp.delKeys!==dk || _fp.gen!==PNAME_GEN){
-    _fp.P=P; _fp.n=P.length; _fp.del=PDEL; _fp.delKeys=dk; _fp.gen=PNAME_GEN; _fp.find.clear(); _fp.comps.clear(); }
+    _fp.P=P; _fp.n=P.length; _fp.del=PDEL; _fp.delKeys=dk; _fp.gen=PNAME_GEN; _fp.find.clear(); _fp.comps.clear(); _fp.miss.clear(); }
 }
 function prodIndexReset(){ PNAME_GEN++; }   // 이름·규격을 바꾼 곳에서 부름
 function findProd(str){
@@ -11060,7 +11106,7 @@ function ghChAppend(){
   GHCH_BY_UID={};
   GHPL.filter(x=>x.name).forEach((x,i)=>{
     const uid='ghp-'+x.id, ch={uid,g:'그로홈',code:'G'+(i+1),name:x.name,short:x.name,st:'운영',tgt:null,desc:'GroHome 플랫폼별 가격 · 여기서 고치면 GroHome에도 저장',col:true,role:'',ord:950+i,brands:['GROHOME'],ghName:x.name};
-    { const pv=CHPATCH[uid]; if(pv) ['dcode','dname','vat'].forEach(f=>{ if(typeof pv[f]==='string') ch[f]=pv[f]; }); }   // 화면 코드·이름·부가세만 이 화면에서 고침 (2026-12-02)
+    { const pv=CHPATCH[uid]; if(pv){ ['dcode','dname','vat'].forEach(f=>{ if(typeof pv[f]==='string') ch[f]=pv[f]; }); ['won','setAll'].forEach(f=>{ if(typeof pv[f]==='boolean') ch[f]=pv[f]; }); } }   // 화면 코드·이름·부가세만 이 화면에서 고침 (2026-12-02)
     GHCH_BY_UID[uid]=ch;
     const at=CHANNELS.findIndex(c=>c.uid===uid); if(at>=0) CHANNELS[at]={...CHANNELS[at],...ch}; else CHANNELS.push(ch);
   });
@@ -12775,10 +12821,10 @@ function hasOvr(p,uid){ const k=ovrKey(p,uid); return effOvr(k)!=null; }
 function isOvrDraft(p,uid){ return PREVIEW && (ovrKey(p,uid) in DPOVR); }
 function draftSetOvr(p,uid,val){
   const k=ovrKey(p,uid);
-  if(masterDirect()){ const v=val==null?null:ceil100(val); if(v===(POVR[k]??null)) delete MEDIT.ovr[k]; else MEDIT.ovr[k]=v; paintSaveBtn(); return; }
+  if(masterDirect()){ const v=val==null?null:priceRound(uid,val); if(v===(POVR[k]??null)) delete MEDIT.ovr[k]; else MEDIT.ovr[k]=v; paintSaveBtn(); return; }   // 원 단위 채널 = 원 단위 (13)
   if(val==null){ if(POVR[k]==null) delete DPOVR[k]; else DPOVR[k]=null; }   // null = 해제(자동계산으로 복귀)
-  else if(Number(ceil100(val))===Number(POVR[k])) delete DPOVR[k];
-  else DPOVR[k]=ceil100(val);
+  else if(Number(priceRound(uid,val))===Number(POVR[k])) delete DPOVR[k];
+  else DPOVR[k]=priceRound(uid,val);
   DRAFT_META.status=DRAFT_META.status||'작성중'; saveDraft();
 }
 /* 사다리 계산 뒤 오버라이드 덮어쓰기 (recalcVendor 끝에서 호출) */
@@ -12841,7 +12887,8 @@ function renderOvrPanel(){
       <div class="ovr-prod">${esc(p.name)} <span class="dim">${esc(p.spec||'')}</span></div>
       <div class="ovr-list">${rows}</div>
       <label class="ovr-lb">이 채널 단가</label>
-      <input type="number" id="ovrInput" value="${ov!=null?ov:(cur??'')}" placeholder="${cur??''}" step="100">
+      <input type="number" id="ovrInput" value="${ov!=null?ov:(cur??'')}" placeholder="${cur??''}" step="${uidWon(uid)?1:100}">
+      <div class="ovr-note" style="margin:2px 0 0">${uidWon(uid)?'원 단위 그대로 저장 (100원 올림 안 함 · 채널 설정)':'100원 단위로 올려 저장'}</div>
       <div id="ovrMsg" class="ovr-msg"></div>
       <div class="ovr-ft">
         <button class="tbtn" data-ovr="clear"${ov==null?' disabled':''}>자동계산으로 되돌리기</button>
@@ -15436,7 +15483,8 @@ function buildState(){                        // Firestore 로드본으로 앱 �
   CHANNELS=CH_DEF.map(c=>({...c, ...(CHPATCH[c.uid]||{})}))
     .concat(CHCUSTOM.filter(c=>c&&c.uid&&!CH_DEF.some(d=>d.uid===c.uid)&&!String(c.uid).startsWith('ghp-')).map(c=>({...c})));   // ghp-* 는 GroHome 에서 매번 읽음(예전에 잘못 올라간 사본은 무시)
   GH_CH_BUILTIN.forEach(c=>{ if(!CHANNELS.some(x=>x.uid===c.uid)) CHANNELS.push({...c, ...(CHPATCH[c.uid]||{})}); });
-  if(!TEAM_MODE) POUR_CH_BUILTIN.forEach(c=>{ if(!CHANNELS.some(x=>x.uid===c.uid)) CHANNELS.push({...c, ...(CHPATCH[c.uid]||{})}); });   // 나비엠알오 (2026-12-02)
+  if(!TEAM_MODE) POUR_CH_BUILTIN.forEach(c=>{ const x=CHANNELS.find(y=>y.uid===c.uid); if(!x) CHANNELS.push({...c, ...(CHPATCH[c.uid]||{})});   // 나비엠알오 (2026-12-02)
+    else ['won','setAll'].forEach(f=>{ if(typeof x[f]!=='boolean' && typeof c[f]==='boolean') x[f]=c[f]; }); });   // 다른 길로 먼저 들어와 있어도 기본 켬 (13 · 고친 값이 있으면 그 값)
   ghChAppend();
   uidSeq=CHANNELS.reduce((m,c)=>{ const n=+String(c.uid).replace(/^c/,''); return isFinite(n)?Math.max(m,n):m; },100);
   CHORD=[];

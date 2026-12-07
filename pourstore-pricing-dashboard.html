@@ -17578,7 +17578,7 @@ async function pmExportBook(){
             else if(bm.some(id=>(L3.bids||[]).includes(id))){ dn=L3.docName; dh=L3.docHref; } } }   // 그 차수 날짜의 묶음 = 지금 물류 줄 묶음이면 그 물류 줄 서류
         const nm=l.base?'지금 기준':`${l.name||'(이름 없음)'}${l.st==='plan'?' 예상':''}`;
         s3.push([pmCell(r.brand),pmCell(r.name),pmCell(r.spec),pmCell(nm),...(real?[pmCell(l.sup||''),pmCell(l.terms||'')]:[]),pmCell(date),pmCell(l.qty??''),pmCell(l.buy??''),pmCell(l.inc.join(', ')),pmCell(PCC.poSubTxt(l)),pmCell(l.logi??''),
-          l.unit==null?{v:PCC.poNeedS(l.need)||PM_E.chk, s:9}:pmCell(l.unit),pmCell(withN),...(real?[dh?{v:dn, s:10, u:dh}:pmCell(dn),fd]:[]),pmCell(shTxt),pmCell(j===last?stk:''),...(real?[{v:l.qi||'', s:7}]:[])]); }); });
+          l.unit==null?{v:PCC.poNeedS(l.need)||PM_E.chk, s:9}:pmCell(l.unit),pmCell(withN),...(real?[dh?{v:dn, s:10, u:dh}:pmCell(dn),fd]:[]),pmCell(shTxt),pmCell(j===last?stk:''),...(real?[pmCell(String(l.qi||'').replace(/\s*\n+\s*/g,' · '))]:[])]); }); });   // 품질 이슈 = 한 줄(줄바꿈 → ' · ' · 여러 줄 원문은 ⑨·분해원가 탭)
     if(s3.length===1) s3.push([pmCell('분해 완료 단품이 없어요')]);
     // 📎 견적 근거 (2026-12-07 송희님 16 · 마스터만) — 근거 파일 = 첫 파일 링크(file:/// · 기준 폴더가 웹 주소면 바로 열기) · 파일마다 = ⑧ · 근거 폴더(PC) = 누르면 제품 폴더 · 예전: 견적 파일(로그인 뒤) · 근거 폴더(PC) = 누르면 PC 폴더(file:///)
     const lk=(v,u)=>u?{v, s:10, u}:pmCell(v);

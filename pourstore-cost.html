@@ -3817,7 +3817,7 @@ function PoTab({ ctx, card, live, D, setD, ro, goCost, open, setOpen }) {
   //  재고수량 = 이 화면엔 재고 자료가 없음 → '—' (상품 마스터 엑셀 ③ = 3PL 재고)
   const B3 = (S.bundles && S.bundles.map) || {}, cards3 = S.cards || [];
   const L0 = C.poLines(live, [], x)[0], LM = new Map(C.poLines(live, vis, x).map((l) => [l.id, l]));
-  const ev3 = seeNames ? C.cardEvid(live, nmDoc, (S.evp || {})[card.id] || null, roots) : null, LG = C.logiOf(live, x, B3, cards3, ev3);
+  const ev3 = seeNames ? C.cardEvid(live, nmDoc, (S.evp || {})[card.id] || null, roots) : null, LG = C.logiOf({ ...live, id: card.id }, x, B3, cards3, ev3);
   const fd3 = seeNames ? String(nmDoc.pcFolder || "").trim() || String(((S.evp || {})[card.id] || {}).folder || "").trim() : "", fd3n = fd3 ? fd3.split(/[\\/]/).filter(Boolean).pop() : "";
   const shN = (v) => (String(v ?? "").trim() === "" ? null : C.num(v)), sh3 = shN(live.shelfR) != null ? `실 ${shN(live.shelfR)}개월` : shN(live.shelfD) != null ? `표시 ${shN(live.shelfD)}개월` : "";
   const mates3 = (dt) => (dt ? C.matesTxt(live, C.bundleMates(card.id, B3, cards3, { dt })) : "");

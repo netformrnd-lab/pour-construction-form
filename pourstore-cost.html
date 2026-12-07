@@ -156,6 +156,33 @@ table.grid{border-collapse:separate;border-spacing:0;width:100%;font-size:12.3px
 .bunt{min-width:940px}.bunt td{vertical-align:top}.bunt td.c,.bunt th{white-space:nowrap}.bunt .in{min-width:70px}.bcard{border:1px solid var(--grid);border-radius:8px;margin-top:8px;background:#fff;overflow:hidden}.bhd{display:flex;gap:6px 8px;align-items:center;flex-wrap:wrap;padding:8px 10px;background:#F4F8F5;font-size:12.5px;cursor:pointer}.bhd .sp{flex:1}
 .bunplan{margin-top:10px;border-top:1px solid var(--grid2);padding-top:8px}.tag.bun{background:#EEF4FF;color:#1D4ED8;box-shadow:inset 0 0 0 1px #BFD3F7}.bunw{margin-top:4px;font-size:11.5px;color:var(--ink2);display:flex;gap:4px 6px;flex-wrap:wrap;align-items:center;white-space:normal}
 @media(max-width:700px){.bung{grid-template-columns:repeat(2,minmax(0,1fr))}.bunt{min-width:760px}}
+/* 📎 원가 근거 (2026-12-07 송희님 16) — 원가 줄 버튼 · 여러 개 = 펼침 목록 · 근거 없음 · 근거 보기 화면 · 한꺼번에 올리기 */
+.evw{margin-top:3px;display:flex;gap:4px;flex-wrap:wrap;align-items:center}
+.evb{display:inline-flex;align-items:center;gap:3px;font-size:11.5px;font-weight:700;color:var(--gd);background:#EEF7F1;border:1px solid #C9E3D2;border-radius:6px;padding:2px 7px;text-decoration:none;cursor:pointer;white-space:nowrap;list-style:none}
+.evb::-webkit-details-marker{display:none}.evb:hover{background:#E1F1E7}
+.evd{margin-top:3px}.evd[open] .evb{background:#DDEFE3}
+.evm{display:flex;flex-direction:column;gap:2px;margin-top:3px;background:#fff;border:1px solid var(--grid);border-radius:6px;padding:4px;max-width:260px}
+.evm a{font-size:11.5px;color:var(--ink);text-decoration:none;padding:3px 5px;border-radius:4px;white-space:normal;word-break:break-all}.evm a:hover{background:var(--grid2)}
+.evnone{display:inline-block;font-size:11px;color:#8A5A00;background:#FFF7E6;border:1px dashed #E8C98A;border-radius:6px;padding:1px 6px;white-space:nowrap}
+.tag.hw{background:#F3EEFF;color:#5B3FB8;box-shadow:inset 0 0 0 1px #D9CCF7}
+.pcline{display:flex;gap:6px;align-items:center;margin-top:4px;min-width:0}.pcline code,.evpc code{font-size:11px;background:#F6F8FA;border:1px solid var(--grid2);border-radius:5px;padding:2px 6px;word-break:break-all;white-space:normal;min-width:0;flex:1 1 auto}
+.evv{max-width:1100px;margin:0 auto;padding:14px 16px 40px}
+.evh{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px;margin-bottom:10px}.evh b{font-size:16px}.evh .sp{flex:1}
+.evpc{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:12px;background:#fff;border:1px solid var(--grid);border-radius:8px;padding:8px 10px;margin-bottom:8px}
+.evl{display:flex;flex-direction:column;gap:6px}
+.evi{display:flex;flex-direction:column;gap:4px;padding:7px 9px;border:1px solid var(--grid2);border-radius:7px;background:#fff;font-size:12.5px}.evi .evn{font-weight:600;word-break:break-all}
+.evq{display:flex;gap:6px;align-items:flex-start;flex-wrap:wrap}.evq code{flex:1 1 220px;min-width:0;font-size:11px;background:#F6F8FA;border:1px solid var(--grid2);border-radius:5px;padding:3px 6px;word-break:break-all;white-space:normal;user-select:all}
+.evq .evbt{display:flex;gap:4px;flex:none}.evlk{color:var(--ink);text-decoration:none;word-break:break-all;font-weight:600}.evlk:hover{text-decoration:underline}
+.modal .box.evbox{width:600px;padding:14px 16px}.evmh{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;margin-bottom:10px}.evmh b{font-size:15px}
+.evg{background:#fff;border:1px solid var(--grid);border-radius:8px;padding:7px 10px}.evg.here{border-color:var(--g);box-shadow:0 0 0 1px var(--g) inset}
+.evgh{display:flex;gap:6px;align-items:baseline;flex-wrap:wrap;font-size:12.5px}.evgb{display:flex;gap:5px;flex-wrap:wrap;align-items:center;margin-top:5px}
+.evf{font:inherit;font-size:12px;border:1px solid var(--btnline);background:#fff;border-radius:7px;padding:4px 9px;cursor:pointer;text-decoration:none;color:var(--ink);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.evf.on{border-color:var(--g);background:#EEF7F1;font-weight:700}
+.evp{margin-top:10px;background:#fff;border:1px solid var(--grid);border-radius:8px;overflow:hidden}
+.evph{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:8px 10px;border-bottom:1px solid var(--grid2);font-size:12.5px}.evph .sp{flex:1}.evph b{word-break:break-all}
+.evfr{display:block;width:100%;height:78vh;border:0}.evimg{display:block;max-width:100%;margin:0 auto}
+.evup td{vertical-align:top}.evup tr.no td{background:#FFF6EE}.evup tr.skip td{color:var(--mute)}
+@media(max-width:700px){.evv{padding:10px 10px 30px}.evfr{height:65vh}.evf{white-space:normal;word-break:break-all}}
 .edtbl td{vertical-align:top}.edtbl tr.ednew td{background:#F1F8F3}.edtbl tr.eddel td{background:#FFF6EE}.edtbl tr.edskip td{color:var(--mute)}.edtbl tr.edskip td b{font-weight:400;text-decoration:line-through}
 .dhead .pstabs{padding:4px 18px 8px}
 .dbody{padding:0 0 calc(80px + env(safe-area-inset-bottom))}
@@ -556,6 +583,86 @@ table.vt{border-collapse:separate;border-spacing:0;font-size:12px;background:#ff
     });
     return out;
   }
+  // 원가 근거 파일 (2026-12-07 송희님 16 "실제 견적 파일 위치 링크 바로 열어서 볼 수 있게 · 엑셀 다운로드할 때도" → 같은 날 밤 바꿈 "송희 pc로 넣어 · 공용폴더(암호) 만들어서 그쪽으로 연결")
+  //  근거 = ① 근거 경로 cost-names/_ev-{카드}.rows[줄][업체] {f: 근거 파일 상대경로[] (기준 폴더 기준) · o: #제조사 원본 상대경로[] (#제조사 폴더 기준) · hw} — 파일은 대시보드 저장소에 안 올림
+  //   ② 업체 '견적서' 칸(cost-names.vfiles · 예전에 올린 파일·링크) ③ 노션 견적(v.nid · 노션 주소) ④ 하이웍스 문서 번호(출처 글 · 근거 칸 · 근거 경로)
+  //   · 하나도 없으면 none = '근거 없음' · 실명·경로 = 마스터·경영 열람만(화면이 판단)
+  //  기준 폴더·#제조사 폴더 = cost-names/_files {pcRoot, mfgRoot} 한 곳 — 나중에 공용폴더(NAS) 경로나 웹 주소(https://…)로 바꾸면 📎·엑셀 링크가 한 번에 바뀜
+  const PC_ROOT_DEF = "C:\\Users\\Administrator\\iCloudDrive\\김송희_업무\\_커머스본부\\#제조사\\0. 원가 대조 검토_1207_v2\\";
+  const MFG_ROOT_DEF = "C:\\Users\\Administrator\\iCloudDrive\\김송희_업무\\_커머스본부\\#제조사\\";
+  const HW_RE = /하이웍스[^·,;|]*/;
+  const isWebP = (p) => /^https?:\/\//i.test(String(p || "").trim());
+  const FILE_EXT = /\.(pdf|png|jpe?g|gif|webp|heic|bmp|tiff?|xlsx?|xlsm|csv|hwpx?|docx?|pptx?|txt|zip|msg|eml|mp4|mov)$/i;
+  const pathName = (p) => String(p || "").replace(/[\\/]+$/, "").split(/[\\/]/).pop() || String(p || "");
+  const pathIsDir = (p) => /[\\/]$/.test(String(p || "")) || !FILE_EXT.test(pathName(p));
+  // 경로 목록 — 배열 또는 '|'·줄바꿈으로 나눈 글 → 앞뒤 빈칸·'./' 뺌 · 같은 것은 한 번
+  const pathList = (x) => [...new Set((Array.isArray(x) ? x : String(x || "").split(/\s*[|\n]\s*/)).map((s) => String(s || "").trim().replace(/^\.[\\/]/, "")).filter(Boolean))];
+  function evidOf(v, files, nurl, vp) {
+    const fl = (Array.isArray(files) ? files : []).filter((f) => f && !f.del);
+    const out = fl.filter((f) => f.key || f.url).map((f) => ({ name: String(f.name || "견적서"), key: f.key || "", url: f.url || "", kind: f.kind || "" }));
+    const paths = [...pathList(vp && vp.f).map((p) => ({ rel: p, k: "f" })), ...pathList(vp && vp.o).map((p) => ({ rel: p, k: "o" }))];
+    const hw = [...new Set([(String((v && v.qd) || "").match(HW_RE) || [""])[0].trim(), ...fl.filter((f) => f.kind === "hw").map((f) => String(f.name || "").trim()), ...String((vp && vp.hw) || "").split(/\s*[|·,;\n]\s*/).map((s) => s.trim())].filter(Boolean))].join(" · ");
+    const notion = !!(v && v.nid) || !!nurl;
+    return { files: out, paths, hw, notion, nurl: nurl || "", none: !out.length && !paths.length && !hw && !notion };
+  }
+  const evRoots = (doc) => ({ pc: pcRootOf(doc), mfg: mfgRootOf(doc) });
+  // 근거 하나하나 (📎 목록 · 엑셀 '근거 파일 목록' 시트) — 순서: 근거 파일 → 견적서 칸 → #제조사 원본 → 노션 → 하이웍스
+  //  t = path(근거 파일) · file(견적서 칸) · orig(#제조사 원본) · notion · hw · full = 전체 경로(복사용) · href = 바로 여는 주소(웹 기준 폴더 = https · PC = file:/// — 웹 화면에선 브라우저가 file:/// 를 막아 복사로 엶)
+  function evidItems(e, roots, base, o) {
+    const R = roots || {}, out = [], P = (x) => { const full = pcPath(x.k === "o" ? R.mfg || MFG_ROOT_DEF : R.pc || PC_ROOT_DEF, x.rel), dir = pathIsDir(x.rel);
+      return { t: x.k === "o" ? "orig" : "path", id: (x.k === "o" ? "o|" : "p|") + full, name: pathName(x.rel), rel: x.rel, full, dir, web: isWebP(full), href: pathHref(full, dir) }; };
+    if (!e) return out;
+    (e.paths || []).filter((x) => x.k === "f").forEach((x) => out.push(P(x)));
+    (e.files || []).forEach((f) => out.push({ t: "file", id: "k|" + (f.key || f.url), name: f.name, key: f.key || "", web: true, href: f.key ? evidUrl(base, { ...(o || {}), f: f.key }) : f.url }));
+    (e.paths || []).filter((x) => x.k === "o").forEach((x) => out.push(P(x)));
+    if (e.nurl) out.push({ t: "notion", id: "n|" + e.nurl, name: "노션 견적 페이지", web: true, href: e.nurl }); else if (e.notion) out.push({ t: "notion", id: "n|", name: "노션 견적", web: true, href: "" });
+    if (e.hw) out.push({ t: "hw", id: "h|" + e.hw, name: e.hw, href: "" });
+    return out;
+  }
+  // 카드 근거 모음 (줄마다 적용 업체 · 줄 순서) — nm = cost-names/{카드} {vfiles, vurl} · ev = cost-names/_ev-{카드} {rows, folder} · items = 같은 근거는 한 번(상품 마스터·엑셀 ②③ '첫 파일 외 n개')
+  function cardEvid(c, nm, ev, roots, base) {
+    const rows = [], items = [], vf = (nm && nm.vfiles) || {}, vu = (nm && nm.vurl) || {}, vr = (ev && ev.rows) || {};
+    ((c && c.rows) || []).forEach((r, i) => {
+      if (rowEmpty(r)) return; const s = selOf(r), v = vendorsOf(r).find((y) => y.vid === s); if (!v) return;
+      const e = evidOf(v, (vf[r.id] || {})[v.vid], (vu[r.id] || {})[v.vid], (vr[r.id] || {})[v.vid]), comp = r.name || r.kind || "구성요소";
+      const it = evidItems(e, roots, base, { c: c.id || "", r: r.id, v: v.vid });
+      rows.push({ i, rid: r.id, vid: v.vid, comp, kind: r.kind || "", ...e, items: it });
+      it.forEach((x) => { if (!items.some((y) => y.id === x.id)) items.push({ ...x, comp, rid: r.id, vid: v.vid }); });
+    });
+    return { rows, items, folder: String((ev && ev.folder) || ""), none: !rows.length || rows.every((x) => x.none) };
+  }
+  // 엑셀 칸 글자 = 첫 파일 이름 + '외 n개' (파일이 없으면 노션 · 하이웍스 번호) · 링크 = 첫 근거의 주소
+  const evidTxt = (items) => { const L = (items || []).filter((x) => x.t === "path" || x.t === "file" || x.t === "orig"); if (L.length) return L[0].name + (L.length > 1 ? ` 외 ${L.length - 1}개` : "");
+    const n = (items || []).find((x) => x.t === "notion"); if (n) return n.name; const h = (items || []).find((x) => x.t === "hw"); return h ? h.name : ""; };
+  const evidLink = (items) => { const x = (items || []).find((y) => y.href); return x ? x.href : ""; };
+  // 근거 보기 주소 — base = '…/pourstore-cost.html' · 분해원가 화면이 로그인 확인 뒤 파일을 보여 줌(예전에 올린 견적서 칸 파일은 로그인이 있어야 열려서 이 화면을 거침)
+  function evidUrl(base, o) { const p = ["ev=1"]; ["c", "r", "v", "f"].forEach((k) => { if (o && o[k]) p.push(k + "=" + encodeURIComponent(o[k])); }); return String(base || "") + "#" + p.join("&"); }
+  // 기준 폴더 · #제조사 폴더 (설정 한 곳 · cost-names/_files) — 비면 송희님 PC 기본값
+  const pcRootOf = (doc) => String((doc && doc.pcRoot) || "").trim() || PC_ROOT_DEF;
+  const mfgRootOf = (doc) => String((doc && doc.mfgRoot) || "").trim() || MFG_ROOT_DEF;
+  // 전체 경로 — 'C:\…'·'\\서버'·'/'·'https://' 부터면 그대로 · 아니면 기준 + 상대경로 (PC 기준 = \ 로 · 웹 기준 = / 로)
+  function pcPath(root, rel) {
+    const f = String(rel || "").trim(); if (!f) return "";
+    if (/^([a-z]:[\\/]|\\\\|\/|https?:\/\/)/i.test(f)) return f;
+    const r = String(root || "").trim(); if (!r) return f;
+    if (isWebP(r)) return r.replace(/\/+$/, "") + "/" + f.replace(/\\/g, "/").replace(/^\/+/, "");
+    return r.replace(/[\\/]+$/, "") + "\\" + f.replace(/\//g, "\\").replace(/^\\+/, "");
+  }
+  // 엑셀 하이퍼링크 file:/// 주소 — '#'(엑셀이 문서 안 위치로 읽음)·'%'·빈칸·'?' 만 바꿈 · 한글은 그대로 · 폴더 = 끝에 / · isFile = 끝에 / 안 붙임
+  function fileUri(p, isFile) {
+    p = String(p || "").trim(); if (!p) return "";
+    let s = p.replace(/\\/g, "/").replace(/%/g, "%25").replace(/#/g, "%23").replace(/ /g, "%20").replace(/\?/g, "%3F").replace(/\/*$/, "");
+    if (!isFile) s += "/";
+    return /^\/\//.test(s) ? "file:" + s : "file:///" + s.replace(/^\/+/, "");
+  }
+  // 바로 여는 주소 — 웹 주소 = 경로 마디마다 주소용 글자로(이미 바뀐 %xx 는 그대로) · PC 경로 = file:///
+  function pathHref(full, dir) {
+    const f = String(full || "").trim(); if (!f) return "";
+    if (!isWebP(f)) return fileUri(f, !dir);
+    const m = f.match(/^(https?:\/\/[^/?#]+)([^?]*)(.*)$/i); if (!m) return f;   // '#'(예: #제조사 폴더)도 이름의 일부 → %23
+    const seg = (s) => { try { return encodeURIComponent(decodeURIComponent(s)); } catch (e) { return encodeURIComponent(s); } };
+    return m[1] + m[2].split("/").map(seg).join("/") + m[3];
+  }
   // 가격정책표에 보낼 한 줄 요약 (cost-ref/cards.map[id]) — 실제 이름 없음
   function summaryOf(c) {
     const x = cardCalc(c), r2 = (v) => (v == null ? null : Math.round(v * 100) / 100);
@@ -896,7 +1003,7 @@ table.vt{border-collapse:separate;border-spacing:0;font-size:12px;background:#ff
     EXPORT_CC, INCOTERMS, EXP_STEP_TPL, T3_TPL, exportOf, exportRows, exportCard, exportMargin,
     HOLIDAYS_KR, CERT_OPTS, STEP_TPL, SCHED_DEF, PROD_KINDS, NONMAT_KINDS, leadDays, bdCal, schedSteps, schedule, swapDays,
     VF, vRole, nextVid, vendorsOf, selOf, withVendor, syncRow, vendorPriced, vendorCompare, cheapestCard, cardStatus, validFirst, templateRows,
-    parseDate, days, validity, roundNo, summaryOf, CLS_P, CLS_S, CLS_NAME, clsOf, classSums, SPLITS, splitName, bundleSplit, bundleTxt, costBasis, nfmt, pickForProduct, badgeOf, aliasNext, logiCalc, salePrice, marginCalc, parseV7, compareXl, sheetSkip, diffCard, seedCard, seedId,
+    parseDate, days, validity, roundNo, summaryOf, CLS_P, CLS_S, CLS_NAME, clsOf, classSums, SPLITS, splitName, bundleSplit, bundleTxt, costBasis, nfmt, PC_ROOT_DEF, MFG_ROOT_DEF, isWebP, pathName, pathIsDir, pathList, evidOf, evRoots, evidItems, cardEvid, evidTxt, evidUrl, evidLink, pcRootOf, mfgRootOf, pcPath, fileUri, pathHref, pickForProduct, badgeOf, aliasNext, logiCalc, salePrice, marginCalc, parseV7, compareXl, sheetSkip, diffCard, seedCard, seedId,
     VAT_BASIS, vatName, vatNet, vatMargin };
 })(typeof window !== "undefined" ? window : globalThis);
 </script>
@@ -1039,7 +1146,7 @@ function namesInit(names, rows) {   // vqr = {줄: {A: '견적·발주 차수'}}
   const n = names || {}, vsup = {}, vfiles = {}, vurl = {}, vprod = {}, vqr = {};
   (rows || []).forEach((r) => { const m = { ...((n.vsup || {})[r.id] || (n.vsup || {})[baseRid(r.id)] || {}) }; if (!Object.keys(m).length && (n.sup || {})[r.id]) m[C.selOf(r)] = n.sup[r.id]; vsup[r.id] = m;
     vfiles[r.id] = clone((n.vfiles || {})[r.id] || {}); vurl[r.id] = { ...((n.vurl || {})[r.id] || {}) }; vprod[r.id] = clone((n.vprod || {})[r.id] || {}); vqr[r.id] = { ...((n.vqr || {})[r.id] || {}) }; });
-  return { mfg: n.mfg || "", vsup, vfiles, vurl, vprod, vqr, bin: clone(n.bin || {}) };
+  return { mfg: n.mfg || "", vsup, vfiles, vurl, vprod, vqr, pcFolder: String(n.pcFolder || ""), bin: clone(n.bin || {}) };   // pcFolder = 근거 폴더(PC) (2026-12-07 송희님 16)
 }
 const cleanF = (vf) => { const o = {}; Object.entries(vf || {}).forEach(([rid, m]) => { const mm = {}; Object.entries(m || {}).forEach(([k, l]) => { if (Array.isArray(l) && l.length) mm[k] = l.map((f) => ({ id: f.id, name: f.name || "", kind: f.kind || "", url: f.url || "", key: f.key || "", del: f.del || "" })); }); if (Object.keys(mm).length) o[rid] = mm; }); return o; };
 const cleanP = (vp) => { const o = {}; Object.entries(vp || {}).forEach(([rid, m]) => { const mm = {}; Object.entries(m || {}).forEach(([k, p]) => { const n = String((p && p.n) || "").trim(), no = String((p && p.no) || "").trim(); if (n || no) mm[k] = { n, no }; }); if (Object.keys(mm).length) o[rid] = mm; }); return o; };
@@ -1175,6 +1282,8 @@ async function saveCard(ctx, { id, prev, prevNames, d, nm, why }) {
   if (fdiff) what.push("견적서 바뀜");
   if (stable(cleanP(pn.vprod)) !== stable(cleanP(vprod))) what.push("업체 품명·품번 바뀜");
   if (stable(cleanV(pn.vqr)) !== stable(cleanV(vqr))) what.push("견적·발주 차수 바뀜");
+  const pcFolder = String((nm && nm.pcFolder) || "").trim().slice(0, 400);   // 근거 폴더(PC) (2026-12-07 송희님 16 · 넘겨받지 않으면 예전 값 그대로 = 위 nm 합치기)
+  if ((pn.pcFolder || "") !== pcFolder) what.push(pcFolder ? `근거 폴더(PC) ${pn.pcFolder ? "바뀜" : "넣음"}` : "근거 폴더(PC) 비움");
   /* 빠진 것 → '뺀 것'(bin) · 되살린 것 기록 (2026-11-26) */
   const vid = prev ? verId(at) : "";
   const bd = binDiff(prev, card, pn, at, by, why, vid);
@@ -1191,13 +1300,13 @@ async function saveCard(ctx, { id, prev, prevNames, d, nm, why }) {
   const b = db.batch();
   if (vid) addVersion(b, { vid, id, prev, prevNames, at, by, what: whatTxt, why: whyTxt, names: true });   // 바뀌기 전 카드 통째로 → 이력 보관함
   b.set(cardsCol().doc(id), doc);
-  b.set(namesCol().doc(id), { mfg, sup, vsup, vfiles, vurl, vprod, vqr, bin: plain(nbin), updatedAt: at, updatedBy: by });
+  b.set(namesCol().doc(id), { mfg, sup, vsup, vfiles, vurl, vprod, vqr, ...(pcFolder ? { pcFolder } : {}), bin: plain(nbin), updatedAt: at, updatedBy: by });
   if (stable(ctx.amap) !== before) b.set(namesCol().doc("_alias"), { map: ctx.amap, updatedAt: at, updatedBy: by }, { merge: true });
   b.set(refDoc("cards"), { map: { [id]: C.summaryOf(doc) }, at }, { merge: true });
   await b.commit();
   console.log(`[cost-cards] ${id} 저장 · ${what.length}가지`);
   fileGc(ctx, { id, prev, card: doc, pvf: pn.vfiles, vf: vfiles, bin: nbin });
-  return { id, doc, what, names: namesInit({ mfg, vsup, vfiles, vurl, vprod, vqr, bin: nbin }, allRows(doc)) };
+  return { id, doc, what, names: namesInit({ mfg, vsup, vfiles, vurl, vprod, vqr, pcFolder, bin: nbin }, allRows(doc)) };
 }
 // 가격정책표에 반영 (마스터 · 2026-11-25 송희님 C) — 버튼으로만 · 몰래 안 바뀜
 //  한 번에: 가격정책표 원가(product-meta/prod-cost.map[제품]) + 원가 이력(cost-log · 가격정책표 제품 수정 창 '변경 이력'과 같은 자리)
@@ -1326,9 +1435,9 @@ function useCostData(user, role) {
     off.push(cardsCol().onSnapshot((s) => { console.log(`[cost-cards] ${s.size}장`); set({ cards: s.docs.map((d) => ({ id: d.id, ...d.data() })) }); }, fail("cost-cards", { cards: [] })));
     if (role === "master" || role === "mgmt") off.push(namesCol().onSnapshot((s) => {
       const names = {}; let alias = {}, refNames = null;
-      let notion = null, cs = null, lotsup = null, bundles = null;   // _bundles = 함께 들어온 묶음 (2026-12-07 15)   // _cs = 제조사 CS 이력 · _lots = 로트 공급처 (대외비 · 가격·마진 대시보드가 저장 · 2026-12-03)
-      s.docs.forEach((d) => { if (d.id === "_alias") alias = d.data().map || {}; else if (d.id === "_ref") refNames = d.data().map || {}; else if (d.id === "_notion") notion = d.data(); else if (d.id === "_cs") cs = d.data(); else if (d.id === "_lots") lotsup = d.data(); else if (d.id === "_bundles") bundles = d.data(); else names[d.id] = d.data(); });
-      console.log(`[cost-names] ${Object.keys(names).length}장${cs ? ` · CS ${Object.keys(cs.items || {}).length}건` : ""}${bundles ? ` · 묶음 ${Object.keys(bundles.map || {}).length}개` : ""}`); set({ names, alias, refNames, notion, cs, lotsup, bundles, namesReady: true });
+      let notion = null, cs = null, lotsup = null, bundles = null, files = null; const evp = {};   // _ev-{카드} = 근거 경로 (2026-12-07 16 밤)   // _files = 근거 폴더(PC) 뿌리 경로 (2026-12-07 16)   // _bundles = 함께 들어온 묶음 (2026-12-07 15)   // _cs = 제조사 CS 이력 · _lots = 로트 공급처 (대외비 · 가격·마진 대시보드가 저장 · 2026-12-03)
+      s.docs.forEach((d) => { if (d.id === "_alias") alias = d.data().map || {}; else if (d.id === "_ref") refNames = d.data().map || {}; else if (d.id === "_notion") notion = d.data(); else if (d.id === "_cs") cs = d.data(); else if (d.id === "_lots") lotsup = d.data(); else if (d.id === "_bundles") bundles = d.data(); else if (d.id === "_files") files = d.data(); else if (d.id.startsWith("_ev-")) evp[d.id.slice(4)] = d.data(); else names[d.id] = d.data(); });
+      console.log(`[cost-names] ${Object.keys(names).length}장${cs ? ` · CS ${Object.keys(cs.items || {}).length}건` : ""}${bundles ? ` · 묶음 ${Object.keys(bundles.map || {}).length}개` : ""}`); set({ names, alias, refNames, notion, cs, lotsup, bundles, files, evp, namesReady: true });
     }, fail("cost-names")));
     off.push(refDoc("schedule").onSnapshot((d) => { LAST_SET = d.exists ? d.data() : null; set({ settings: LAST_SET }); }, (e) => { console.warn("[cost-ref/schedule] 읽기 실패 — 기본값으로", e.code || e); set({ settings: null }); }));
     off.push(refDoc("products").onSnapshot((d) => { const x = d.exists ? d.data() : null; console.log(`[cost-ref/products] 제품 ${x && x.list ? x.list.length : 0}개`); set({ ref: x }); }, fail("cost-ref/products", { ref: null })));
@@ -1576,7 +1685,7 @@ async function applyLineOps(ctx, ops, opt = {}) {
     const whatTxt = `${tag}: ${joinWhat(what.length ? what : ["견적서·업체 이름·노션 주소"])}`;
     const history = [{ at, by, what: whatTxt, why: whyTxt, ...(vid ? { ver: vid } : {}) }, ...((pv && pv.history) || [])].slice(0, 100);
     const doc = { ...body, history, deleted: false, createdAt: (pv && pv.createdAt) || at, createdBy: (pv && pv.createdBy) || by, updatedAt: at, updatedBy: by };
-    const nmDoc = { mfg: nmw.mfg || (prevNames[id] || {}).mfg || "", sup, vsup: cleanV(nmw.vsup), vfiles: packF(nmw.vfiles), vurl: cleanU(nmw.vurl), vprod: cleanP(nmw.vprod), vqr: cleanV(nmw.vqr),
+    const nmDoc = { mfg: nmw.mfg || (prevNames[id] || {}).mfg || "", sup, vsup: cleanV(nmw.vsup), vfiles: packF(nmw.vfiles), vurl: cleanU(nmw.vurl), vprod: cleanP(nmw.vprod), vqr: cleanV(nmw.vqr), ...((prevNames[id] || {}).pcFolder ? { pcFolder: prevNames[id].pcFolder } : {}),
       bin: plain({ ...((prevNames[id] || {}).bin || {}), ...bd.names }), updatedAt: at, updatedBy: by };
     if (vid) ops2.push((b) => addVersion(b, { vid, id, prev: pv, prevNames: prevNames[id], at, by, what: whatTxt, why: whyTxt, names: true }));   // 바뀌기 전 카드 통째로 → 이력 보관함
     ops2.push((b) => b.set(cardsCol().doc(id), doc), (b) => b.set(namesCol().doc(id), nmDoc), (b) => b.set(refDoc("cards"), { map: { [id]: C.summaryOf(doc) }, at }, { merge: true }));
@@ -1672,7 +1781,7 @@ function useFileStore() {
 const FS_OFF = "📦 파일 보관 준비 중 — Cloudflare KV 연결이 끝나면 켜져요";
 const mbTxt = (b) => (b >= 1073741824 ? (b / 1073741824).toFixed(2) + "GB" : b >= 1048576 ? (b / 1048576).toFixed(1) + "MB" : Math.max(1, Math.round((b || 0) / 1024)) + "KB");
 const openBlob = (b, name, dl) => { const u = URL.createObjectURL(b); if (dl) { const a = document.createElement("a"); a.href = u; a.download = name || "파일"; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(u); a.remove(); }, 1500); } return u; };
-const FILE_KIND = { notion: "노션", link: "링크", r2: "파일" };   /* kind "r2" = 화면에서 올린 보관 파일 (이름은 예전 그대로 · 지금 보관소는 KV) */
+const FILE_KIND = { notion: "노션", link: "링크", r2: "파일", hw: "하이웍스" };   /* hw = 하이웍스 문서 번호(파일 없음 · 노션 업체 근거 · 2026-12-07 16) */   /* kind "r2" = 화면에서 올린 보관 파일 (이름은 예전 그대로 · 지금 보관소는 KV) */
 const fileCount = (names) => { let n = 0; Object.values((names && names.vfiles) || {}).forEach((m) => Object.values(m || {}).forEach((l) => { n += Array.isArray(l) ? l.filter((f) => f && !f.del).length : 0; })); return n; };
 
 // 따로 열었을 때 위쪽 머리 (대시보드 리본과 같은 모양)
@@ -1712,6 +1821,7 @@ function App() {
   if (role === "none" || role === "unverified") return html`<${React.Fragment}><${TopBar} user=${user} />
     <div class="err">${role === "unverified" ? html`<b>${user.email}</b> 계정은 이메일 인증을 아직 안 했어요. 가격·마진 대시보드 › 설정 › 계정에서 [인증메일 보내기] → 메일의 링크를 누른 뒤 다시 열어 주세요.`
       : html`<b>${user.email}</b> 계정은 분해원가를 볼 수 없어요. (마스터 · 부마스터 · 경영 열람만) 송희님께 '경영 열람' 등록을 요청해 주세요.${accErr ? ` (${accErr})` : ""}`}</div><//>`;
+  if (EV0) return html`<${EvidView} user=${user} role=${role} />`;   // 📎 근거 보기 주소 (2026-12-07 16)
   return html`<${Main} user=${user} role=${role} />`;
 }
 
@@ -1844,6 +1954,7 @@ function Main({ user, role }) {
         <button class="tbtn" disabled=${!items.length} onClick=${() => exportXlsx(ctx, items).then(() => setToast("엑셀을 받았어요")).catch((e) => { console.error("[엑셀 받기] 실패", e); setToast("엑셀 못 받았어요: " + (e.message || e)); })}>📤 엑셀 받기</button>
         ${isM && seedN > 0 && html`<button class="tbtn" onClick=${() => setSheet("seed")}>🧩 기존 제품 카드 만들기 (${seedN})</button>`}
         ${isM && html`<button class="tbtn" onClick=${() => setSheet("lines")}>📋 줄 목록 올리기</button>`}
+        ${isM && html`<button class="tbtn" onClick=${() => setSheet("evid")} title="줄별 파일 목록(CSV) → 카드 줄 업체마다 견적 파일 위치(경로) · 파일은 안 올림">📎 근거 경로 가져오기</button>`}
         ${seeNames && html`<button class="tbtn" onClick=${() => setSheet("bundles")} title="한 번에 들여온 여러 품목의 물류·통관·1회 비용 나누기">📦 함께 들어온 묶음${S.bundles && S.bundles.map ? ` ${Object.values(S.bundles.map).filter((x) => !x.hidden).length || ""}` : ""}</button>`}
         ${isM && html`<button class="tbtn" onClick=${() => downloadLinesTemplate("xlsx").catch((e) => setToast("양식 못 받았어요: " + (e.message || e)))}>줄 목록 양식 받기</button>`}
         ${seeNames && (S.notion || isM) && html`<button class="tbtn" onClick=${() => setSheet("notion")}>${nUn ? html`<b style=${{ color: "var(--gd)" }}>연결 필요 ${nUn}</b>` : "가져오기 기록"}</button>`}
@@ -1864,6 +1975,7 @@ function Main({ user, role }) {
     ${sheet === "settings" && html`<${SchedSettingsSheet} ctx=${ctx} onClose=${() => setSheet("")} />`}
     ${sheet === "lines" && html`<${LinesSheet} ctx=${ctx} onClose=${() => setSheet("")} openLinks=${() => setSheet("notion")} />`}
     ${sheet === "bundles" && html`<${BundleModal} ctx=${ctx} onClose=${() => setSheet("")} />`}
+    ${sheet === "evid" && isM && html`<${EvidPathSheet} ctx=${ctx} onClose=${() => setSheet("")} />`}
     ${toast && html`<div class="toast" role="status">${toast}</div>`}
   </div>`;
 }
@@ -1920,13 +2032,20 @@ async function exportXlsx(ctx, items, opt) {
   const brands = [...new Set(items.map((i) => i.c.brand))];
   const bt = brands.map((b) => { const its = items.filter((i) => i.c.brand === b), inc = its.filter((i) => i.c.include !== false);
     return { "브랜드": b, "카드 수": its.length, "합계 포함 카드": inc.length, "첫 생산 금액 합계(V- · 합계 포함만)": Math.round(inc.reduce((a, i) => a + (i.x.firstAmt || 0), 0)), "수량 필요 카드": its.filter((i) => C.qtyNeed(i.c)).length || "" }; });
-  const rows = [], vrows = [], B = (S.bundles && S.bundles.map) || {};
+  const rows = [], vrows = [], evrows = [], B = (S.bundles && S.bundles.map) || {}, roots = C.evRoots(S.files);
   items.forEach((i) => { const nm = seeNames ? namesInit(S.names[i.c.id], i.c.rows) : { vsup: {} }, cmp = C.vendorCompare(i.c), qn = C.qtyNeed(i.c);
     (i.c.rows || []).forEach((r, k) => { const m = i.x.rows[k], vn = (v) => (seeNames ? (nm.vsup[r.id] || {})[v.vid] || v.alias || "" : v.alias || "");
       const sv = C.vendorsOf(r).find((v) => v.vid === C.selOf(r));
       rows.push({ "브랜드": i.c.brand, "차수": i.c.round, "품목": i.c.item, "규격": i.c.spec, "번호": k + 1, "구분": r.kind, "구성 요소": r.name, "무엇에 쓰는지": r.use,
         "공급처(적용 업체)": `${C.selOf(r)} · ${vn(sv)}`, "제조 단가에 포함?": r.inMfg, "견적 단가(부가세 칸대로)": r.price, "통화": r.cur || "원", "환율": r.cur ? (i.c.fx || {})[r.cur] ?? "" : "", "부가세": r.vat, "단가(V-, 원)": r2(m.unitV),
-        "개당/1회": r.per, "개당 사용량·1회 횟수": r.usage, "구매·MOQ 수량": r.moq, "개당 금액(V-)": qn ? QN : r2(m.per), "첫 생산 남는 비용(V-)": r2(m.left), "출처·견적일": r.src, "상태": m.st, "업체 수": C.vendorsOf(r).length });
+        "개당/1회": r.per, "개당 사용량·1회 횟수": r.usage, "구매·MOQ 수량": r.moq, "개당 금액(V-)": qn ? QN : r2(m.per), "첫 생산 남는 비용(V-)": r2(m.left), "출처·견적일": r.src, "상태": m.st, "업체 수": C.vendorsOf(r).length,
+        ...(seeNames && sv ? (() => { const it = evItemsOf(S, i.c, r, sv, nm), u = C.evidLink(it), pc = C.pcPath(roots.pc, evFolderOf(S, i.c, nm));   // 근거 (2026-12-07 16 · 마스터·경영 열람만)
+          return { "근거 파일": u ? { v: evText(it), u } : evText(it), "근거 폴더(PC)": pc ? { v: pc, u: C.pathHref(pc, true) } : "근거 없음" }; })() : {}) });
+        if (seeNames) C.vendorsOf(r).forEach((v) => { if (C.rowEmpty(r)) return; const on = v.vid === C.selOf(r), it = evItemsOf(S, i.c, r, v, nm); if (!it.length && !on) return;   // 근거 파일 목록 — 파일마다 한 줄 · 적용 업체는 근거가 없어도 '근거 없음' 한 줄
+          const base = { "브랜드": i.c.brand, "차수": i.c.round, "품목": i.c.item, "규격": i.c.spec, "번호": k + 1, "구분": r.kind, "구성 요소": r.name, "업체": `${vLabel(v, C.vendorsOf(r).indexOf(v))} · ${vn(v)}`, "적용": on ? "★" : "" };
+          const pc = C.pcPath(roots.pc, evFolderOf(S, i.c, nm)), fo = pc ? { v: pc, u: C.pathHref(pc, true) } : "";
+          if (!it.length) evrows.push({ ...base, "종류": "근거 없음", "파일 이름": "", "경로·주소": "", "제품 폴더": fo });
+          it.forEach((x) => evrows.push({ ...base, "종류": EVT_NAME[x.t] || x.t, "파일 이름": x.t === "hw" ? "" : x.name, "경로·주소": x.t === "hw" ? x.name : x.href ? { v: x.full || x.href, u: x.href } : x.full || "", "제품 폴더": fo })); });
       const cx = cmp[k]; if (!cx) return;
       cx.list.forEach((l) => vrows.push({ "브랜드": i.c.brand, "품목": i.c.item, "규격": i.c.spec, "구성 요소": r.name, "업체": vLabel(l.v, l.k), "업체 이름": vn(l.v), ...(seeNames ? { "업체 품명": ((nm.vprod || {})[r.id] || {})[l.v.vid] ? nm.vprod[r.id][l.v.vid].n || "" : "", "업체 품번": ((nm.vprod || {})[r.id] || {})[l.v.vid] ? nm.vprod[r.id][l.v.vid].no || "" : "", "견적·발주 차수": ((nm.vqr || {})[r.id] || {})[l.v.vid] || "" } : {}), "적용": l.on ? "적용" : "", "최저가": cx.best && cx.best.v.vid === l.v.vid ? "최저" : "",
         "통화": l.v.cur || "원", "견적 단가(부가세 칸대로)": l.v.price, "부가세": l.v.vat, "단가(V-, 원)": l.priced ? r2(l.m.unitV) : "", "개당 금액(V-)": l.priced ? (qn ? QN : r2(l.m.per)) : "", "바꾸면 완제품 원가 차이(V-)": l.priced && !l.on ? (qn ? QN : r2(l.dPer)) : "",
@@ -1935,8 +2054,9 @@ async function exportXlsx(ctx, items, opt) {
   /* 2026-12-07 송희님 14) 맨 앞 '고치기용' 시트(받아서 고친 뒤 [📥 엑셀 올리기]로 다시 올림) + 예전 4장은 그대로 뒤에
      · 칸 색(흰 칸 = 고칠 수 있음 · 회색 = 올릴 때 무시)을 넣으려고 엑셀 파일을 직접 만듦(가격·마진 대시보드 상품 마스터 엑셀과 같은 방식) */
   const sheets = [edSheet(ctx, items), ...[["완제품 원가 요약", sum, [12, 6, 18, 10, 12, 8, 14, 26, 14, 14, 30, 16, 8, 14, 10, 14, 12, 10, 10, 16, 14, 12, 20, 8, 16, 20, 20, 8, 10, 14, 12, 14, 8, 14, 9, 10, 14, 50]],
-    ["브랜드 합계", bt, [14, 8, 12, 30, 12]], ["구성요소 전체", rows, [12, 6, 16, 10, 5, 10, 18, 18, 16, 8, 10, 6, 8, 6, 10, 7, 10, 10, 10, 12, 16, 9, 6]],
-    ["업체별 단가", vrows, seeNames ? [12, 16, 10, 16, 8, 16, 18, 16, 22, 6, 6, 6, 10, 6, 10, 10, 14, 8, 10, 14, 12, 20, 40] : [12, 16, 10, 16, 8, 16, 6, 6, 6, 10, 6, 10, 10, 14, 8, 10, 14, 12, 20, 40]]].map(([n, data, w]) => objSheet(n, data, w))];
+    ["브랜드 합계", bt, [14, 8, 12, 30, 12]], ["구성요소 전체", rows, [12, 6, 16, 10, 5, 10, 18, 18, 16, 8, 10, 6, 8, 6, 10, 7, 10, 10, 10, 12, 16, 9, 6, 28, 36]],
+    ["업체별 단가", vrows, seeNames ? [12, 16, 10, 16, 8, 16, 18, 16, 22, 6, 6, 6, 10, 6, 10, 10, 14, 8, 10, 14, 12, 20, 40] : [12, 16, 10, 16, 8, 16, 6, 6, 6, 10, 6, 10, 10, 14, 8, 10, 14, 12, 20, 40]],
+    ...(seeNames ? [["근거 파일 목록", evrows, [12, 6, 16, 10, 5, 10, 18, 18, 5, 12, 28, 70, 50]]] : [])].map(([n, data, w]) => objSheet(n, data, w))];   // 근거 파일 목록 = 파일마다 링크 (2026-12-07 16 · 실명 보는 계정만)
   const one = opt && opt.one, safe = (t) => String(t || "").replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 40);
   const name = one ? `분해원가_${safe(one.item)}${one.spec ? "_" + safe(one.spec) : ""}_${ymd().replace(/-/g, "")}${seeNames ? "" : "_가칭"}.xlsx` : `분해원가_${ymd().replace(/-/g, "")}${seeNames ? "" : "_가칭"}.xlsx`;
   const blob = xlBook(sheets);
@@ -1964,9 +2084,10 @@ function _zipStore(files) {   // [{name, data:Uint8Array}] · 압축 없음
 const _xe = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" })[c]).replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, "");
 const _cn = (i) => { let s = ""; i++; while (i > 0) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = (i - m - 1) / 26; } return s; };
 // 칸 모양: 0 흰 칸(테두리) · 1 초록 머리 · 2 안내 글(굵게 초록) · 3 회색 칸 · 4 회색 머리 · 5 주황 머리(빼기) · 6 묶음 머리(연초록)
-const XS = { txt: 0, head: 1, note: 2, grey: 3, greyH: 4, delH: 5, grp: 6 };
-function xlBook(sheets) {   // sheets = [{name, rows:[[값 | {v, s}]], widths, hide:[열 번호], freeze:{r,c}, filterRow, merges:["A1:C1"], lists:[{c, from, to, items:[]}]}]
+const XS = { txt: 0, head: 1, note: 2, grey: 3, greyH: 4, delH: 5, grp: 6, link: 7, linkW: 8 };   // 7 = 회색 칸 하이퍼링크 · 8 = 흰 칸 하이퍼링크 (파란 밑줄 · 칸 {v, u: 주소} · 2026-12-07 16)
+function xlBook(sheets) {   // sheets = [{name, rows:[[값 | {v, s, u}]], widths, hide:[열 번호], freeze:{r,c}, filterRow, merges:["A1:C1"], lists:[{c, from, to, items:[]}]}] · u = 하이퍼링크 주소
   const enc = new TextEncoder(), E = (s) => enc.encode(s);
+  const linksOf = (sh) => { const l = []; sh.rows.forEach((row, ri) => row.forEach((cell, ci) => { if (cell && typeof cell === "object" && cell.u && cell.v != null && cell.v !== "") l.push({ ref: _cn(ci) + (ri + 1), u: String(cell.u) }); })); return l; };
   const sheetXml = (sh) => {
     const rows = sh.rows, nc = Math.max(1, ...rows.map((r) => r.length));
     const body = rows.map((row, ri) => `<row r="${ri + 1}">${row.map((cell, ci) => { const o = cell != null && typeof cell === "object" ? cell : { v: cell }, ref = _cn(ci) + (ri + 1), st = o.s ? ` s="${o.s}"` : "";
@@ -1977,15 +2098,16 @@ function xlBook(sheets) {   // sheets = [{name, rows:[[값 | {v, s}]], widths, h
     const af = sh.filterRow != null && rows.length > sh.filterRow + 1 ? `<autoFilter ref="A${sh.filterRow + 1}:${_cn(nc - 1)}${rows.length}"/>` : "";
     const mg = (sh.merges || []).length ? `<mergeCells count="${sh.merges.length}">${sh.merges.map((m) => `<mergeCell ref="${m}"/>`).join("")}</mergeCells>` : "";
     const dv = (sh.lists || []).length ? `<dataValidations count="${sh.lists.length}">${sh.lists.map((l) => `<dataValidation type="list" allowBlank="1" showErrorMessage="0" sqref="${_cn(l.c)}${l.from}:${_cn(l.c)}${l.to}"><formula1>${_xe('"' + l.items.join(",") + '"')}</formula1></dataValidation>`).join("")}</dataValidations>` : "";
-    return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">${pane}${cols ? `<cols>${cols}</cols>` : ""}<sheetData>${body}</sheetData>${af}${mg}${dv}</worksheet>`;
+    const hl = sh.links.length ? `<hyperlinks>${sh.links.map((l, k) => `<hyperlink ref="${l.ref}" r:id="rIdL${k + 1}"/>`).join("")}</hyperlinks>` : "";
+    return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">${pane}${cols ? `<cols>${cols}</cols>` : ""}<sheetData>${body}</sheetData>${af}${mg}${dv}${hl}</worksheet>`;
   };
   const F = (rgb) => `<fill><patternFill patternType="solid"><fgColor rgb="${rgb}"/><bgColor indexed="64"/></patternFill></fill>`, B = '<border><left style="thin"><color rgb="FFD0D7D3"/></left><right style="thin"><color rgb="FFD0D7D3"/></right><top style="thin"><color rgb="FFD0D7D3"/></top><bottom style="thin"><color rgb="FFD0D7D3"/></bottom><diagonal/></border>';
   const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
-<fonts count="5"><font><sz val="10"/><name val="맑은 고딕"/></font><font><b/><sz val="10"/><color rgb="FFFFFFFF"/><name val="맑은 고딕"/></font><font><b/><sz val="11"/><color rgb="FF0B5C30"/><name val="맑은 고딕"/></font><font><sz val="10"/><color rgb="FF6B6B6B"/><name val="맑은 고딕"/></font><font><b/><sz val="10"/><color rgb="FF333333"/><name val="맑은 고딕"/></font></fonts>
+<fonts count="6"><font><sz val="10"/><name val="맑은 고딕"/></font><font><b/><sz val="10"/><color rgb="FFFFFFFF"/><name val="맑은 고딕"/></font><font><b/><sz val="11"/><color rgb="FF0B5C30"/><name val="맑은 고딕"/></font><font><sz val="10"/><color rgb="FF6B6B6B"/><name val="맑은 고딕"/></font><font><b/><sz val="10"/><color rgb="FF333333"/><name val="맑은 고딕"/></font><font><u/><sz val="10"/><color rgb="FF0563C1"/><name val="맑은 고딕"/></font></fonts>
 <fills count="7"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>${F("FF107C41")}${F("FFEDEDED")}${F("FFBFBFBF")}${F("FFF4B183")}${F("FFE2F0D9")}</fills>
 <borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border>${B}</borders>
 <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-<cellXfs count="7">
+<cellXfs count="9">
 <xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment vertical="top"/></xf>
 <xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
 <xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/>
@@ -1993,8 +2115,11 @@ function xlBook(sheets) {   // sheets = [{name, rows:[[값 | {v, s}]], widths, h
 <xf numFmtId="0" fontId="4" fillId="4" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
 <xf numFmtId="0" fontId="4" fillId="5" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
 <xf numFmtId="0" fontId="4" fillId="6" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+<xf numFmtId="0" fontId="5" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="top"/></xf>
+<xf numFmtId="0" fontId="5" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment vertical="top"/></xf>
 </cellXfs></styleSheet>`;
   const sh = sheets.map((s, i) => ({ ...s, name: String(s.name).slice(0, 31).replace(/[\\\/?*\[\]:]/g, ""), i: i + 1 }));
+  sh.forEach((s) => { s.links = linksOf(s); });
   const flt = sh.filter((s) => s.filterRow != null && s.rows.length > s.filterRow + 1);
   const files = [
     { name: "[Content_Types].xml", data: E(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>${sh.map((s) => `<Override PartName="/xl/worksheets/sheet${s.i}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join("")}<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`) },
@@ -2002,13 +2127,15 @@ function xlBook(sheets) {   // sheets = [{name, rows:[[값 | {v, s}]], widths, h
     { name: "xl/workbook.xml", data: E(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${sh.map((s) => `<sheet name="${_xe(s.name)}" sheetId="${s.i}" r:id="rId${s.i}"/>`).join("")}</sheets>${flt.length ? `<definedNames>${flt.map((s) => `<definedName name="_xlnm._FilterDatabase" localSheetId="${s.i - 1}" hidden="1">'${_xe(s.name.replace(/'/g, "''"))}'!$A$${s.filterRow + 1}:$${_cn(Math.max(1, ...s.rows.map((r) => r.length)) - 1)}$${s.rows.length}</definedName>`).join("")}</definedNames>` : ""}</workbook>`) },
     { name: "xl/_rels/workbook.xml.rels", data: E(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sh.map((s) => `<Relationship Id="rId${s.i}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${s.i}.xml"/>`).join("")}<Relationship Id="rId${sh.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`) },
     { name: "xl/styles.xml", data: E(styles) },
-    ...sh.map((s) => ({ name: `xl/worksheets/sheet${s.i}.xml`, data: E(sheetXml(s)) }))];
+    ...sh.map((s) => ({ name: `xl/worksheets/sheet${s.i}.xml`, data: E(sheetXml(s)) })),
+    ...sh.filter((s) => s.links.length).map((s) => ({ name: `xl/worksheets/_rels/sheet${s.i}.xml.rels`, data: E(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${s.links.map((l, k) => `<Relationship Id="rIdL${k + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="${_xe(l.u)}" TargetMode="External"/>`).join("")}</Relationships>`) }))];
   return new Blob([_zipStore(files)], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
 }
 // 예전 4장(요약·브랜드 합계·구성요소 전체·업체별 단가) = 내용 그대로 · 머리 초록 · 필터
 function objSheet(name, data, widths) {
   const head = []; data.forEach((o) => Object.keys(o).forEach((k) => { if (!head.includes(k)) head.push(k); }));
-  return { name, widths, filterRow: 0, freeze: { r: 1 }, rows: [head.map((h) => ({ v: h, s: XS.head })), ...data.map((o) => head.map((h) => ({ v: o[h] == null ? "" : o[h], s: XS.txt })))] };
+  const cl = (x) => (x && typeof x === "object" ? (x.u ? { v: x.v, u: x.u, s: XS.linkW } : { v: x.v ?? "", s: XS.txt }) : { v: x == null ? "" : x, s: XS.txt });   // {v, u} = 하이퍼링크 칸 (2026-12-07 16)
+  return { name, widths, filterRow: 0, freeze: { r: 1 }, rows: [head.map((h) => ({ v: h, s: XS.head })), ...data.map((o) => head.map((h) => cl(o[h])))] };
 }
 
 // ══ 고치기용 시트 (2026-12-07 송희님 14) "분해원가에서 엑셀로 내가 다운로드받거나 수정가능하게") ══
@@ -2020,7 +2147,7 @@ const ED_COLS = [
   ["letter", "업체(A/B/C)", "vend", 8], ["on", "적용(★)", "vend", 7], ["vname", "업체 이름", "vend", 16], ["vqr", "견적·발주 차수", "vend", 22], ["price", "견적 단가", "vend", 10], ["cur", "통화", "vend", 7], ["fx", "환율", "vend", 8],
   ["vat", "부가세(V+/V-/V?)", "vend", 9], ["moq", "MOQ", "vend", 8], ["lead", "리드타임", "vend", 8], ["qd", "견적일·출처", "vend", 14], ["vu", "유효기간", "vend", 11], ["memo", "메모", "vend", 18],
   ["del", "빼기(O)", "del", 7],
-  ["unitV", "단가(V-, 원)", "calc", 10], ["perAmt", "개당 금액(V-)", "calc", 10], ["unit", "완제품 원가(V-)", "calc", 11], ["bun", "함께 들어온 묶음", "calc", 36],
+  ["unitV", "단가(V-, 원)", "calc", 10], ["perAmt", "개당 금액(V-)", "calc", 10], ["unit", "완제품 원가(V-)", "calc", 11], ["bun", "함께 들어온 묶음", "calc", 36], ["evF", "근거 파일", "calc", 26], ["evP", "근거 폴더(PC)", "calc", 34],
   ["cid", "카드 id", "key", 12], ["rid", "줄 id", "key", 12], ["vid", "업체 vid", "key", 6], ["snap", "원래 값 (고치지 마세요)", "key", 30],
 ].map(([k, lb, g, w]) => ({ k, lb, g, w }));
 const ED_SNAP = ["brand", "item", "spec", "round", "qty", "kind", "name", "use", "inMfg", "per", "usage", "st", "on", "vname", "price", "cur", "fx", "vat", "moq", "lead", "qd", "vu", "memo", "vqr"];   // vqr = 견적·발주 차수 (2026-12-07 15 · 맨 끝에 붙임 → 그 전에 받은 파일도 읽힘)
@@ -2040,14 +2167,19 @@ function edSheet(ctx, items) {
   const { S, seeNames } = ctx, at = new Date(), stamp = `${ymd(at)} ${String(at.getHours()).padStart(2, "0")}:${String(at.getMinutes()).padStart(2, "0")}`;
   const L = items.slice().sort((a, b) => (a.c.brand || "~").localeCompare(b.c.brand || "~") || (a.c.item || "").localeCompare(b.c.item || "") || C.roundNo(a.c.round) - C.roundNo(b.c.round));
   const ix = Object.fromEntries(ED_COLS.map((d, i) => [d.k, i])), N_ED = new Set(["price", "vat", "cur", "moq", "lead", "qd", "vu"]), BUN = (S.bundles && S.bundles.map) || {};   // 노션 견적에서 온 칸 = 노션에서 고침(회색)
-  const note = `분해원가 고치기용 · 받은 때 ${stamp} · 업체 이름 = ${seeNames ? "실제 이름" : "가칭(올릴 때 업체 이름은 무시)"} · 묶음으로 나눈 단가(회색) = 📦 함께 들어온 묶음에서 고쳐요 — 흰 칸만 고쳐 [📥 엑셀 올리기]로 올려요 · 회색 칸(계산·열쇠)은 고쳐도 무시 · 새 줄·새 업체 = 맨 아래에 브랜드·품목·규격·구성요소·업체·견적 단가를 적어요 · 빼려면 '빼기' 칸에 O (행을 지워도 안 빠져요) · 나라별(수출) 줄은 화면에서`;
+  const roots = C.evRoots(S.files);   // 근거 기준 폴더 (2026-12-07 16)
+  const note = `분해원가 고치기용 · 받은 때 ${stamp} · 업체 이름 = ${seeNames ? "실제 이름" : "가칭(올릴 때 업체 이름은 무시)"} · 묶음으로 나눈 단가(회색) = 📦 함께 들어온 묶음에서 고쳐요 — 흰 칸만 고쳐 [📥 엑셀 올리기]로 올려요 · 회색 칸(계산·열쇠)은 고쳐도 무시 · 새 줄·새 업체 = 맨 아래에 브랜드·품목·규격·구성요소·업체·견적 단가를 적어요 · 빼려면 '빼기' 칸에 O (행을 지워도 안 빠져요) · 나라별(수출) 줄은 화면에서 · 근거 파일 = 누르면 견적 파일 · 근거 폴더(PC) = 제품 폴더 (그 PC 에 같은 폴더가 있으면 열려요 · 파일마다 링크 = '근거 파일 목록' 시트)`;
   const grp = [["기본 정보 (카드)", "card"], ["구성요소 (줄)", "row"], ["업체 견적", "vend"], ["빼기", "del"], ["계산 · 올릴 때 무시", "calc"], ["열쇠 (숨김 · 고치지 마세요)", "key"]];
   const rowsOut = [[{ v: note, s: XS.note }], ED_COLS.map(() => ({ v: "", s: XS.grp })), ED_COLS.map((d) => ({ v: d.lb, s: d.g === "calc" || d.g === "key" ? XS.greyH : d.g === "del" ? XS.delH : XS.head }))];
   const merges = [];
   grp.forEach(([lb, g]) => { const cs = ED_COLS.map((d, i) => (d.g === g ? i : -1)).filter((i) => i >= 0); if (!cs.length) return; rowsOut[1][cs[0]] = { v: lb, s: g === "calc" || g === "key" ? XS.greyH : g === "del" ? XS.delH : XS.grp }; if (cs.length > 1) merges.push(`${_cn(cs[0])}2:${_cn(cs[cs.length - 1])}2`); });
   L.forEach((i) => { const c = i.c, nm = seeNames ? namesInit(S.names[c.id], c.rows) : { vsup: {} }, qn = C.qtyNeed(c), unit = qn ? "수량 필요" : r2(i.x.unit);
+    const pc = seeNames ? C.pcPath(roots.pc, evFolderOf(S, c, nm)) : "";
     const line = (r, v) => { const vals = edVals(c, r, v, nm, seeNames), m = r ? C.rowCalc(C.withVendor(r, v), c.qty, c.fx) : null, k = r ? C.vendorsOf(r).indexOf(v) : -1;
+      const ev = r && seeNames ? evItemsOf(S, c, r, v, nm) : null;   // 근거 (2026-12-07 16 · 마스터·경영 열람만 · 부마스터 = 빈칸)
       const cells = ED_COLS.map((d) => {
+        if (d.k === "evF") { if (!ev) return { v: "", s: XS.grey }; const u = C.evidLink(ev); return { v: evText(ev), s: u ? XS.link : XS.grey, ...(u ? { u } : {}) }; }
+        if (d.k === "evP") return !seeNames ? { v: "", s: XS.grey } : pc ? { v: pc, u: C.pathHref(pc, true), s: XS.link } : { v: "근거 없음", s: XS.grey };
         if (d.g === "key") return { v: d.k === "cid" ? c.id : d.k === "rid" ? (r ? r.id : "") : d.k === "vid" ? (r ? v.vid : "") : JSON.stringify([c.updatedAt || "", ...ED_SNAP.map((f) => EDV(vals[f]))]), s: XS.grey };
         if (d.g === "calc") return { v: !r ? "" : d.k === "unitV" ? r2(m.unitV) : d.k === "perAmt" ? (qn ? "수량 필요" : r2(m.per)) : d.k === "bun" ? (v.bid ? C.bundleTxt(seeNames ? BUN[v.bid] : null, c.id, v.bq) : "") : unit, s: XS.grey };
         if (d.k === "del") return { v: "", s: XS.txt };
@@ -2528,6 +2660,7 @@ function CardSheet({ id, ctx, onClose, onSaved }) {
   const [tab, setTab] = useState("cost"), [why, setWhy] = useState(""), [busy, setBusy] = useState(false), [openV, setOpenV] = useState({}), [filesFor, setFilesFor] = useState(null);
   const [verBusy, setVerBusy] = useState(""), [vers, setVers] = useState(null);   // 이력 보관함 (2026-11-26)
   const [bunFor, setBunFor] = useState(null);   // 함께 들어온 묶음 창 { rid, vid, start } (2026-12-07 15)
+  const [evOpen, setEvOpen] = useState("");   // 📎 근거 창 (줄|업체 · 2026-12-07 16)
   const base = useRef(stable({ d: first.current, nm: namesInit(names, card ? allRows(card) : []) }));
   const namesKey = stable(names);
   useEffect(() => { if (!card) return; const fresh = namesInit(names, allRows(card));   /* 나라 줄 이름도 (2026-11-26) */   // 실제 이름은 늦게 올 수 있음 → 아직 안 고쳤으면 새 값
@@ -2688,6 +2821,15 @@ function CardSheet({ id, ctx, onClose, onSaved }) {
   const supI = (v) => { const x = seeNames && v.nsid && S.notion && (S.notion.suppliers || {})[v.nsid]; if (!x) return "";
     const st = (n) => (n === "" || n == null ? "" : "★" + n); return [x.type, x.region, x.pay && "결제 " + x.pay, x.move && "이동비 " + x.move, st(x.quality) && "품질 " + st(x.quality), st(x.onTime) && "납기 " + st(x.onTime)].filter(Boolean).join(" · "); };
   const nTags = (r, v) => html`${v.bid ? html` <span class="tag bun" title="함께 들어온 묶음으로 나눈 단가">📦 묶음</span>` : ""}${v.nst === "탈락" ? html` <span class="tag off">탈락</span>` : v.nad ? html` <span class="tag has" title="노션에서 채택한 견적">채택</span>` : v.nst ? html` <span class="tag off">${v.nst}</span>` : ""}${isNotion(v) ? html` <span class="tag nt" title=${v.nno ? "노션 견적 " + v.nno : "노션 견적"}>노션</span>` : ""}${v.ndel ? html` <span class="tag ndel" title="노션에서 지운 견적 — 계산엔 그대로(빼려면 ✕)">노션에서 삭제됨</span>` : ""}${isNotion(v) && vUrl(r, v) ? html` <a class="lnk" style=${{ fontSize: 11 }} href=${vUrl(r, v)} target="_blank" rel="noopener">노션에서 고치기 ↗</a>` : ""}`;
+  /* 📎 근거 (2026-12-07 송희님 16 · 밤 바꿈 "송희 pc로 · 공용폴더로 연결") — 누르면 근거 창: 근거 파일·#제조사 원본 = 전체 경로 + [경로 복사](기준 폴더가 웹 주소면 [열기 ↗])
+     · 견적서 칸 파일·노션 견적 = 새 탭 · 하이웍스 번호 · 하나도 없으면 '근거 없음' (마스터·경영 열람만) · 근거 경로 = cost-names/_ev-{카드} (📎 근거 경로 가져오기) */
+  const evDoc = (S.evp || {})[card ? card.id : ""] || null, evRt = C.evRoots(S.files), pcRoot = evRt.pc;
+  const evCopy = (t) => copyTxt(t).then(() => setToast("경로를 복사했어요 — 파일 탐색기 주소창에 붙여 넣어요")).catch((e) => { console.warn("[근거] 복사 못 함", e); setToast("복사를 못 했어요 — 경로를 길게 눌러 복사해 주세요"); });
+  const evidBtn = (r, v) => { if (!seeNames || !v) return ""; const e = C.evidOf(v, vFiles(r, v), vUrl(r, v), (((evDoc && evDoc.rows) || {})[r.id] || {})[v.vid]);
+    if (e.none) return html`<div class="evw"><span class="evnone" title="근거 경로 · 견적서 · 노션 견적 · 하이웍스 번호가 없어요 — 목록 도구줄 [📎 근거 경로 가져오기]로 넣어요">근거 없음</span></div>`;
+    const it = C.evidItems(e, evRt, EV_BASE, { c: card ? card.id : "", r: r.id, v: v.vid }), n = it.filter((x) => x.t === "path" || x.t === "file" || x.t === "orig").length, k = r.id + "|" + v.vid;
+    return html`<div class="evw"><button type="button" class="evb" onClick=${() => setEvOpen(k)} title="근거 — 눌러서 경로 보기 · 복사">📎 근거${n ? " " + n : ""}</button>${e.hw ? html`<span class="tag hw" title=${e.hw}>하이웍스</span>` : ""}
+      ${evOpen === k && html`<${EvidModal} title=${`${r.name || r.kind || "구성요소"} · ${v.vid} ${vName(r, v) || ""}`} items=${it} onCopy=${evCopy} onClose=${() => setEvOpen("")} />`}</div>`; };
   const fileBtn = (r, v) => { if (!seeNames) return html`<span class="dim" title="견적서는 마스터·경영 열람만">—</span>`; const n = vFiles(r, v).filter((f) => !f.del).length;
     return html`<button type="button" class="tbtn sm" onClick=${() => setFilesFor({ rid: r.id, vid: v.vid, lb: `${r.name || r.kind || "구성요소"} · ${v.vid} ${vName(r, v) || ""}` })} title="견적서 (PDF·이미지·노션)">📎 ${n || (isM ? "＋" : 0)}</button>`; };
   const vbtn = (r) => { const a = av(r), k = r.vendors.indexOf(a), on = !!(openV[r.id] || openV[baseRid(r.id)]);
@@ -2745,6 +2887,10 @@ function CardSheet({ id, ctx, onClose, onSaved }) {
           <div class="fld w3"><label>가격정책표 제품 연결 ${prod ? html`<span class="dim" style=${{ fontWeight: 500 }}>· 지금 완제품 원가(V-) ${pt == null ? "없음" : won(pt) + "원"} · ${ST_NAME[prod.st] || prod.st || ""}</span>` : ""}</label>
             ${ro ? html`<div class="calc" style=${{ fontWeight: 600 }}>${prod ? prodTxt : live.prodKey ? live.prodLabel || "가격표에 없음" : "연결 안 됨"}</div>`
               : html`<input class="in" list="pccProds" value=${prodTxt} onInput=${(e) => pickProd(e.target.value)} placeholder="제품 이름으로 찾아 고르기 (출시 전 품목은 비워 둬요)" aria-label="가격정책표 제품" />`}</div>
+          ${seeNames && (() => { const evF = (evDoc && evDoc.folder) || "", fd = String(NM.pcFolder || "").trim() || evF, pc = C.pcPath(pcRoot, fd);   /* 근거 폴더(PC) (2026-12-07 송희님 16) — 이 칸(직접 넣음) → 비면 근거 경로의 제품 폴더 · 폴더 이름만 = 기준 폴더 + 이름 · 엑셀 '근거 폴더(PC)' 링크 */
+            return html`<div class="fld w3"><label>근거 폴더 (PC) <span class="dim" style=${{ fontWeight: 500 }}>· 견적 파일을 모아 둔 제품 폴더 · 엑셀 링크로 열려요${!String(NM.pcFolder || "").trim() && evF ? " · 근거 경로에서 가져옴" : ""}</span></label>
+              ${isM ? html`<input class="in" value=${nm.pcFolder || ""} onInput=${(e) => setNm((o) => ({ ...o, pcFolder: e.target.value }))} placeholder=${evF ? `비우면 근거 경로 폴더: ${evF}` : "폴더 이름 (예: 001_GROHOME_제품_500g) 또는 C:\\… 전체 경로"} aria-label="근거 폴더 PC" />` : ""}
+              ${pc ? html`<div class="pcline"><code>${pc}</code>${C.isWebP(pc) ? html`<a class="tbtn sm" href=${C.pathHref(pc, true)} target="_blank" rel="noopener">열기 ↗</a>` : ""}<button type="button" class="tbtn sm" onClick=${() => evCopy(pc)}>경로 복사</button></div>` : !isM ? html`<div class="calc dim">없음</div>` : ""}</div>`; })()}
         </div>
         <details style=${{ marginTop: 8 }} open=${!!(d.frag.name || d.frag.ratioPct || d.frag.batchKg || d.frag.directKg)}>
           <summary style=${{ cursor: "pointer", fontWeight: 600, fontSize: 12, color: "var(--ink2)" }}>향료 (선택)</summary>
@@ -2781,7 +2927,7 @@ function CardSheet({ id, ctx, onClose, onSaved }) {
             <td>${inp(r.usage, (v) => setR(i, "usage", v), { num: true, ph: "1", al: "사용량", lock: !!a.bid, lockT: "묶음으로 나눈 줄 = 개당 · 사용량 1" })}</td>
             <td>${vin(i, a, "moq", { num: true, al: "MOQ" })}</td>
             <td class="c">${fmt(m.per)}</td><td class="c">${fmt(m.left, 0)}</td>
-            <td>${vin(i, a, "qd", { ph: "견적서 날짜", al: "출처" })}</td>
+            <td>${vin(i, a, "qd", { ph: "견적서 날짜", al: "출처" })}${evidBtn(r, a)}</td>
             <td>${ro ? stTag(m.st) : html`<div>${sel(r.st, (v) => setR(i, "st", v), ST_OPTS, { al: "상태" })}</div>`}${!ro && (m.st !== (r.st || "확정")) ? html`<div style=${{ marginTop: 2 }}>${stTag(m.st)}</div>` : ""}</td>
             ${!ro && html`<td><button class="rmv" title="줄 빼기" onClick=${() => rmRow(i)}>✕</button></td>`}
           </tr>${(openV[r.id] || openV[baseRid(r.id)]) && html`<tr class="vrow"><td colspan=${ro ? 17 : 18}><${VendorTable} prodIn=${prodIn2} r=${r} i=${i} cx=${cmp[live.rows.findIndex((y) => y.id === r.id)]} ...${vProps} /></td></tr>`}<//>`; })}</tbody>
@@ -2798,7 +2944,7 @@ function CardSheet({ id, ctx, onClose, onSaved }) {
               <div class="fld"><label>${r.per === "1회" ? "1회 횟수" : "개당 사용량"}</label>${inp(r.usage, (v) => setR(i, "usage", v), { num: true, ph: "1", al: "사용량", lock: !!a.bid, lockT: "묶음으로 나눈 줄 = 개당 · 사용량 1" })}</div>
               <div class="fld"><label>제조 단가에 포함?</label>${sel(r.inMfg, (v) => setR(i, "inMfg", v), IN_OPTS, { al: "제조 단가에 포함" })}</div>
               <div class="fld"><label>구매·MOQ 수량</label>${vin(i, a, "moq", { num: true, al: "MOQ" })}</div>
-              <div class="fld"><label>견적일·출처</label>${vin(i, a, "qd", { ph: "견적서 날짜", al: "출처" })}</div>
+              <div class="fld"><label>견적일·출처</label>${vin(i, a, "qd", { ph: "견적서 날짜", al: "출처" })}${evidBtn(r, a)}</div>
               <div class="fld"><label>상태</label>${ro ? html`<div class="calc">${stTag(m.st)}</div>` : sel(r.st, (v) => setR(i, "st", v), ST_OPTS, { al: "상태" })}</div>
             </div>
             <div class="res"><span>단가(V-) <b>${fmt(m.unitV)}</b></span><span>개당 금액(V-) <b>${fmt(m.per)}</b></span><span>남는 비용(V-) <b>${fmt(m.left, 0)}</b></span>${stTag(m.st)}</div>
@@ -3084,6 +3230,97 @@ function FilesModal({ title, files, canEdit, notionUrl, onChange, onClose, user 
         ${/^image\/(jpeg|png|gif|webp)/.test(pv.type) ? html`<img src=${pv.u} alt=${pv.name} style=${{ maxWidth: "100%" }} />` : /pdf/.test(pv.type) ? html`<iframe class="pv" src=${pv.u} title=${pv.name}></iframe>` : html`<div class="note">이 형식은 화면에서 못 보여 줘요 — [내려받기]로 열어 주세요</div>`}</div>`}
     </div></div></div>`;
 }
+// ══ 📎 원가 근거 보기 (2026-12-07 송희님 16 "상품마스터에 실제 견적 파일정리된것 위치 링크 바로 열어서 볼 수 있게해줘. 엑셀다운로드할때도.") ══
+//  주소 pourstore-cost.html#ev=1&c=카드&r=줄&v=업체&f=파일 열쇠 — 예전에 견적서 칸에 올린 파일(KV)을 여는 길 (📎 근거 창 · 엑셀 링크)
+//  · 보관 파일(KV)은 로그인 토큰이 있어야 열려서 이 화면을 거침(로그인 안 됐으면 로그인 → 바로 파일) · 마스터·경영 열람만(견적서 권한 그대로 · 서버도 막음)
+//  · 같은 줄(r·v) 근거 + 이 카드 다른 줄 근거(적용 업체) 목록 · 근거 경로(PC)·폴더 = 경로 복사 · 고치기는 카드 화면에서
+//  · 밤 바꿈(16): 새 근거는 파일을 안 올리고 경로만(cost-names/_ev-카드) — 이 화면도 그 경로를 [경로 복사]로 보여 줌
+const EV_BASE = location.origin + location.pathname.replace(/[^/]*$/, "") + "pourstore-cost.html";
+const evText = (it) => C.evidTxt(it) || "근거 없음";   // 엑셀 '근거 파일' 칸 글자 (it = C.evidItems)
+// 카드 줄 업체 하나의 근거 목록 (견적서 칸 · 노션 · 근거 경로 _ev-카드) · 제품 폴더(카드 '근거 폴더(PC)' 칸 → 비면 근거 경로 폴더)
+const evItemsOf = (S, c, r, v, nm) => C.evidItems(C.evidOf(v, (((nm && nm.vfiles) || {})[r.id] || {})[v.vid], (((nm && nm.vurl) || {})[r.id] || {})[v.vid], ((((S.evp || {})[c.id] || {}).rows || {})[r.id] || {})[v.vid]), C.evRoots(S.files), EV_BASE, { c: c.id, r: r.id, v: v.vid });
+const evFolderOf = (S, c, nm) => String((nm && nm.pcFolder) || "").trim() || String(((S.evp || {})[c.id] || {}).folder || "");
+const EVT_NAME = { path: "근거 파일", orig: "#제조사 원본", file: "견적서 칸 파일", notion: "노션 견적", hw: "하이웍스 문서" };
+const EV0 = (() => { const h = String(location.hash || "").replace(/^#/, ""); if (!/(^|&)ev=/.test(h)) return null; const p = new URLSearchParams(h); return { c: p.get("c") || "", r: p.get("r") || "", v: p.get("v") || "", f: p.get("f") || "" }; })();
+// 글자 복사 — 클립보드 API(안 되면·거절되면 예전 방식 execCommand) · 둘 다 안 되면 실패
+const copyTxt2 = (t) => { const a = document.createElement("textarea"); a.value = t; a.setAttribute("readonly", ""); a.style.cssText = "position:fixed;left:-9999px;top:0"; document.body.appendChild(a); a.select(); let ok = false; try { ok = document.execCommand("copy"); } catch (e) {} a.remove(); return ok ? Promise.resolve() : Promise.reject(new Error("복사 안 됨")); };
+const copyTxt = (s) => { const t = String(s || ""); if (navigator.clipboard && navigator.clipboard.writeText && window.isSecureContext) return navigator.clipboard.writeText(t).catch(() => copyTxt2(t)); return copyTxt2(t); };
+// 📎 근거 목록 (카드 줄 창 · 근거 보기 화면 공용 · 2026-12-07 16 밤) — 근거 파일·#제조사 원본 = 전체 경로 + [경로 복사] (웹 주소면 [열기 ↗]) · 견적서 칸 파일·노션 = 새 탭 · 하이웍스 번호
+function EvidList({ items, onCopy }) {
+  const P = (items || []).filter((x) => x.full), pcN = P.filter((x) => !x.web).length;
+  return html`<div class="evl">${(items || []).map((x) => (x.full ? html`<div key=${x.id} class="evi">
+      <div class="evn">${x.t === "orig" ? html`<span class="tag">#제조사 원본</span> ` : ""}${x.dir ? "📁" : "📄"} ${x.name}</div>
+      <div class="evq"><code>${x.full}</code><span class="evbt">${x.web ? html`<a class="tbtn sm" href=${x.href} target="_blank" rel="noopener">열기 ↗</a>` : ""}<button type="button" class="tbtn sm" onClick=${() => onCopy(x.full)}>경로 복사</button></span></div></div>`
+    : x.t === "hw" ? html`<div key=${x.id} class="evi"><span><span class="tag hw">하이웍스</span> ${x.name.replace(/^하이웍스\s*/, "")}</span></div>`
+    : x.href ? html`<div key=${x.id} class="evi"><a class="evlk" href=${x.href} target="_blank" rel="noopener">${x.t === "notion" ? "📝" : "📄"} ${x.name} ↗</a>${x.t === "file" ? html`<span class="sub">견적서 칸에 올린 파일</span>` : ""}</div>`
+    : html`<div key=${x.id} class="evi"><span class="tag nt">${x.name}</span></div>`))}
+    ${P.length > 1 ? html`<div><button type="button" class="tbtn sm" onClick=${() => onCopy(P.map((x) => x.full).join("\n"))}>경로 ${P.length}개 모두 복사</button></div>` : ""}
+    ${pcN ? html`<div class="sub">PC 경로 — 복사해서 파일 탐색기 주소창에 붙여 넣으면 열려요 (브라우저는 PC 파일을 바로 못 열어요 · 엑셀 링크는 그 PC 에서 바로 열림)</div>` : ""}</div>`;
+}
+function EvidModal({ title, items, onCopy, onClose }) {
+  return html`<div class="modal" role="dialog" aria-label="근거" onClick=${(e) => { e.stopPropagation(); if (e.target === e.currentTarget) onClose(); }}><div class="box evbox">
+    <div class="evmh"><b>📎 근거</b><span class="sub">${title}</span><span style=${{ flex: 1 }}></span><button type="button" class="tbtn sm" onClick=${onClose}>닫기</button></div>
+    <${EvidList} items=${items} onCopy=${onCopy} /></div></div>`;
+}
+function EvidView({ user, role }) {
+  const q = EV0, fs = useFileStore(), ok = role === "master" || role === "mgmt";
+  const [st, setSt] = useState({ load: true, err: "", card: null, nm: null, ev: null, roots: C.evRoots(null) }), [cur, setCur] = useState(q.f || ""), [pv, setPv] = useState(null), [busy, setBusy] = useState(""), [msg, setMsg] = useState("");
+  useEffect(() => { document.title = "📎 원가 근거 · 분해원가"; }, []);
+  useEffect(() => {
+    if (!ok || !q.c) { setSt((s) => ({ ...s, load: false })); return; }
+    const soft = (p, lb) => p.catch((e) => { console.warn(`[근거 보기] ${lb} 못 읽음 — 없는 것으로`, e.code || e); return null; });
+    Promise.all([cardsCol().doc(q.c).get(), namesCol().doc(q.c).get(), soft(namesCol().doc("_files").get(), "기준 폴더"), soft(namesCol().doc("_ev-" + q.c).get(), "근거 경로")]).then(([a, b, fd, ed]) => {
+      console.log(`[근거 보기] 카드 ${a.exists ? "있음" : "없음"} · 이름 문서 ${b.exists ? "있음" : "없음"} · 근거 경로 ${ed && ed.exists ? "있음" : "없음"}`);
+      setSt({ load: false, err: a.exists ? "" : "카드를 못 찾았어요 (지워졌거나 주소가 달라요)", card: a.exists ? { id: a.id, ...a.data() } : null, nm: b.exists ? b.data() : {}, ev: ed && ed.exists ? ed.data() : null, roots: C.evRoots(fd && fd.exists ? fd.data() : null) });
+    }).catch((e) => { console.error("[근거 보기] 읽기 실패", e); setSt({ load: false, err: e.code === "permission-denied" ? "이 계정은 근거 파일을 볼 수 없어요 (마스터·경영 열람만)" : "못 읽었어요: " + (e.code || e.message), card: null, nm: null, ev: null, roots: C.evRoots(null) }); });
+  }, []);
+  // 목록: 이 줄(r·v) 먼저 → 카드의 다른 줄(적용 업체)
+  const groups = useMemo(() => {
+    const c = st.card, nm = st.nm || {}; if (!c) return [];
+    const vf = nm.vfiles || {}, vu = nm.vurl || {}, vs = nm.vsup || {}, vr = (st.ev && st.ev.rows) || {}, out = [];
+    const add = (r, v, here) => { const e = C.evidOf(v, (vf[r.id] || {})[v.vid], (vu[r.id] || {})[v.vid], (vr[r.id] || {})[v.vid]), items = C.evidItems(e, st.roots, EV_BASE, { c: c.id, r: r.id, v: v.vid });
+      out.push({ items, key: r.id + "/" + v.vid, here, comp: r.name || r.kind || "구성요소", kind: r.kind || "", vl: `${v.vid}${(vs[r.id] || {})[v.vid] ? " · " + vs[r.id][v.vid] : v.alias ? " · " + v.alias : ""}`, on: v.vid === C.selOf(r), qd: v.qd || "", ...e }); };
+    const rows = allRows(c).filter((r) => !C.rowEmpty(r));
+    if (q.r) { const r = rows.find((y) => y.id === q.r), v = r && C.vendorsOf(r).find((y) => y.vid === (q.v || C.selOf(r))); if (r && v) add(r, v, true); }
+    (c.rows || []).forEach((r) => { if (C.rowEmpty(r)) return; const v = C.vendorsOf(r).find((y) => y.vid === C.selOf(r)); if (v && !out.some((g) => g.key === r.id + "/" + v.vid)) add(r, v, false); });
+    return out;
+  }, [st]);
+  const allF = useMemo(() => groups.flatMap((g) => g.files), [groups]);
+  useEffect(() => { if (!cur) { const f = allF.find((x) => x.key); if (f) setCur(f.key); } }, [allF]);
+  const curName = (allF.find((x) => x.key === cur) || {}).name || "견적서";
+  useEffect(() => {
+    if (!ok || fs !== "ready" || !/^quote\//.test(cur)) return; let on = true;
+    setBusy("파일 여는 중…"); setMsg("");
+    FILE_STORE.blob(cur, curName).then((b) => { if (!on) return; const u = URL.createObjectURL(b); setPv((o) => { if (o && o.u) URL.revokeObjectURL(o.u); return { u, type: b.type || "", name: curName }; }); setBusy(""); console.log(`[근거 보기] 파일 열림 ${cur}`); })
+      .catch((e) => { if (!on) return; console.error("[근거 보기] 파일 열기 실패", e); setBusy(""); setPv(null); setMsg(e.message || String(e)); });
+    return () => { on = false; };
+  }, [cur, fs]);
+  const c = st.card, nm = st.nm || {}, pc = c ? C.pcPath(st.roots.pc, String(nm.pcFolder || "").trim() || (st.ev && st.ev.folder) || "") : "";
+  const cp = (t) => copyTxt(t).then(() => setMsg("경로를 복사했어요 — 파일 탐색기 주소창에 붙여 넣어요")).catch((e) => setMsg("복사를 못 했어요 — 경로를 길게 눌러 복사해 주세요"));
+  const back = c ? EV_BASE + "#card=" + encodeURIComponent(c.id) : EV_BASE;
+  const fileBtn2 = (f, k) => (f.key ? html`<button key=${k} type="button" class=${"evf" + (f.key === cur ? " on" : "")} onClick=${() => setCur(f.key)} title=${f.name}>📄 ${f.name}</button>`
+    : html`<a key=${k} class="evf" href=${f.url} target="_blank" rel="noopener" title=${f.url}>🔗 ${f.name} ↗</a>`);
+  return html`<${React.Fragment}><${TopBar} user=${user} role=${role} />
+    <div class="evv">
+      <div class="evh"><b>📎 원가 근거</b>${c ? html`<span>${[c.brand, c.item, c.spec, c.round].filter(Boolean).join(" · ")}</span>` : ""}<span class="sp"></span>${c ? html`<a class="tbtn sm" href=${back}>분해원가 카드 열기</a>` : ""}</div>
+      ${!ok ? html`<div class="err">${ROLE_NAME[role] || "이"} 계정은 근거 파일(견적서)을 볼 수 없어요 — 마스터·경영 열람만 봐요.</div>`
+      : st.load ? html`<div class="ld">불러오는 중…</div>`
+      : html`<${React.Fragment}>
+        ${st.err && html`<div class="err">${st.err}</div>`}
+        ${c && html`<div class="evpc">📁 근거 폴더(PC) ${pc ? html`<code>${pc}</code> ${C.isWebP(pc) ? html`<a class="tbtn sm" href=${C.pathHref(pc, true)} target="_blank" rel="noopener">열기 ↗</a>` : ""}<button type="button" class="tbtn sm" onClick=${() => cp(pc)}>경로 복사</button>` : html`<span class="dim">없음 (카드 기본 정보 › 근거 폴더(PC) · 📎 근거 경로 가져오기)</span>`}</div>`}
+        ${groups.length > 0 && html`<div class="evl">${groups.map((g) => html`<div key=${g.key} class=${"evg" + (g.here ? " here" : "")}>
+          <div class="evgh"><b>${g.comp}</b><span class="dim">${g.kind ? g.kind + " · " : ""}${g.vl}${g.on ? " (적용)" : ""}</span>${g.here ? html`<span class="tag has">이 줄</span>` : ""}</div>
+          ${g.files.length > 0 && html`<div class="evgb">${g.files.map(fileBtn2)}</div>`}${g.items.some((x) => x.t !== "file") && html`<div style=${{ marginTop: 6 }}><${EvidList} items=${g.items.filter((x) => x.t !== "file")} onCopy=${cp} /></div>`}${g.none ? html`<div class="evgb"><span class="evnone">근거 없음</span></div>` : ""}</div>`)}</div>`}
+        ${!q.c && !cur && html`<div class="empty">열 파일이 없어요.</div>`}
+        ${msg && html`<div class="note" style=${{ color: /못|없|권한|휴지통/.test(msg) ? "var(--red)" : null }}>${msg}</div>`}
+        ${/^quote\//.test(cur) && html`<div class="evp">
+          <div class="evph"><b>${pv ? pv.name : curName}</b><span class="sp"></span>${busy ? html`<span class="dim">${busy}</span>` : ""}${fs === "off" ? html`<span class="dim">${FS_OFF}</span>` : ""}
+            ${pv && html`<button type="button" class="tbtn sm" onClick=${() => window.open(pv.u, "_blank")}>크게 보기</button> <button type="button" class="tbtn sm" onClick=${() => fetch(pv.u).then((r) => r.blob()).then((b) => openBlob(b, pv.name, true)).catch((e) => setMsg("못 받았어요: " + (e.message || e)))}>내려받기</button>`}</div>
+          ${pv ? (/^image\//.test(pv.type) ? html`<img src=${pv.u} alt=${pv.name} class="evimg" />` : /pdf/.test(pv.type) ? html`<iframe class="evfr" src=${pv.u} title=${pv.name}></iframe><div class="note">폰에서 PDF가 안 보이면 [크게 보기]를 눌러요.</div>` : html`<div class="note">이 형식은 화면에서 못 보여 줘요 — [내려받기]로 열어 주세요</div>`) : ""}
+        </div>`}
+      <//>`}
+    </div><//>`;
+}
 // ── 줄 목록 올리기 (AI 소싱 팀장 표: 한 줄 = 품목 1개의 구성요소 1개 × 업체 1곳 · xlsx/CSV) ──
 const LS_EX = [
   ["P-0001", "예시 핸드워시", "500ml", "국내 OEM", "국내", "OEM 단가", "OEM 단가", "내용물+용기+충진", "가짜제조 하나", "A 주", "핸드워시 500 OEM", "HW-500", 1650, "KRW", "", "V-", "개당", 1, 10000, 10000, "20", "2026-11-20", "2027-03-31", 10000, "하이웍스 품의 2026-123", "", "확정", "예시 줄 — 지우고 쓰세요"],
@@ -3360,6 +3597,217 @@ function LinesSheet({ ctx, onClose, openLinks }) {
       <p class="foot">· 같은 품목·구분·구성요소·업체 줄은 덮어써요(새로 안 만듦) · 칸이 빈 곳은 그대로 둬요 · 이미 고른 적용 업체와 가격정책표 원가는 안 바꿔요(구성요소에 업체가 처음 들어오면 '업체 순위 A'를 적용)
         <br />· 노션에서 온 업체 칸은 노션에서 고쳐요 · 기록: 가져오기 기록(노션 · 줄 목록)에 '줄 목록 올리기 ○줄'</p>
     <//>`}
+  <//>`;
+}
+// ══ 📎 근거 경로 가져오기 (2026-12-07 송희님 16 · 밤에 바꿈 "송희 pc로 넣어 · 공용폴더(암호) 만들어서 그쪽으로 연결") — 마스터 · 도구줄 [📎 근거 경로 가져오기] ══
+//  파일은 대시보드 저장소(파일 보관)에 안 올림 — 줄마다 '어디에 있는지'(상대경로)만 저장
+//   → 📎 = 경로 목록 + [경로 복사] (기준 폴더가 https 웹 주소면 바로 열기) · 엑셀 = 파일마다 file:/// 링크 + 제품 폴더 링크
+//  줄별 파일 목록(CSV · 엑셀): 제품 · 규격 · 줄 · 구성 요소 · 업체 · 근거 파일 전체(폴더/파일 · '|' 로 나눔 · 기준 폴더 기준) · #제조사 원본(#제조사 폴더 기준) · 하이웍스 문서 (+ 브랜드·제품번호 있으면 씀)
+//  → 제품(품목 + 규격 · 브랜드) → 카드 · 줄 번호 + 구성 요소 → 줄 · 업체 이름 → 그 업체(아니면 적용 업체)
+//  저장 = cost-names/_ev-{카드} {card, rows: {줄: {업체: {f, o, hw, line, comp, vend, at, by, src}}}, folder(제품 폴더 = 근거 파일의 맨 앞 폴더), hist(바뀌기 전 값 20개), at, by}
+//   · 카드 문서·원가 숫자·적용 업체·견적서 칸·출처 글·카드 '근거 폴더(PC)' 칸은 안 건드림 · 지우기 없음(목록이 바뀌면 전 목록 = hist → [되돌리기] · 빈 칸 = 그대로 둠)
+const EVP_COLS = { no: ["제품번호", "번호", "no"], brand: ["브랜드"], item: ["제품", "품목", "제품명", "상품명"], spec: ["규격"], line: ["줄", "줄번호", "줄 no"], comp: ["구성 요소", "구성요소"],
+  vend: ["업체", "업체명", "공급처"], file: ["근거 파일 전체", "근거 파일", "근거파일", "파일"], orig: ["#제조사 원본", "제조사 원본"], hw: ["하이웍스 문서", "하이웍스", "하이웍스 문서번호"] };
+const EVP_HEAD = ["제품번호", "브랜드", "제품", "규격", "줄", "구성 요소", "업체", "근거 파일 전체(폴더/파일, | 구분)", "#제조사 원본(상대경로)", "하이웍스 문서"];
+const evuN = (s) => String(s ?? "").normalize("NFC").replace(/\s+/g, "").toLowerCase();
+const evpHN = (s) => evuN(String(s ?? "").replace(/\([^)]*\)/g, ""));   // 머리 이름 — 괄호 안 설명은 빼고 비교
+// 경로 한 개 정리 — 주소용 글자(%20) 풀기 · file:/// 빼기 · 기준 폴더 안의 전체 경로 = 상대경로로 · 상대경로는 / 로 (절대 경로·웹 주소는 그대로)
+function evpNorm(p, root) {
+  let s = String(p || "").trim().replace(/^["']+|["']+$/g, ""); if (!s) return "";
+  if (/%[0-9a-f]{2}/i.test(s) && !/^https?:/i.test(s)) { try { s = decodeURIComponent(s); } catch (e) {} }
+  s = s.normalize("NFC").replace(/^file:\/{2,3}/i, "");
+  const n = (x) => String(x || "").normalize("NFC").replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase(), r = n(root);
+  if (r && n(s).startsWith(r + "/")) s = s.replace(/\\/g, "/").slice(r.length + 1);
+  if (/^([a-z]:[\\/]|\\\\|\/\/|https?:\/\/)/i.test(s)) return s;
+  return s.replace(/\\/g, "/").replace(/^(\.\/)+/, "").replace(/\/{2,}/g, "/").replace(/^\/+/, "");
+}
+const evpHw = (s) => [...new Set(String(s || "").split(/\s*[|,;\n]\s*/).map((x) => x.trim()).filter(Boolean).map((x) => (/하이웍스/.test(x) ? x : "하이웍스 " + x)))].join(" · ");
+const evpTop = (rel) => { const s = String(rel || "").split("/").filter(Boolean); return s.length >= 2 && !/^([a-z]:|https?:)$/i.test(s[0]) && !/^(\\\\|\/\/)/.test(rel) ? s[0] : ""; };
+// 줄별 파일 목록 읽기 (CSV = UTF-8 · 엑셀 기본 CSV(EUC-KR)도 · 엑셀 = 첫 시트 또는 '대조표'·'근거' 이름 시트) → { rows:[{n, no, brand, item, spec, line, comp, vend, file:[], orig:[], hw}], sheet }
+async function readEvidPaths(file, roots) {
+  const XLSX = await loadXLSX(); let wb;
+  if (/\.(csv|txt)$/i.test(file.name || "") || /csv|text\/plain/.test(file.type || "")) {
+    const u8 = new Uint8Array(await file.arrayBuffer()); let t;
+    try { t = new TextDecoder("utf-8", { fatal: true }).decode(u8); } catch (e) { t = new TextDecoder("euc-kr").decode(u8); console.log("[근거 경로] CSV 를 EUC-KR(엑셀 기본 CSV)로 읽음"); }
+    wb = XLSX.read(t.replace(/^﻿/, ""), { type: "string", raw: true });
+  } else wb = XLSX.read(await file.arrayBuffer(), { type: "array", cellFormula: true });
+  const sname = wb.SheetNames.find((n) => /대조표|근거|파일\s*목록/.test(n)) || wb.SheetNames[0], ws = wb.Sheets[sname];
+  if (!ws || !ws["!ref"]) return { err: "파일이 비어 있어요" };
+  const R = XLSX.utils.decode_range(ws["!ref"]), cellAt = (r, c) => ws[XLSX.utils.encode_cell({ r, c })], txt = (c) => (c ? String(c.w ?? c.v ?? "").trim() : "");
+  let hr = -1, map = {};
+  for (let r = R.s.r; r <= Math.min(R.e.r, R.s.r + 12) && hr < 0; r++) {
+    const m = {}; for (let c = R.s.c; c <= R.e.c; c++) { const h = evpHN(txt(cellAt(r, c))); if (!h) continue; for (const [k, al] of Object.entries(EVP_COLS)) if (m[k] == null && al.some((a) => evpHN(a) === h)) m[k] = c; }
+    if (m.item != null && (m.file != null || m.orig != null || m.hw != null)) { hr = r; map = m; }
+  }
+  if (hr < 0) return { err: `'${sname}' 시트에서 머리줄을 못 찾았어요 — '제품'과 '근거 파일 전체'(또는 '#제조사 원본'·'하이웍스 문서') 칸이 있어야 해요` };
+  // 링크 주소 — 엑셀 도구가 한글 경로를 바이트 그대로 줄 때가 있어(롤러 → 'ë¡¤ë¬') UTF-8 로 다시 읽음
+  const u8fix = (s) => { s = String(s || ""); if (!/[\u0080-ÿ]/.test(s) || /[^\u0000-ÿ]/.test(s)) return s; try { return new TextDecoder("utf-8", { fatal: true }).decode(Uint8Array.from(s, (ch) => ch.charCodeAt(0))); } catch (e) { return s; } };
+  const link = (c) => { if (!c) return ""; if (c.l && c.l.Target) return u8fix(c.l.Target); const m = String(c.f || "").match(/HYPERLINK\(\s*"([^"]+)"/i); return m ? m[1] : ""; };
+  const paths = (r, k, root) => { if (map[k] == null) return []; const c = cellAt(r, map[k]), t = txt(c), l = link(c), raw = l && !/[|\n]/.test(t) ? l : t;
+    return C.pathList(raw).map((p) => evpNorm(p, root)).filter(Boolean); };
+  const rows = [];
+  for (let r = hr + 1; r <= R.e.r; r++) {
+    const g = (k) => (map[k] == null ? "" : txt(cellAt(r, map[k])));
+    const o = { n: r + 1, no: g("no"), brand: g("brand"), item: g("item"), spec: g("spec"), line: g("line"), comp: g("comp"), vend: g("vend"), file: paths(r, "file", roots.pc), orig: paths(r, "orig", roots.mfg), hw: evpHw(g("hw")) };
+    if (!o.item && !o.file.length && !o.orig.length && !o.hw) continue;
+    rows.push(o);
+  }
+  console.log(`[근거 경로] '${sname}' ${rows.length}줄 (머리줄 ${hr + 1}행)`);
+  return { rows, sheet: sname };
+}
+const evpSame = (a, b) => stable([C.pathList(a && a.f), C.pathList(a && a.o), String((a && a.hw) || "")]) === stable([C.pathList(b && b.f), C.pathList(b && b.o), String((b && b.hw) || "")]);
+// 미리 보기 — 카드 줄 찾기 · 줄(업체)마다 전 → 후 · 카드별 할 일 (같은 줄을 가리키는 행이 여럿이면 합침)
+function planEvidPaths(S, tbl) {
+  const live = (S.cards || []).filter((c) => !c.deleted), evp = S.evp || {}, out = [], cardsM = new Map();
+  tbl.rows.forEach((t) => {
+    const o = { t, ok: false, why: "", note: [], st: "" };
+    if (!t.file.length && !t.orig.length && !t.hw) { o.why = "근거 칸이 비어 있음 — 그대로 둠"; o.st = "empty"; out.push(o); return; }
+    const card = t.item ? sameNameCard(live, t.item, t.spec, t.brand) : null;
+    o.folder = evpTop(t.file[0]);
+    if (!card) { o.why = t.item ? "카드를 못 찾음 (품목·규격이 카드와 달라요)" : "제품 칸이 비어 있음"; out.push(o); return; }
+    o.card = card;
+    const rows = card.rows || [], n = parseInt(String(t.line).replace(/[^0-9]/g, ""), 10), byNo = n > 0 && rows[n - 1] && !C.rowEmpty(rows[n - 1]) ? rows[n - 1] : null;
+    const nmOk = (r) => !t.comp || (() => { const a = evuN(r.name), b = evuN(t.comp); return !!a && (a === b || a.includes(b) || b.includes(a)); })();
+    let row = null;
+    if (byNo && nmOk(byNo)) row = byNo;
+    else if (t.comp) { const c2 = rows.filter((r) => !C.rowEmpty(r) && evuN(r.name) === evuN(t.comp)), c3 = c2.length ? c2 : rows.filter((r) => !C.rowEmpty(r) && nmOk(r));
+      if (c3.length === 1) { row = c3[0]; if (n > 0) o.note.push(`줄 ${n} 대신 이름으로 (${rows.indexOf(row) + 1}번 줄)`); }
+      else o.why = c3.length > 1 ? `'${t.comp}' 이름 줄이 ${c3.length}개 — 줄 번호를 맞춰 주세요` : `구성요소 '${t.comp}'를 카드에서 못 찾음`; }
+    else o.why = n ? `카드에 ${n}번 줄이 없음` : "줄·구성 요소가 비어 있음";
+    if (row) { const vs = C.vendorsOf(row), rn = ((S.names[card.id] || {}).vsup || {})[row.id] || {}, w = evuN(t.vend);
+      let v = w ? vs.find((y) => evuN(rn[y.vid]) === w) || vs.find((y) => evuN(rn[y.vid]) && (evuN(rn[y.vid]).includes(w) || w.includes(evuN(rn[y.vid])))) || vs.find((y) => evuN(y.alias) === w) : null;
+      if (!v) { v = vs.find((y) => y.vid === C.selOf(row)) || vs[0]; if (w && v) o.note.push("업체 이름이 달라 적용 업체에"); }
+      if (v) { o.ok = true; o.rid = row.id; o.vid = v.vid; o.rno = rows.indexOf(row) + 1; o.rname = row.name || row.kind || ""; o.vname = rn[v.vid] || v.alias || v.vid; }
+      else o.why = "그 줄에 업체가 없음"; }
+    if (o.ok) { const g = cardsM.get(card.id) || { id: card.id, card, ent: new Map(), folders: [] }, k = o.rid + "|" + o.vid, e = g.ent.get(k);
+      if (e) { e.f = C.pathList([...e.f, ...t.file]); e.o = C.pathList([...e.o, ...t.orig]); e.hw = evpHw([e.hw, t.hw].filter(Boolean).join("|")); e.ns.push(t.n); o.note.push(`${e.ns[0]}행과 같은 줄 — 합침`); }
+      else g.ent.set(k, { rid: o.rid, vid: o.vid, f: C.pathList(t.file), o: C.pathList(t.orig), hw: t.hw, line: String(t.line || o.rno), comp: t.comp || o.rname, vend: t.vend || "", ns: [t.n], rno: o.rno });
+      if (o.folder) g.folders.push(o.folder); o.k = k; cardsM.set(card.id, g); }
+    out.push(o);
+  });
+  const cards = [...cardsM.values()].map((g) => { const ev = evp[g.id] || {}, cnt = {}; g.folders.forEach((f) => { cnt[f] = (cnt[f] || 0) + 1; });
+    const fl = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a]), folder = fl[0] || "", folderPrev = String(ev.folder || "");
+    const entries = [...g.ent.values()].map((e) => { const old = ((ev.rows || {})[e.rid] || {})[e.vid]; return { ...e, old: old || null, st: !old ? "new" : evpSame(old, e) ? "same" : "chg" }; });
+    return { id: g.id, card: g.card, at: String(ev.at || ""), entries, folder, folderPrev, folderN: fl.length, chg: entries.some((e) => e.st !== "same") || (!!folder && folder !== folderPrev) };
+  });
+  out.forEach((o) => { if (!o.ok) { o.st = o.st || "no"; return; } const g = cards.find((x) => x.id === o.card.id), e = g && g.entries.find((x) => x.rid + "|" + x.vid === o.k); o.st = e ? e.st : "same"; o.e = e; });
+  return { rows: out, cards: cards.filter((g) => g.chg), all: cards };
+}
+// 저장 — 카드마다 cost-names/_ev-{카드} 하나씩(다른 사람이 같이 고쳐도 안 덮게 한 장씩 읽고 씀) · 바뀌기 전 값 = hist
+async function runEvidPaths(ctx, plan, file, onStep) {
+  const { user } = ctx, by = (user && user.email) || "", res = { saved: 0, same: 0, lines: 0, skip: [] };
+  for (let i = 0; i < plan.cards.length; i++) { const g = plan.cards[i], at = new Date().toISOString(); onStep(`저장 중 ${i + 1}/${plan.cards.length} · ${g.card.item}`);
+    try { const r = await db.runTransaction(async (tx) => {
+        const ref = namesCol().doc("_ev-" + g.id), snap = await tx.get(ref), cur = snap.exists ? snap.data() : {};
+        if (String(cur.at || "") !== g.at) return { stale: true };
+        const rows = clone(cur.rows || {}), prev = {}; let ch = 0;
+        g.entries.forEach((e) => { const old = (rows[e.rid] || {})[e.vid], nv = { f: e.f, o: e.o, hw: e.hw || "", line: e.line, comp: e.comp, vend: e.vend, at, by, src: file };
+          if (old && evpSame(old, nv)) return; (prev[e.rid] = prev[e.rid] || {})[e.vid] = old ? { f: old.f || [], o: old.o || [], hw: old.hw || "", at: old.at || "", by: old.by || "", src: old.src || "" } : null;
+          (rows[e.rid] = rows[e.rid] || {})[e.vid] = nv; ch++; });
+        const fch = !!g.folder && g.folder !== String(cur.folder || "");
+        if (!ch && !fch) return { same: true };
+        tx.set(ref, { card: g.id, rows, folder: fch ? g.folder : String(cur.folder || ""), hist: [...(cur.hist || []), { at, by, src: file, n: ch, prev, ...(fch ? { folder: String(cur.folder || "") } : {}) }].slice(-20), at, by });
+        return { ch }; });
+      if (r.stale) res.skip.push(`${g.card.item} ${g.card.spec || ""}: 미리 보기 뒤 근거 경로가 바뀜 — 다시 미리 보기`); else if (r.same) res.same++; else { res.saved++; res.lines += r.ch; } }
+    catch (e) { console.error("[근거 경로] 저장 실패", g.id, e); res.skip.push(`${g.card.item} ${g.card.spec || ""}: ${e.code || e.message}`); }
+  }
+  console.log("[근거 경로] 저장 끝", res); return res;
+}
+// 되돌리기 — 그 가져오기 전 값으로 (지금 값은 다시 hist 로 · 지우기 없음)
+async function undoEvidPaths(user, cardId, hAt) {
+  const by = (user && user.email) || "", at = new Date().toISOString(), ref = namesCol().doc("_ev-" + cardId);
+  return db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref); if (!snap.exists) throw new Error("근거 경로가 없어요");
+    const cur = snap.data(), h = (cur.hist || []).find((x) => x.at === hAt); if (!h) throw new Error("그 기록을 못 찾았어요");
+    const rows = clone(cur.rows || {}), prev = {};
+    Object.entries(h.prev || {}).forEach(([rid, m]) => Object.entries(m || {}).forEach(([vid, pv]) => { const old = (rows[rid] || {})[vid];
+      (prev[rid] = prev[rid] || {})[vid] = old ? { f: old.f || [], o: old.o || [], hw: old.hw || "", at: old.at || "", by: old.by || "", src: old.src || "" } : null;
+      (rows[rid] = rows[rid] || {})[vid] = pv ? { ...(old || {}), ...pv, at, by, src: "되돌림 · " + (h.src || "") } : { ...(old || {}), f: [], o: [], hw: "", at, by, src: "되돌림(그 전엔 없었음) · " + (h.src || "") }; }));
+    tx.set(ref, { card: cardId, rows, folder: h.folder != null ? h.folder : String(cur.folder || ""), hist: [...(cur.hist || []), { at, by, src: "되돌림 · " + (h.src || ""), n: Object.keys(h.prev || {}).length, prev, ...(h.folder != null ? { folder: String(cur.folder || "") } : {}) }].slice(-20), at, by });
+  });
+}
+// 양식 (CSV) — 지금 카드 줄이 채워진 목록 · 근거 칸만 채워 올리면 됨 (이미 넣은 근거 경로도 채워 둠) · 업체 = 실제 이름
+function evpTemplate(S) {
+  const q = (v) => { const s = String(v ?? ""); return /[",\n|]/.test(s) || /^\s|\s$/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; }, lines = [EVP_HEAD.map(q).join(",")];
+  const L = (S.cards || []).filter((c) => !c.deleted).sort((a, b) => (a.brand || "~").localeCompare(b.brand || "~") || (a.item || "").localeCompare(b.item || "") || C.roundNo(a.round) - C.roundNo(b.round));
+  L.forEach((c) => { const nm = S.names[c.id] || {}, ev = ((S.evp || {})[c.id] || {}).rows || {};
+    (c.rows || []).forEach((r, k) => { if (C.rowEmpty(r)) return; const v = C.vendorsOf(r).find((y) => y.vid === C.selOf(r)); if (!v) return; const x = (ev[r.id] || {})[v.vid] || {};
+      lines.push([c.code || "", c.brand || "", c.item || "", c.spec || "", k + 1, r.name || r.kind || "", ((nm.vsup || {})[r.id] || {})[v.vid] || v.alias || "", C.pathList(x.f).join(" | "), C.pathList(x.o).join(" | "), String(x.hw || "").replace(/ · /g, " | ")].map(q).join(",")); }); });
+  const blob = new Blob(["﻿" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" }), a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = `근거경로_양식_${ymd().replace(/-/g, "")}.csv`; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+  console.log(`[근거 경로] 양식 ${lines.length - 1}줄`);
+}
+const EVP_ST = { new: ["tag ok", "새로 넣음"], chg: ["tag chk", "바뀜"], same: ["tag has", "그대로"], empty: ["", "빈 칸"], no: ["tag chk", "못 맞춤"] };
+function EvidPathSheet({ ctx, onClose }) {
+  const { S, user, setToast, getS } = ctx;
+  const rootNow = C.pcRootOf(S.files), mrootNow = C.mfgRootOf(S.files), roots = { pc: rootNow, mfg: mrootNow };
+  const [root, setRoot] = useState(rootNow), [mroot, setMroot] = useState(mrootNow), [tbl, setTbl] = useState(null), [plan, setPlan] = useState(null), [busy, setBusy] = useState(""), [err, setErr] = useState(""), [done, setDone] = useState(null), [only, setOnly] = useState("");
+  const rootHist = ((S.files && S.files.hist) || []).slice().reverse();
+  const saveRoot = async () => { const v = root.trim(), m = mroot.trim(); if (!v || !m || (v === rootNow && m === mrootNow)) return; const at = new Date().toISOString(), by = user.email || "";
+    try { await namesCol().doc("_files").set({ pcRoot: v, mfgRoot: m, hist: [...((S.files && S.files.hist) || []), { at, by, from: rootNow, to: v, mfrom: mrootNow, mto: m }].slice(-30), at, by }, { merge: true });
+      setToast(C.isWebP(v) ? "기준 폴더를 웹 주소로 바꿨어요 · 📎 가 바로 열기로" : "기준 폴더를 바꿨어요 · 📎·엑셀 링크가 모두 이 경로로"); }
+    catch (e) { console.error("[근거 경로] 기준 폴더 저장 실패", e); setToast("못 바꿨어요: " + (e.code || e.message)); } };
+  const pick = async (f) => { if (!f) return; setBusy("읽는 중…"); setErr(""); setPlan(null); setDone(null);
+    try { const t = await readEvidPaths(f, roots); if (t.err) { setErr(t.err); setBusy(""); return; } t.file = f.name; setTbl(t);
+      const p = planEvidPaths(getS(), t); setPlan(p); console.log(`[근거 경로] 미리 보기 · 맞춘 줄 ${p.rows.filter((o) => o.ok).length}/${p.rows.length} · 바뀌는 카드 ${p.cards.length}`); }
+    catch (e) { console.error("[근거 경로] 읽기 실패", e); setErr("파일을 못 읽었어요: " + (e.message || e)); }
+    setBusy(""); };
+  const run = async () => { if (!plan || !plan.cards.length) return;
+    if (!confirm(`근거 경로를 저장할까요?\n\n· 카드 ${plan.cards.length}장 · 줄 ${plan.cards.reduce((a, g) => a + g.entries.filter((e) => e.st !== "same").length, 0)}개\n· 파일은 어디에도 안 올라가요 (경로만)\n· 원가 숫자·적용 업체·견적서 칸·출처 글은 안 바꿔요 · 바뀌기 전 목록은 기록에 남아요`)) return;
+    setBusy("시작…");
+    try { const r = await runEvidPaths({ user }, plan, (tbl && tbl.file) || "줄별 파일 목록", setBusy); setDone(r); setPlan(null);
+      setToast(`근거 경로 저장 · 카드 ${r.saved}장 · 줄 ${r.lines}${r.skip.length ? ` · 못 한 것 ${r.skip.length}` : ""}`); }
+    catch (e) { console.error("[근거 경로] 저장 실패", e); setErr("저장하다 멈췄어요: " + (e.code || e.message)); }
+    setBusy(""); };
+  const undo = async (h) => { if (!confirm(`'${h.lb}' ${whenTxt(h.at)} 가져오기 전으로 되돌릴까요?\n(지금 목록은 기록에 남아요)`)) return;
+    try { await undoEvidPaths(user, h.cid, h.at); setToast("되돌렸어요"); } catch (e) { console.error("[근거 경로] 되돌리기 실패", e); setToast("못 되돌렸어요: " + (e.code || e.message)); } };
+  const P = plan, okN = P ? P.rows.filter((o) => o.ok).length : 0, noN = P ? P.rows.filter((o) => !o.ok && o.st !== "empty").length : 0;
+  const nOf = (st) => (P ? P.all.reduce((a, g) => a + g.entries.filter((e) => e.st === st).length, 0) : 0);
+  const rows = P ? P.rows.filter((o) => (only === "no" ? !o.ok && o.st !== "empty" : only === "chg" ? o.ok && o.st !== "same" : true)) : [];
+  const nm = (id) => { const c = (S.cards || []).find((x) => x.id === id); return c ? `${c.item} ${c.spec || ""}`.trim() : id; };
+  const hist = Object.entries(S.evp || {}).flatMap(([cid, d]) => (d.hist || []).map((h) => ({ ...h, cid, lb: nm(cid) }))).sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 12);
+  const pv = (list, r) => list.slice(0, 3).map((p, k) => html`<div key=${k} class="sub" style=${{ wordBreak: "break-all" }}>${C.pathName(p)}</div>`).concat(list.length > 3 ? [html`<div key="more" class="sub">외 ${list.length - 3}개</div>`] : []);
+  return html`<${Frame} title="📎 근거 경로 가져오기" label="근거 경로 가져오기" close=${onClose} meta=${html`<span>줄별 파일 목록(CSV) → 카드 줄 업체마다 견적 파일 위치 · 파일은 안 올림 · 마스터</span>`}>
+    <div class="panel"><div class="ph">① 기준 폴더 <span class="rt">설정 한 곳 · 📎·엑셀 링크 = 기준 폴더 + 상대경로</span></div><div class="pb">
+      <div class="fld"><label>근거 파일 기준 폴더</label><input class="in" value=${root} onInput=${(e) => setRoot(e.target.value)} aria-label="근거 파일 기준 폴더" placeholder=${C.PC_ROOT_DEF} /></div>
+      <div class="fld" style=${{ marginTop: 6 }}><label>#제조사 폴더 (#제조사 원본 기준)</label><input class="in" value=${mroot} onInput=${(e) => setMroot(e.target.value)} aria-label="제조사 폴더" placeholder=${C.MFG_ROOT_DEF} /></div>
+      <div class="mline" style=${{ marginTop: 8, gap: 8 }}><button type="button" class="tbtn primary" disabled=${!root.trim() || !mroot.trim() || (root.trim() === rootNow && mroot.trim() === mrootNow)} onClick=${saveRoot}>저장</button>
+        <button type="button" class="tbtn" disabled=${root === C.PC_ROOT_DEF && mroot === C.MFG_ROOT_DEF} onClick=${() => { setRoot(C.PC_ROOT_DEF); setMroot(C.MFG_ROOT_DEF); }}>기본값 (송희님 PC)</button></div>
+      <div class="note">지금 ${C.isWebP(rootNow) ? "웹 주소 — 📎 를 누르면 바로 열려요" : "PC 폴더 — 📎 를 누르면 경로 목록 + [경로 복사] (브라우저는 PC 파일을 바로 못 열어요 · 엑셀 링크는 그 PC 에서 바로 열림)"}${rootHist.length ? html` · 바꾼 기록 ${rootHist.length}번 (마지막 ${whenTxt(rootHist[0].at)} ${who(rootHist[0].by)})` : ""}
+        <br />나중에 공용폴더(NAS) 보호 폴더 경로(\\\\NAS\\…)나 NAS 웹 주소(https://…)로 여기만 바꾸면 모든 📎·엑셀 링크가 한 번에 바뀌어요</div></div></div>
+    <div class="panel"><div class="ph">② 줄별 파일 목록 (CSV · 엑셀)</div><div class="pb">
+      <div class="mline" style=${{ flexWrap: "wrap", gap: 8 }}>
+        <label class="tbtn primary">📄 목록 파일 고르기<input type="file" accept=".csv,.xlsx,.xls,text/csv" style=${{ display: "none" }} aria-label="줄별 파일 목록" onChange=${(e) => { const f = e.target.files && e.target.files[0]; e.target.value = ""; pick(f); }} /></label>
+        <button type="button" class="tbtn" onClick=${() => evpTemplate(getS())} title="지금 카드 줄(제품·규격·줄·구성 요소·업체)이 채워진 CSV — 근거 칸만 채워 올려요">⤓ 양식 받기 (CSV)</button></div>
+      <div class="note">${tbl ? html`<b>${tbl.file}</b> · ${tbl.sheet !== "Sheet1" ? `시트 '${tbl.sheet}' · ` : ""}${tbl.rows.length}줄` : "칸: 제품 · 규격 · 줄 · 구성 요소 · 업체 · 근거 파일 전체(폴더/파일, | 구분) · #제조사 원본(상대경로) · 하이웍스 문서"}
+        <br />경로 = 기준 폴더 기준 상대경로 (예: 001_POUR스토어_제품_1L/견적서.pdf | 001_POUR스토어_제품_1L/용기 견적.png) · 고른 파일은 [저장] 전엔 어디에도 저장 안 돼요</div>
+      ${busy && html`<div class="ld" style=${{ padding: 12 }}>${busy}</div>`}
+      ${err && html`<div class="err" style=${{ borderRadius: 6, marginTop: 8 }}>${err}</div>`}</div></div>
+    ${P && html`<${React.Fragment}>
+      <div class="pl-line"><b>미리 보기</b> <span>목록 <b>${P.rows.length}</b>줄</span><i>·</i><span>맞춘 줄 <b>${okN}</b></span><i>·</i><span style=${noN ? { color: "var(--red)" } : null}>못 맞춘 줄 <b>${noN}</b></span><i>·</i>
+        <span>새로 넣음 ${nOf("new")}</span><i>·</i><span>바뀜 ${nOf("chg")}</span><i>·</i><span>그대로 ${nOf("same")}</span><i>·</i><span>카드 <b>${P.cards.length}</b>장</span><span style=${{ flex: 1 }}></span>
+        <button type="button" class="tbtn primary" disabled=${!!busy || !P.cards.length} onClick=${run}>저장 · 카드 ${P.cards.length}장</button></div>
+      <div class="seg" role="group" aria-label="보기" style=${{ margin: "8px 18px 0" }}>${[["", "전체"], ["no", "못 맞춘 것"], ["chg", "바뀌는 것"]].map(([k, lb]) => html`<button key=${k || "all"} type="button" class=${only === k ? "on" : ""} onClick=${() => setOnly(k)}>${lb}</button>`)}</div>
+      <div class="panel"><div class="pb flush"><div class="gridwrap" style=${{ maxHeight: "55vh" }}><table class="grid evup" style=${{ minWidth: 980 }}><thead><tr><th>행</th><th>제품 · 규격</th><th>줄 · 구성 요소</th><th>업체</th><th>근거 파일</th><th>#제조사 원본 · 하이웍스</th><th>결과</th></tr></thead>
+        <tbody>${rows.slice(0, 600).map((o) => { const t = o.t, [fc, ft] = EVP_ST[o.st] || ["", o.st], e = o.e; return html`<tr key=${t.n} class=${o.ok ? "" : o.st === "empty" ? "skip" : "no"}>
+          <td class="nw">${t.n}${t.no ? html`<div class="sub">${t.no}</div>` : ""}</td>
+          <td>${[t.brand, t.item, t.spec].filter(Boolean).join(" · ")}${o.card ? html`<div class="sub">→ ${o.card.item} ${o.card.spec || ""} · ${o.card.round || ""}</div>` : ""}</td>
+          <td>${[t.line, t.comp].filter(Boolean).join(" · ")}${o.ok ? html`<div class="sub">→ ${o.rno}번 줄 ${o.rname}</div>` : ""}</td>
+          <td>${t.vend}${o.ok ? html`<div class="sub">→ ${o.vid} ${o.vname}</div>` : ""}</td>
+          <td>${t.file.length ? html`<b>${t.file.length}개</b>${pv(t.file)}` : html`<span class="dim">—</span>`}${o.folder ? html`<div class="sub">📁 ${o.folder}</div>` : ""}</td>
+          <td>${t.orig.length ? html`<div>원본 ${t.orig.length}개</div>${pv(t.orig)}` : ""}${t.hw ? html`<div><span class="tag hw">${t.hw}</span></div>` : ""}</td>
+          <td>${ft ? html`<span class=${fc}>${ft}</span>` : ""}${e && e.st === "chg" ? html`<div class="sub">전: 파일 ${C.pathList(e.old.f).length} · 원본 ${C.pathList(e.old.o).length}${e.old.hw ? " · 하이웍스" : ""}</div>` : ""}${o.why ? html`<div class="sub">${o.why}</div>` : ""}${o.note.length ? html`<div class="sub">${o.note.join(" · ")}</div>` : ""}</td></tr>`; })}</tbody></table></div></div></div>
+    <//>`}
+    ${done && html`<div class="panel"><div class="ph">저장했어요 <span class="rt">${whenTxt(new Date().toISOString())}</span></div><div class="pb">
+      <div>카드 <b>${done.saved}</b>장 · 줄 <b>${done.lines}</b>개 · 그대로 ${done.same}</div>
+      ${done.skip.length > 0 && html`<div class="err" style=${{ borderRadius: 6, marginTop: 8 }}>못 한 것 ${done.skip.length}: ${done.skip.slice(0, 12).join(" / ")}${done.skip.length > 12 ? " …" : ""}</div>`}
+      <div class="note">카드 화면 업체 칸 📎 근거 · 상품 마스터 📎 · 엑셀 '근거 파일'·'근거 폴더(PC)'·'근거 파일 목록' 시트로 열어요 · 같은 목록을 다시 올리면 바뀐 줄만 저장</div></div></div>`}
+    ${hist.length > 0 && html`<div class="panel"><div class="ph">가져오기 기록 <span class="rt">최근 ${hist.length} · 되돌리기 = 그 전 목록으로 (지금 목록은 기록에 남음)</span></div><div class="pb flush"><div class="gridwrap"><table class="grid"><tbody>
+      ${hist.map((h) => html`<tr key=${h.cid + h.at}><td class="nw">${whenTxt(h.at)}</td><td>${h.lb}</td><td class="sub">${h.src || ""} · 줄 ${h.n || 0}${h.folder != null ? " · 폴더" : ""} · ${who(h.by)}</td>
+        <td class="nw"><button type="button" class="tbtn sm" onClick=${() => undo(h)}>되돌리기</button></td></tr>`)}</tbody></table></div></div></div>`}
+    <p class="foot">· 줄 찾기: 제품(품목 + 규격 · 브랜드) → 카드 · '줄' 번호(카드 화면 번호) → 구성 요소 이름이 맞는지 확인(다르면 이름으로) · 업체 이름이 맞으면 그 업체, 아니면 적용 업체
+      <br />· 줄마다 목록 = 새 목록으로 (바뀌기 전 목록은 기록에) · 빈 칸 = 그대로 · 제품 폴더 = 근거 파일의 맨 앞 폴더 (카드 '근거 폴더(PC)' 칸을 직접 넣었으면 그 칸이 먼저)
+      <br />· 파일은 대시보드 저장소에 안 올라가요 · 원가 숫자·적용 업체·견적서 칸·출처 글은 안 바꿔요 · 저장 = cost-names/_ev-카드</p>
   <//>`;
 }
 // ── 가져오기 (노션 · 줄 목록): 연결 필요 = '이 줄 = 이 품목의 이 구성요소(구분)' 한 번 고르면 기억 · 실행 기록 ──

@@ -1166,6 +1166,65 @@ table.vt{border-collapse:separate;border-spacing:0;font-size:12px;background:#ff
   const recOf = (cost, s) => { const a = recPrices(cost, s); return a ? a[REC_STEP] : null; };
   // 근거 (📎 · 엑셀) — 견적·발주 차수 글의 하이웍스 번호 + 근거 경로(기준 폴더 기준) → evidItems 와 같은 모양
   const poEvid = (p, roots) => { const P = p || {}; return evidItems({ files: [], paths: pathList(P.ev).map((r) => ({ rel: r, k: "f" })), hw: (String(P.qr || "").match(HW_RE) || [""])[0].trim(), notion: false, nurl: "" }, roots); };
+  // ── 품목별 차수 원가 (2026-12-08 송희님 21 "미끄럼방지 1차, moq, 매입가, 매입에 포함된 것, 부자재(각각), 물류비, 완제품가, 유통기한, 재고 … 매입할 때마다 moq 가 다른데 매입가가 같을 수도 다를 수도 있는 걸 한눈에") ──
+  //  한 줄 = 품목 × 차수 (숨긴 차수 빼고 poSort = 1차·2차… 순) · 차수가 없으면 '지금 기준' 1줄(지금 카드 원가 줄) — 상품 마스터 엑셀 ③ · 분해원가 '발주 차수' 탭 같은 칸
+  //  숫자는 새로 계산하지 않음: 차수 = poCalc 그대로(매입가 = buy · 물류비 = 개당 물류비 + 1회 비용 ÷ 발주수량 · 완제품가 = unit) / 지금 기준 = classSums(상품원가 p · 부자재 s · 물류·1회 l) · cardCalc unit
+  //  매입에 포함된 것 = buySplit inc(본품 줄 '포함된 것' + '본품 단가에 포함' 줄 이름) · 차수가 '지금 카드 부자재 포함' 이 아니면(= 매입단가에 부자재까지 들어 있음) 부자재 줄 이름도 여기에
+  //  부자재 = 부자재 분류(clsOf s) 줄마다 이름·개당 금액(0원 줄 빼고 · 합 = poCalc sub · 발주수량 기준이면 그 수량으로)
+  const PO_NEED_S = { price: "매입가 필요", fx: "환율 필요", qty: "수량 필요", subqty: "수량 필요", cardqty: "수량 필요" };
+  function poLines(c, list, x0) {
+    const x = x0 || cardCalc(c), bs = buySplit(c, x), cq = qtyNeed(c);
+    const subsOf = (xx) => { const out = []; ((c && c.rows) || []).forEach((r, i) => { if (rowEmpty(r) || clsOf(r) !== "s") return; const v = (xx.rows[i] && xx.rows[i].per) || 0; if (!v) return; out.push({ name: String(r.name || r.kind || "").trim(), amt: v }); }); return out; };
+    const vis = poSort((list || []).filter((p) => p && !p.hidden));
+    if (!vis.length) { const k = classSums(c, x); return [{ base: true, id: "", name: "지금 기준", st: "", date: "", qty: num(c && c.qty), buy: k.p, inc: bs.inc.slice(), subs: subsOf(x), sub: k.s, logi: k.l, unit: cq ? null : x.unit, need: cq ? ["cardqty"] : [], ev: "", r: null }]; }
+    return vis.map((p) => { const r = poCalc(c, p, x), on = !!r.P.incSub, ok = on && !r.need.includes("subqty"), inc = bs.inc.slice();
+      if (!on) subsOf(x).forEach((y) => { if (y.name && !inc.includes(y.name)) inc.push(y.name); });
+      return { base: false, id: p.id, name: r.P.name, st: r.P.st, date: r.P.date, qty: r.P.qty === "" ? null : r.P.qty, buy: r.buy, inc, subs: ok ? subsOf(r.subFrom === "po-qty" ? cardCalc({ ...c, qty: r.P.qty }) : x) : [], sub: ok ? r.sub : null, logi: r.oncePer == null ? null : r.logi + r.oncePer, unit: r.unit, need: r.need, ev: r.P.ev, r }; });
+  }
+  const poNeedS = (need) => [...new Set((need || []).map((k) => PO_NEED_S[k] || k))].join(" · ");
+  const subsTxt = (subs) => (subs || []).map((y) => `${y.name} ${Math.round(y.amt).toLocaleString("ko-KR")}원`).join(", ");
+  //  같이 산 품목 = 다른 품목 짧은 이름 (브랜드·GROHOME·POUR 앞말과 괄호 뺌 · 이름이 겹치면 규격 붙임) → "a·b·c (3종)"
+  //   me = {item, brand} · oth = [{item, spec, brand} | {lb}]
+  function matesTxt(me, oth) {
+    const esc = (w) => String(w).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const sh = (o) => { if (o.lb && !o.item) return String(o.lb).trim(); let t = String(o.item || "").replace(/[\(（\[][^\)）\]]*[\)）\]]/g, " ");
+      [o.brand, "GROHOME", "그로홈", "POUR"].filter(Boolean).forEach((w) => { t = t.replace(new RegExp("^\\s*" + esc(w) + "\\s*", "i"), ""); }); return t.replace(/\s+/g, " ").trim(); };
+    const m = sh({ item: (me || {}).item, brand: (me || {}).brand }), names = (oth || []).map(sh);
+    const lbs = (oth || []).map((o, i) => { const n = names[i]; return o.item && o.spec && (n === m || names.filter((y) => y === n).length > 1) ? `${n} ${o.spec}` : n; }).filter(Boolean);
+    return lbs.length ? `${lbs.join("·")} (${lbs.length}종)` : "";
+  }
+  //  함께 들어온 묶음(cost-names/_bundles) 중 이 카드가 든 것의 다른 품목 — o.dt 주면 묶음 날짜가 그 날짜인 것만 · o.bids 주면 그 묶음만 · 숨긴 묶음·뺀 품목 빼고
+  function bundleMates(cid, B, cards, o) {
+    const O = o || {}, seen = new Set([cid]), oth = [];
+    Object.entries(B || {}).forEach(([bid, b]) => {
+      if (!b || b.hidden || !Array.isArray(b.items)) return; if (O.bids && !O.bids.includes(bid)) return; if (O.dt && parseDate(b.dt) !== O.dt) return;
+      if (!b.items.some((it) => it && !it.off && it.k === cid)) return;
+      b.items.forEach((it) => { if (!it || it.off) return; if (it.k) { if (seen.has(it.k)) return; seen.add(it.k); const c = (cards || []).find((y) => y.id === it.k); oth.push(c ? { item: c.item, spec: c.spec, brand: c.brand } : { lb: it.lb }); } else if (String(it.lb || "").trim()) oth.push({ lb: it.lb }); });
+    });
+    return oth;
+  }
+  //  물류 서류 = 경로 목록 중 파일 이름이 청구서·인보이스·BL·운송·통관·면장·선하증권 인 것 (없으면 없음 — 지어내지 않음)
+  const LOGI_DOC_RE = /청구서|인보이스|invoice|bill|운송|통관|면장|선하증권|수입신고|(^|[^a-z])b\/?l([^a-z]|$)/i;
+  //  물류 근거 (2026-12-08 송희님 21 '구매일시 / 어떤 품목과 동시 구매 / 물류 견적서를 참조하는 방식') — 지금 카드의 물류 줄 = 구분 '수입 물류'·'입고 이동' + 함께 들어온 묶음(bid)에 연결된 줄 (적용 업체 기준 · 묶음 줄 먼저 → 큰 금액)
+  //   date = 묶음 날짜 → 적용 업체 견적일 → 출처 글 안의 날짜 · mates = 같은 묶음의 다른 품목(묶음 문서를 못 읽으면 같은 묶음 id 가 붙은 카드) · doc = 물류 줄 근거(cardEvid) 파일 1개(청구서·BL 먼저 · ev 없으면 없음)
+  //   모르면 빈칸 — 지어내지 않음
+  const LOGI_K = ["수입 물류", "입고 이동"];
+  const dateIn = (t) => { const m = String(t || "").match(/(20\d\d)\s*[-./년]\s*(\d{1,2})\s*[-./월]\s*(\d{1,2})/); if (!m) return ""; const mo = +m[2], d = +m[3]; return mo >= 1 && mo <= 12 && d >= 1 && d <= 31 ? `${m[1]}-${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}` : ""; };
+  function logiOf(c, x0, B0, cards, ev) {
+    const x = x0 || cardCalc(c), B = B0 || {}, vOf = (r) => vendorsOf(r).find((v) => v.vid === selOf(r)) || {};
+    const lg = ((c && c.rows) || []).map((row, i) => ({ row, per: (x.rows[i] && x.rows[i].per) || 0 })).filter((o) => !rowEmpty(o.row) && (LOGI_K.includes(o.row.kind) || vOf(o.row).bid))
+      .sort((a, b) => (vOf(b.row).bid ? 1 : 0) - (vOf(a.row).bid ? 1 : 0) || b.per - a.per);
+    let date = ""; for (const o of lg) { const v = vOf(o.row); date = (v.bid && B[v.bid] && dateIn(B[v.bid].dt)) || dateIn(v.qd) || dateIn(o.row.src); if (date) break; }
+    const bids = [...new Set(lg.map((o) => vOf(o.row).bid).filter(Boolean))], seen = new Set([c && c.id]), oth = [];
+    bids.forEach((bid) => { const b = B[bid];
+      if (b && Array.isArray(b.items)) b.items.forEach((it) => { if (!it || it.off) return; if (it.k) { if (seen.has(it.k)) return; seen.add(it.k); const y = (cards || []).find((q) => q.id === it.k); oth.push(y ? { item: y.item, spec: y.spec, brand: y.brand } : { lb: it.lb }); } else if (String(it.lb || "").trim()) oth.push({ lb: it.lb }); });
+      else (cards || []).forEach((y) => { if (y.deleted || seen.has(y.id)) return; if ((y.rows || []).some((rw) => vendorsOf(rw).some((v) => v.bid === bid))) { seen.add(y.id); oth.push({ item: y.item, spec: y.spec, brand: y.brand }); } }); });
+    let doc = null;
+    if (ev && ev.rows) { const rids = new Set(lg.map((o) => o.row.id)), its = ev.rows.filter((e) => rids.has(e.rid)).flatMap((e) => e.items || []).filter((y) => (y.t === "path" || y.t === "file" || y.t === "orig") && !y.dir && y.name);
+      doc = its.find((y) => LOGI_DOC_RE.test(String(y.name))) || its[0] || null; }
+    return { date, withN: matesTxt(c, oth), docName: doc ? fileBase(doc.name) : "", docHref: (doc && doc.href) || "", bids };
+  }
+  const fileBase = (n) => String(n || "").split(/[\\/]/).pop().replace(/\.[A-Za-z0-9]{1,5}$/, "");
   // 저장 (화면 [차수 저장] · 엑셀 올리기 공용) — 칸마다 '고치기 전 값(from)'이 지금 저장된 값과 같을 때만 바꿈 · 다른 곳에서 먼저 바뀐 칸은 건너뜀(skip) · 지우기 없음(숨김만)
   //  cur = 지금 문서 · edits = [{id(없으면 새 차수), set: {칸: {from, to}}}] · tgt = {from, to} | null · meta = {by, at, why, newId}
   function poMerge(cur, edits, tgt, meta) {
@@ -1240,7 +1299,7 @@ table.vt{border-collapse:separate;border-spacing:0;font-size:12px;background:#ff
     HOLIDAYS_KR, CERT_OPTS, STEP_TPL, SCHED_DEF, PROD_KINDS, NONMAT_KINDS, leadDays, bdCal, schedSteps, schedule, swapDays,
     VF, vRole, nextVid, vendorsOf, selOf, withVendor, syncRow, vendorPriced, vendorCompare, cheapestCard, cardStatus, validFirst, templateRows,
     parseDate, days, validity, roundNo, summaryOf, CLS_P, CLS_S, CLS_NAME, clsOf, classSums, BUY_LB, buyWay, MAIN_KINDS, isMain, incList, includesOf, sepLike, buySplit, SPLITS, splitName, bundleSplit, bundleTxt, costBasis, nfmt, PC_ROOT_DEF, MFG_ROOT_DEF, isWebP, pathName, pathIsDir, pathList, evidOf, evRoots, evidItems, cardEvid, evidTxt, evidUrl, evidLink, pcRootOf, mfgRootOf, pcPath, fileUri, pathHref, pickForProduct, badgeOf, aliasNext, logiCalc, salePrice, marginCalc, REC_STEP, recPrices, recOf, parseV7, compareXl, sheetSkip, diffCard, seedCard, seedId,
-    VAT_BASIS, vatName, vatNet, vatMargin, PO_ST, PO_F, PO_NUM, PO_LB, PO_NEED, poStOf, poIncOf, poCurOf, poVal, poNorm, poEq, poSort, poCalc, poMargin, poEvid, poMerge, PO_XL, PO_SNAP, poXlVals, poXlRows };
+    VAT_BASIS, vatName, vatNet, vatMargin, PO_ST, PO_F, PO_NUM, PO_LB, PO_NEED, poStOf, poIncOf, poCurOf, poVal, poNorm, poEq, poSort, poCalc, poMargin, poEvid, poMerge, PO_XL, PO_SNAP, poXlVals, poXlRows, PO_NEED_S, poLines, poNeedS, subsTxt, matesTxt, bundleMates, LOGI_DOC_RE, LOGI_K, dateIn, logiOf, fileBase };
 })(typeof window !== "undefined" ? window : globalThis);
 </script>
 <script>

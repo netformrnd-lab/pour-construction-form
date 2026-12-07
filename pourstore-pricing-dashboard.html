@@ -2031,6 +2031,8 @@ table.pm-tbl .pm-act{position:sticky;right:0;background:#fff;z-index:1}table.pm-
 #sh-master table.pm-tbl.pm-fixed td.pm-flag{background:#fff;color:inherit}
 #sh-master table.pm-tbl.pm-fixed tbody tr:hover td.pm-flag{background:#F3FAF5}
 #sh-master table.pm-tbl.pm-fixed td:not(.pm-nm){position:relative}
+table.pm-tbl td.pm-tip{cursor:pointer}table.pm-tbl td.num.pm-tip{text-decoration:underline dotted #94A3B8;text-underline-offset:3px}   /* 원가 근거 (2026-12-07 15) — 마우스 = 자세히 · 누르면 창 */
+.pm-tipl{margin:0 0 8px;padding-left:20px;font-size:13px;line-height:1.55}.pm-tipl li{margin:0 0 6px;word-break:break-all}
 .pm-dot{position:absolute;left:2px;top:50%;width:7px;height:7px;margin-top:-3.5px;border-radius:50%;background:#F59E0B;box-shadow:0 0 0 2px #fff;cursor:help}
 .pm-ed{flex:0 0 auto;width:26px;height:26px;border:1px solid #D5D9DE;border-radius:6px;background:#fff;cursor:pointer;font-size:13px;line-height:1;padding:0;color:#0B5C30}
 .pm-ed:hover{background:#E3EDE6;border-color:#9CC3AA}
@@ -3760,6 +3762,63 @@ table.pm-lot td.cs-t{white-space:pre-wrap;min-width:240px;max-width:520px}table.
   const CLS_NAME = { p: "상품원가", s: "부자재원가", l: "물류·통관·1회" };
   function clsOf(r) { const k = (r && r.kind) || "기타"; if (CLS_P.includes(k)) return "p"; if (CLS_S.includes(k)) return "s"; if (k === "기타" && /완제품/.test(String((r && r.name) || ""))) return "p"; return "l"; }
   function classSums(c, x0) { const x = x0 || cardCalc(c), o = { p: 0, s: 0, l: 0 }; ((c && c.rows) || []).forEach((r, i) => { if (rowEmpty(r)) return; o[clsOf(r)] += (x.rows[i] && x.rows[i].per) || 0; }); return { p: o.p, s: o.s, l: o.l, unit: x.unit }; }
+  // ── 함께 들어온 묶음 (2026-12-07 송희님 15) — 한 번에 들여온 여러 품목(예: 롤러페인트·미끄럼방지페인트·유리블러)의 물류·통관·1회 비용을 품목마다 나눔 ──
+  //  몫 = 나눈 기준 값(수량·무게·금액) ÷ 합 · 직접 = 넣은 % · 이 품목 몫 금액 = 묶음 총액 × 몫 · 개당 = 몫 금액 ÷ 이 품목 수량
+  //  (묶음 통화 그대로 → 원화는 카드 환율) · 묶음 = cost-names/_bundles(마스터·경영 열람) · 카드 업체 = bid(묶음 id) + bq(숫자만: 총액·통화·기준·몫·수량·품목 수)
+  const SPLITS = [["qty", "수량"], ["w", "무게"], ["amt", "금액"], ["pct", "직접"]];
+  const splitName = (b) => (SPLITS.find((s) => s[0] === b) || SPLITS[0])[1];
+  function bundleSplit(b) {
+    const basis = SPLITS.some((s) => s[0] === (b && b.basis)) ? b.basis : "qty", tot = num(b && b.tot), its = ((b && b.items) || []).filter((it) => it && !it.off);
+    const val = (it) => num(basis === "qty" ? it.q : it[basis]);
+    const sum = its.reduce((a, it) => a + Math.max(val(it) || 0, 0), 0);
+    const items = its.map((it) => { const v = val(it), q = num(it.q);
+      const sh = v == null || v < 0 ? null : basis === "pct" ? v / 100 : sum > 0 ? v / sum : null;
+      const amt = tot != null && sh != null ? tot * sh : null, unit = amt != null && q > 0 ? amt / q : null;
+      return { ...it, sh, amt, unit }; });
+    const pctOff = basis === "pct" && Math.abs(sum - 100) > 0.01;
+    return { basis, tot, cur: (b && b.cur) || "", items, sum, pctOff, ok: tot != null && tot >= 0 && items.length > 0 && items.every((x) => x.unit != null) && !pctOff };
+  }
+  const nfmt = (v, d) => (v == null || !isFinite(v) ? "—" : (+v).toLocaleString("ko-KR", { maximumFractionDigits: d == null ? 2 : d }));
+  // 묶음 나눈 근거 한 줄 — b = 묶음(이름·품목 목록 있음) · k = 이 카드 id · bq = 카드에 적힌 숫자(묶음을 못 읽는 계정)
+  //  예: 묶음 'SHIP-0722' 총액 2,725 USD ÷ 품목별 수량(롤러페인트 1,000 · 미끄럼방지페인트 1,000 · 유리블러 1,000) → 이 품목 몫 33.33% = 개당 0.9083 USD
+  function bundleTxt(b, k, bq) {
+    if (b) {
+      const sp = bundleSplit(b), it = sp.items.find((y) => y.k && y.k === k), cu = sp.cur ? " " + sp.cur : "원";
+      const vOf = (y) => (sp.basis === "qty" ? nfmt(num(y.q), 0) : sp.basis === "w" ? nfmt(num(y.w)) + "kg" : sp.basis === "pct" ? nfmt(num(y.pct)) + "%" : nfmt(num(y.amt)));
+      const head = `묶음${b.name ? " '" + b.name + "'" : ""} 총액 ${nfmt(sp.tot)}${cu} ÷ 품목별 ${splitName(sp.basis)}(${sp.items.map((y) => `${y.lb || "품목"} ${vOf(y)}`).join(" · ")})`;
+      if (!it) return head + " → 이 품목이 묶음에 없음(확인 필요)";
+      if (it.sh == null) return head + " → 이 품목 몫 —(확인 필요)";
+      return `${head} → 이 품목 몫 ${nfmt(it.sh * 100)}%${sp.basis === "qty" ? "" : ` = ${nfmt(it.amt)}${cu} ÷ ${nfmt(num(it.q), 0)}개`} = 개당 ${nfmt(it.unit, 4)}${cu}`;
+    }
+    const q = bq || {}, tot = num(q.tot), sh = num(q.sh), n = num(q.q), cu = q.cur ? " " + q.cur : "원";
+    if (tot == null || sh == null) return "묶음 나눔";
+    return `묶음 총액 ${nfmt(tot)}${cu} × 이 품목 몫 ${nfmt(sh * 100)}%${q.n ? ` (${q.n}품목 · ${splitName(q.basis)} 기준)` : ""}${n > 0 ? ` ÷ ${nfmt(n, 0)}개 = 개당 ${nfmt((tot * sh) / n, 4)}${cu}` : ""}`;
+  }
+  // 원가 근거 (2026-12-07 송희님 15 — 상품 마스터 '상품원가 근거'·'물류·1회 나눈 근거' 칸 · 엑셀 셀 메모 · 마우스)
+  //  줄마다 '구성요소 · 업체 · 차수 · 단가 × 사용량 = 개당' (적용 업체) · 묶음 줄 = 위 bundleTxt + 개당
+  //  o.nm(r, v) → { name: 업체 이름, qr: 견적·발주 차수 } (실명·차수 = 마스터·경영 열람만 · 없으면 가칭) · o.bun(bid) → 묶음 · o.id = 카드 id · o.qrOk = 차수 칸을 볼 수 있는 계정
+  function costBasis(c, o) {
+    o = o || {}; const x = cardCalc(c), q = z(c && c.qty), out = { p: [], s: [], l: [], pShort: [], lShort: [], rows: [] };
+    ((c && c.rows) || []).forEach((r, i) => {
+      if (rowEmpty(r)) return;
+      const cls = clsOf(r), s = selOf(r), v = vendorsOf(r).find((y) => y.vid === s) || {}, m = x.rows[i], n = (o.nm && o.nm(r, v)) || {};
+      const comp = r.name || r.kind || "구성요소", who = n.name || v.alias || "", qr = String(n.qr || "").trim();
+      const pr = num(v.price), cur = v.cur || "", rate = cur ? num((c.fx || {})[cur]) : null;
+      const pTxt = pr == null ? "단가 없음" : `${nfmt(pr, 4)}${cur ? " " + cur + (rate > 0 ? `(×${nfmt(rate)}원)` : "(환율 없음)") : "원"}${v.vat === "V+" ? " ÷1.1" : ""}`;
+      const calc = r.inMfg === "포함" ? "제조 단가에 포함 = 개당 0원"
+        : r.per === "1회" ? `${pTxt} × ${nfmt(z(r.usage))}회 ÷ 생산 ${nfmt(q, 0)}개 = 개당 ${nfmt(m.per)}원`
+        : `${pTxt} × ${nfmt(z(r.usage), 4)} = 개당 ${nfmt(m.per)}원`;
+      const bun = v.bid ? bundleTxt(o.bun ? o.bun(v.bid) : null, o.id, v.bq) : "";
+      const stale = (() => { if (!v.bid || !o.bun) return false; const b = o.bun(v.bid); if (!b) return false; const it = bundleSplit(b).items.find((y) => y.k && y.k === o.id); return !!it && it.unit != null && pr != null && Math.abs(it.unit - pr) > 1e-6 * Math.max(1, Math.abs(pr)); })();
+      const simple = r.per !== "1회" && r.inMfg !== "포함" && z(r.usage) === 1 && v.vat !== "V+";   // 묶음 줄 = 개당 · 사용량 1 (연결할 때 맞춤)
+      const tail = !bun ? calc : simple ? (cur ? ` × 환율 ${rate > 0 ? nfmt(rate) + "원" : "없음"} = 개당 ${nfmt(m.per)}원` : "") : ` → ${calc}`;
+      const line = `${[comp, who, qr].filter(Boolean).join(" · ")} · ${bun ? bun + (stale ? " (⚠ 묶음과 단가가 달라요 — 묶음을 다시 반영)" : "") : ""}${tail}`;
+      out[cls].push(line); out.rows.push({ i, cls, comp, who, qr, bun, calc, line, per: m.per, stale });
+      if (cls === "p") out.pShort.push(`${comp}${who ? " · " + who : ""}${qr ? " · " + qr : o.qrOk ? " · 차수 입력 전" : ""}`);
+      if (cls === "l") out.lShort.push(bun ? `${comp}: ${bun}` : `${comp}: ${calc}`);
+    });
+    return out;
+  }
   // 가격정책표에 보낼 한 줄 요약 (cost-ref/cards.map[id]) — 실제 이름 없음
   function summaryOf(c) {
     const x = cardCalc(c), r2 = (v) => (v == null ? null : Math.round(v * 100) / 100);
@@ -3944,7 +4003,8 @@ table.pm-lot td.cs-t{white-space:pre-wrap;min-width:240px;max-width:520px}table.
       if (sa !== sb) out.push(`${nm} 적용 업체 ${sa}→${sb}`);
       vb.forEach((v) => { const p = va.find((x) => x.vid === v.vid); if (!p) { out.push(`${nm} 업체 ${v.vid} 추가`); return; }
         Object.keys(V_LB).forEach((k) => { if (sa === sb && v.vid === sb && ["alias", "price", "vat", "cur", "moq", "qd"].includes(k)) return; if (k === "lead" && leadDays(p[k]) != null && leadDays(p[k]) === leadDays(v[k])) return;   /* '2주' → 10 처럼 같은 영업일로 바뀐 것만은 이력에 안 적음 */
-          if (String(p[k] ?? "") !== String(v[k] ?? "")) out.push(`${nm} ${v.vid}업체 ${V_LB[k]} ${show(p[k])}→${show(v[k])}${(k === "lead" || k === "ship") && typeof v[k] === "number" ? "영업일" : ""}`); }); });
+          if (String(p[k] ?? "") !== String(v[k] ?? "")) out.push(`${nm} ${v.vid}업체 ${V_LB[k]} ${show(p[k])}→${show(v[k])}${(k === "lead" || k === "ship") && typeof v[k] === "number" ? "영업일" : ""}`); });
+        if (String(p.bid || "") !== String(v.bid || "")) out.push(`${nm} ${v.vid}업체 ${v.bid ? (p.bid ? "다른 묶음으로" : "함께 들어온 묶음 연결") : "묶음 연결 풀기"}`);   /* 2026-12-07 15 */ });
       va.forEach((v) => { if (!vb.some((x) => x.vid === v.vid)) out.push(`${nm} 업체 ${v.vid} 뺌`); });
     });
     (a.rows || []).forEach((r) => { if (!rb.has(r.id)) out.push(`줄 뺌: ${r.name || r.kind || "줄"}`); });
@@ -4099,7 +4159,7 @@ table.pm-lot td.cs-t{white-space:pre-wrap;min-width:240px;max-width:520px}table.
     EXPORT_CC, INCOTERMS, EXP_STEP_TPL, T3_TPL, exportOf, exportRows, exportCard, exportMargin,
     HOLIDAYS_KR, CERT_OPTS, STEP_TPL, SCHED_DEF, PROD_KINDS, NONMAT_KINDS, leadDays, bdCal, schedSteps, schedule, swapDays,
     VF, vRole, nextVid, vendorsOf, selOf, withVendor, syncRow, vendorPriced, vendorCompare, cheapestCard, cardStatus, validFirst, templateRows,
-    parseDate, days, validity, roundNo, summaryOf, CLS_P, CLS_S, CLS_NAME, clsOf, classSums, pickForProduct, badgeOf, aliasNext, logiCalc, salePrice, marginCalc, parseV7, compareXl, sheetSkip, diffCard, seedCard, seedId,
+    parseDate, days, validity, roundNo, summaryOf, CLS_P, CLS_S, CLS_NAME, clsOf, classSums, SPLITS, splitName, bundleSplit, bundleTxt, costBasis, nfmt, pickForProduct, badgeOf, aliasNext, logiCalc, salePrice, marginCalc, parseV7, compareXl, sheetSkip, diffCard, seedCard, seedId,
     VAT_BASIS, vatName, vatNet, vatMargin };
 })(typeof window !== "undefined" ? window : globalThis);
 </script>
@@ -16244,8 +16304,8 @@ async function pmLoadCards(force){
   PMS.busy=(async()=>{ PMS.err='';
     try{ const s=await db.collection('cost-cards').get(); PMS.cards=s.docs.map(d=>({id:d.id, ...d.data()})); console.log(`[cost-cards] 상품 마스터용 ${PMS.cards.length}장`); }
     catch(e){ PMS.cards=[]; PMS.err='분해원가 카드를 못 읽었어요 ('+(e.code||e.message||e)+')'; console.warn('[cost-cards] 상품 마스터 읽기 실패 — 새 규칙 게시 전이면 정상', e.code||e); }
-    if(secAllowed){ try{ const s=await db.collection('cost-names').get(); const m={}; s.docs.forEach(d=>{ m[d.id]=d.data(); }); PMS.cs=m._cs||null; PMS.lotsup=m._lots||null; delete m._cs; delete m._lots; PMS.names=m; PMS.notion=m._notion||null;   /* _cs = 제조사 CS 이력 · _lots = 로트 공급처 (대외비 · 2026-12-03) */ console.log(`[cost-names] 실제 이름 ${s.size}건`); }
-      catch(e){ PMS.names={}; PMS.notion=null; PMS.cs=null; PMS.lotsup=null; console.warn('[cost-names] 못 읽음 — 업체 이름은 가칭으로', e.code||e); } }
+    if(secAllowed){ try{ const s=await db.collection('cost-names').get(); const m={}; s.docs.forEach(d=>{ m[d.id]=d.data(); }); PMS.cs=m._cs||null; PMS.lotsup=m._lots||null; PMS.bundles=(m._bundles&&m._bundles.map)||{}; delete m._cs; delete m._lots; delete m._bundles; PMS.names=m; PMS.notion=m._notion||null;   /* _cs = 제조사 CS 이력 · _lots = 로트 공급처 (대외비 · 2026-12-03) */ console.log(`[cost-names] 실제 이름 ${s.size}건`); }
+      catch(e){ PMS.names={}; PMS.notion=null; PMS.cs=null; PMS.lotsup=null; PMS.bundles={}; console.warn('[cost-names] 못 읽음 — 업체 이름은 가칭으로', e.code||e); } }
     PMS.at=new Date().toISOString(); PMS.busy=false; })();
   return PMS.busy;
 }
@@ -16269,6 +16329,15 @@ function pmCardWho(card, real){
   if(!o.mfg) for(const kd of ['OEM 단가','내용물·충전']){ const r=rows.find(x=>x.kind===kd&&who(x)); if(r){ o.mfg=who(r); break; } }
   const rs=rows.find(x=>/완제품/.test(String(x.name||''))&&who(x)); if(rs) o.sup=who(rs);
   return o;
+}
+/* 원가 근거 (2026-12-07 송희님 15) — 분해원가 카드의 적용 업체 줄마다 '구성요소 · 업체 · 견적·발주 차수 · 단가 × 사용량 = 개당'
+   · 함께 들어온 묶음 줄 = '묶음 총액 ÷ 품목별 수량(…) → 이 품목 몫 = 개당' (pcc-core costBasis · 분해원가와 같은 글)
+   · 실명·차수·묶음 이름 = 마스터·경영 열람(cost-names) · 부마스터 = 가칭 + 묶음 숫자(bq)만 · 열람·팀원 = 원가 칸 없음 */
+function pmBasis(card, real){
+  if(!card||!window.PCC||!PCC.costBasis) return null;
+  const nm=(PMS.names||{})[card.id]||{}, sups=(PMS.notion&&PMS.notion.suppliers)||{}, B=PMS.bundles||{};
+  return PCC.costBasis(card, {id:card.id, qrOk:real, bun:real?(id=>B[id]||null):null,
+    nm:(r,v)=>real?{name:String(((nm.vsup||{})[r.id]||{})[v.vid]||(v.nsid&&sups[v.nsid]&&sups[v.nsid].name)||v.alias||'').trim(), qr:String(((nm.vqr||{})[r.id]||{})[v.vid]||'').trim()}:{name:v.alias||''}});
 }
 /* 단품 하나의 원가 묶음 (세트 계산에도 씀) */
 function pmCost(p, idx){
@@ -16304,7 +16373,8 @@ function pmRows(){
       r.st=parts.length?(parts.every(x=>x.c.st==='확정'&&x.c.done)?'확정':'임시'):PM_E.none;
       r.pt=(pt!=null&&isFinite(pt)&&pt>0)?pt:PM_E.unm; r.diff=(allDone&&typeof r.pt==='number')?r.unit-r.pt:PM_E.na;
       if(parts.some(x=>x.c.qn)){ r.qn=true; ['unit','cp','cs','cl'].forEach(f=>{ r[f]=PM_QN; chk.add(f); }); r.diff=PM_QN; note.push('구성 단품 생산 수량 필요'); }   // 0원 대신 (2026-12-03 12-c)
-      r.done=allDone; r.parts=parts.length; }
+      r.done=allDone; r.parts=parts.length;
+      r.cpWhy='세트 = 구성 단품 합 (근거는 각 단품 줄)'; r.clWhy='세트 = 구성 단품 합 (근거는 각 단품 줄)'; r.cpTip=''; r.clTip=''; }
     else { const cd=c.card;
       r.method=cd&&cd.method?(window.PCC&&PCC.methodName(cd.method))||cd.method:PM_E.chk; if(!(cd&&cd.method)) chk.add('method');
       r.origin=cd&&cd.origin?cd.origin:PM_E.chk; if(!(cd&&cd.origin)) chk.add('origin');
@@ -16314,7 +16384,12 @@ function pmRows(){
       r.st=c.st||PM_E.none; r.pt=c.pt!=null?c.pt:PM_E.unm;
       r.diff=c.done?(c.pt!=null?c.unit-c.pt:PM_E.none):PM_E.na;
       if(c.qn){ r.qn=true; ['unit','cp','cs','cl'].forEach(f=>{ r[f]=PM_QN; chk.add(f); }); r.diff=PM_QN; note.push('분해원가 생산 수량 필요'); }   // 개당 금액이 모두 0 → 0원 대신 '수량 필요' (계산식 그대로 · 2026-12-03 12-c)
-      r.done=c.done; r.cardId=cd?cd.id:''; if(cd&&cd.need) note.push('분해 필요 카드'); r.calc=c; }
+      r.done=c.done; r.cardId=cd?cd.id:''; if(cd&&cd.need) note.push('분해 필요 카드'); r.calc=c;
+      // 원가 근거 (2026-12-07 15) — 칸 = 짧게 · 마우스·엑셀 셀 메모 = 줄마다 자세히
+      if(c.done){ const bs=pmBasis(cd, real); r.basisX=bs;
+        r.cpWhy=bs&&bs.pShort.length?bs.pShort.join(' / '):PM_E.na; r.clWhy=bs&&bs.lShort.length?bs.lShort.join(' / '):PM_E.na;
+        r.cpTip=bs&&bs.p.length?bs.p.join('\n'):''; r.clTip=bs&&bs.l.length?bs.l.join('\n'):''; }
+      else { r.cpWhy=c.unit!=null?'가격정책표 매입원가 (분해 전)':PM_E.chk; r.clWhy='분해 전'; r.cpTip=''; r.clTip=''; } }
     // 바코드·코드
     const bc=PBARCODE[k]||''; r.bc=bc||PM_E.unm; if(bc&&gtinErr(bc)){ chk.add('bc'); note.push('바코드 '+gtinErr(bc)); }
     r.code=pcodeOf(p)||p.ghCode||PM_E.unm; r.p3=P3PL[k]||PM_E.unm;
@@ -16327,7 +16402,7 @@ function pmRows(){
       const ls=pmLotsOf(k, sh); r.lotN=ls.length; r.lots=ls.length?pmLotsSum(ls):PM_E.unm; }
     r.sale=PM_SALE[laGroupOf(p)]||laGroupOf(p)||PM_E.unm;
     r.memo=[String(lg.memo||'').trim(), ...note].filter(Boolean).join(' · ');
-    if(!seeCost){ ['unit','cp','cs','cl','pt','diff'].forEach(f=>chk.delete(f)); }
+    if(!seeCost){ ['unit','cp','cs','cl','pt','diff'].forEach(f=>chk.delete(f)); r.cpWhy=r.clWhy=r.cpTip=r.clTip=''; r.basisX=null; }
     r.chk=chk; r.anyChk=chk.size>0; out.push(r);
   });
   return out;
@@ -16336,7 +16411,7 @@ function pmRows(){
 const PM_COLS=[
   ['brand','브랜드',12],['l1','대분류',12],['l2','중분류',12],['mat','소재',8],['name','상품명',26,'name'],['spec','규격',10],['type','단품/세트',8],['comp','구성품/수량',30],
   ['mfg','제조사',16,'who'],['sup','공급처',16,'who'],['method','생산 방식',12,'cost'],['origin','국내/수입',9,'cost'],
-  ['unit','개당 원가(V-)',13,'cost','n'],['cp','상품원가(V-)',11,'cost','n'],['cs','부자재원가(V-)',11,'cost','n'],['cl','물류·통관·1회 비용(V-)',12,'cost','n'],
+  ['unit','개당 원가(V-)',13,'cost','n'],['cp','상품원가(V-)',11,'cost','n'],['cpWhy','상품원가 근거(몇 차 견적·발주)',34,'cost'],['cs','부자재원가(V-)',11,'cost','n'],['cl','물류·통관·1회 비용(V-)',12,'cost','n'],['clWhy','물류·1회 나눈 근거',40,'cost'],
   ['basis','원가 근거',10,'cost'],['st','확정/임시',9,'cost'],['pt','가격정책표 원가(V-)',12,'cost','n'],['diff','차이(V-)',10,'cost','n'],
   ['bc','바코드',16],['code','자체상품코드',13],['p3','3PL 코드',11],['dim','상품 규격',16],['box','출고박스 규격',16],['inq','입수',7,'','n'],['wt','중량',18],
   ['shD','표시 유통/사용기간(개월)',12,'','n'],['shR','실 유통기한(개월, 제조사 권장)',13,'','n'],['shMemo','유통기한 메모/근거',26],['lots','로트(입고분)',34],
@@ -16352,7 +16427,7 @@ function renderMaster(){
   { const eo=$('#sh-master .pm-edit-only'); if(eo) eo.style.display=pmCanEdit()?'':'none'; }
   const seeCost=pmSeeCost();
   if(seeCost && !PMS.cards){ box.innerHTML='<div class="pm-load">분해원가 카드 불러오는 중…</div>'; pmLoadCards().then(renderMaster); return; }
-  const all=pmRows(), rows=pmFilter(all), cols=pmColsFor();
+  const all=pmRows(), rows=pmFilter(all), cols=pmColsFor(); PMS.tips={};
   const brands=[...new Set(all.flatMap(r=>r.brand.split('/')).filter(Boolean))].sort();
   const cnt={all:all.length, done:all.filter(r=>r.basis==='분해 완료').length, pre:all.filter(r=>r.basis==='분해 전').length, set:all.filter(r=>r.type==='세트').length,
     bc:all.filter(r=>r.bc!==PM_E.unm).length, logi:all.filter(r=>r.logiOn).length, chk:all.filter(r=>r.anyChk||PM_COLS.some(c=>r[c[0]]===PM_E.chk)).length};
@@ -16371,17 +16446,21 @@ function renderMaster(){
   const MAX=400, cell=(r,c)=>{ const v=r[c[0]], isE=typeof v==='string'&&Object.values(PM_E).includes(v), flag=r.chk.has(c[0])||v===PM_E.chk;
     const t=isE?'':c[0]==='diff'&&typeof v==='number'?(Math.round(v)>0?'+':'')+pmFmt(v,true):c[4]==='n'&&typeof v==='number'?pmFmt(v,true):pmFmt(v);
     const dot=flag?`<i class="pm-dot" title="확인 필요: ${esc(pmChkWhy(r,c[0]))}"></i>`:'';
-    return `<td class="pm-c-${c[0]} ${c[4]==='n'?'num':''}${c[3]==='name'?' pm-nm':''}${isE?' pm-e':''}${flag?' pm-flag':''}${c[0]==='memo'||c[0]==='comp'?' pm-wrap':''}"${(isE&&!flag)?` title="${esc(v)}"`:flag&&c[4]==='n'?` title="확인 필요: ${esc(pmChkWhy(r,c[0]))}"`:''}>${dot}${c[0]==='basis'&&r.cardId?`<a class="pm-lnk" href="pourstore-cost.html#card=${encodeURIComponent(r.cardId)}" data-costcard="${esc(r.cardId)}">${esc(t)}</a>`:esc(t)}${r.src&&r.src[c[0]]?` <small class="pm-src" title="가격정책표 칸이 비어 분해원가 카드에서 가져와 보여 줌 (저장은 안 함)">(${esc(r.src[c[0]])})</small>`:''}</td>`; };
+    const tk=PM_TIPK[c[0]], tip=tk&&r[tk]?r[tk]:''; if(tip) PMS.tips[r.k+'|'+tk]=tip;   // 원가 근거 (2026-12-07 15) — 마우스 = 자세히 · 누르면 창
+    const tAttr=tip?` title="${esc((flag?'확인 필요: '+pmChkWhy(r,c[0])+'\n':'')+tip)}" data-pmtip="${esc(r.k+'|'+tk)}"`:(isE&&!flag)?` title="${esc(v)}"`:flag&&c[4]==='n'?` title="확인 필요: ${esc(pmChkWhy(r,c[0]))}"`:'';
+    return `<td class="pm-c-${c[0]} ${c[4]==='n'?'num':''}${c[3]==='name'?' pm-nm':''}${isE?' pm-e':''}${flag?' pm-flag':''}${tip?' pm-tip':''}${c[0]==='memo'||c[0]==='comp'?' pm-wrap':''}"${tAttr}>${dot}${c[0]==='basis'&&r.cardId?`<a class="pm-lnk" href="pourstore-cost.html#card=${encodeURIComponent(r.cardId)}" data-costcard="${esc(r.cardId)}">${esc(t)}</a>`:esc(t)}${r.src&&r.src[c[0]]?` <small class="pm-src" title="가격정책표 칸이 비어 분해원가 카드에서 가져와 보여 줌 (저장은 안 함)">(${esc(r.src[c[0]])})</small>`:''}</td>`; };
   /* 표 모양 (2026-12-02 송희님 9 '배열 왜이래'): 칸 폭 고정(colgroup) · 긴 글자 2줄 + … (마우스 올리면 전체) · 위에 묶음 머리 한 줄 · 상품명 칸 왼쪽 고정
      · [규격·중량]은 상품명 옆 작은 📐 (예전엔 오른쪽 끝에 떠서 공급처·제조사 글자를 덮었음) · 값·엑셀은 그대로 */
   const vcols=pmViewCols(cols), widthOf=c=>pmColW(c[0]), tblW=vcols.reduce((a,c)=>a+widthOf(c),0), canEd=pmCanEdit();
   const grpRow=[]; vcols.forEach(c=>{ const g=PM_GRP[c[0]]||''; const last=grpRow[grpRow.length-1]; if(last&&last.g===g) last.n++; else grpRow.push({g,n:1}); });
   const cellW=(r,c)=>{ const h=cell(r,c); if(c[4]==='n') return h;   // 숫자 칸은 한 줄 그대로
     const v0=r[c[0]], isE0=typeof v0==='string'&&Object.values(PM_E).includes(v0), flag0=r.chk.has(c[0])||v0===PM_E.chk;
-    const full=flag0?`확인 필요: ${pmChkWhy(r,c[0])}${isE0?'':' · '+String(v0??'')}`:String(v0??'')+(r.src&&r.src[c[0]]?` (${r.src[c[0]]})`:'');
-    const inner=h.replace(/^<td([^>]*)>/,'').replace(/<\/td>$/,''), td=h.match(/^<td([^>]*)>/)[1].replace(/ title="[^"]*"/,'');
+    const tk0=PM_TIPK[c[0]], tip0=tk0&&r[tk0]?r[tk0]:'';
+    const full=flag0?`확인 필요: ${pmChkWhy(r,c[0])}${isE0?'':' · '+String(v0??'')}`:tip0||String(v0??'')+(r.src&&r.src[c[0]]?` (${r.src[c[0]]})`:'');
+    const inner=h.replace(/^<td([^>]*)>/,'').replace(/<\/td>$/,''), td=h.match(/^<td([^>]*)>/)[1].replace(/ title="[^"]*"/,'').replace(/ data-pmtip="[^"]*"/,'');
     if(c[0]==='lots') return `<td${td} title="${esc(full)}"><div class="pm-nmw"><div class="pm-cl">${inner}</div>${TEAM_MODE?'':`<button type="button" class="pm-ed" data-pmlot="${esc(r.k)}" title="로트(입고분) ${canEd?'넣기·':''}보기 — 제조일자·수량·만료일" aria-label="${esc(r.name||'')} 로트">🗓</button>`}</div></td>`;
     if(c[3]==='name') return `<td${td} title="${esc(full)}"><div class="pm-nmw"><div class="pm-cl">${inner}</div>${canEd?`<button type="button" class="pm-ed" data-pmedit="${esc(r.k)}" title="규격·중량·유통기한 넣기 (상품·박스 규격 · 중량 · 입수 · 비고 · 유통기한)" aria-label="${esc(r.name||'')} 규격·중량·유통기한">📐</button>`:''}</div></td>`;
+    if(tip0) return `<td${td} title="${esc(full)}" data-pmtip="${esc(r.k+'|'+tk0)}"><div class="pm-cl">${inner}</div></td>`;
     return `<td${td} title="${esc(full)}"><div class="pm-cl">${inner}</div></td>`; };
   box.innerHTML=!rows.length?'<div class="pm-load">조건에 맞는 제품이 없어요.</div>':`<div class="pm-wrap-t"><table class="grid pm-tbl pm-fixed" style="width:${tblW}px"><colgroup>${vcols.map(c=>`<col class="pm-c-${c[0]}" style="width:${widthOf(c)}px">`).join('')}</colgroup><thead>
     <tr class="pm-grp">${grpRow.map(x=>`<th colspan="${x.n}" class="pm-g${x.g?'':' empty'}">${esc(x.g)}</th>`).join('')}</tr>
@@ -16393,16 +16472,29 @@ function renderMaster(){
 }
 /* 칸 폭 (px · 2026-12-02 송희님 9) — 글자 칸은 송희님이 준 폭 · 원가·코드 칸은 예전 폭 정도 · 폰(≤640px)은 대분류·중분류·소재를 빼고 상품명·브랜드를 좁게 (필터·엑셀엔 그대로) */
 const PM_W={brand:96,l1:110,l2:150,mat:66,name:220,spec:110,type:70,comp:180,mfg:180,sup:180,method:90,origin:80,
-  unit:112,cp:96,cs:96,cl:112,basis:90,st:80,pt:120,diff:90,bc:124,code:112,p3:90,dim:112,box:120,inq:60,wt:100,shD:96,shR:104,shMemo:180,lots:240,sale:84,memo:200};
+  unit:112,cp:96,cpWhy:220,cs:96,cl:112,clWhy:260,basis:90,st:80,pt:120,diff:90,bc:124,code:112,p3:90,dim:112,box:120,inq:60,wt:100,shD:96,shR:104,shMemo:180,lots:240,sale:84,memo:200};
 const PM_W_PHONE={brand:78,name:150};
 const PM_GRP={brand:'기본 정보',l1:'기본 정보',l2:'기본 정보',mat:'기본 정보',name:'기본 정보',spec:'기본 정보',type:'기본 정보',comp:'기본 정보',
   mfg:'제조·공급',sup:'제조·공급',method:'제조·공급',origin:'제조·공급',
-  unit:'원가 (V- 부가세 별도)',cp:'원가 (V- 부가세 별도)',cs:'원가 (V- 부가세 별도)',cl:'원가 (V- 부가세 별도)',basis:'원가 (V- 부가세 별도)',st:'원가 (V- 부가세 별도)',pt:'원가 (V- 부가세 별도)',diff:'원가 (V- 부가세 별도)',
+  unit:'원가 (V- 부가세 별도)',cp:'원가 (V- 부가세 별도)',cpWhy:'원가 (V- 부가세 별도)',clWhy:'원가 (V- 부가세 별도)',cs:'원가 (V- 부가세 별도)',cl:'원가 (V- 부가세 별도)',basis:'원가 (V- 부가세 별도)',st:'원가 (V- 부가세 별도)',pt:'원가 (V- 부가세 별도)',diff:'원가 (V- 부가세 별도)',
   bc:'코드·물류',code:'코드·물류',p3:'코드·물류',dim:'코드·물류',box:'코드·물류',inq:'코드·물류',wt:'코드·물류',shD:'유통기한·로트',shR:'유통기한·로트',shMemo:'유통기한·로트',lots:'유통기한·로트',sale:'상태',memo:'상태'};
 const _pmPhone=window.matchMedia('(max-width:640px)');
 function pmColW(k){ return (_pmPhone.matches&&PM_W_PHONE[k])||PM_W[k]||100; }
 function pmViewCols(cols){ return _pmPhone.matches?cols.filter(c=>!['l1','l2','mat'].includes(c[0])):cols; }   // 폰: 칸을 아예 빼서 폭이 어긋나지 않게
 _pmPhone.addEventListener&&_pmPhone.addEventListener('change',()=>{ const s=$('#sh-master'); if(s&&s.classList.contains('on')) renderMaster(); });
+/* 원가 근거 칸 (2026-12-07 송희님 15) — 숫자 칸·근거 칸에 마우스 = 줄마다 자세히 · 누르면(폰도) 같은 글을 창으로 */
+const PM_TIPK={cp:'cpTip',cpWhy:'cpTip',cl:'clTip',clWhy:'clTip'};
+function pmTipOpen(key){
+  const t=(PMS.tips||{})[key]; if(!t) return; const j=key.lastIndexOf('|'), k=key.slice(0,j), f=key.slice(j+1);   // 제품키에도 '|'가 있음
+  let el=$('#pmTipDlg'); if(el) el.remove();
+  el=document.createElement('div'); el.id='pmTipDlg'; el.className='bcdlg-bg'; el.setAttribute('role','dialog'); el.setAttribute('aria-label','원가 근거');
+  el.innerHTML=`<div class="bcdlg pm-dlg"><div class="bcdlg-h"><b>${f==='cpTip'?'상품원가 근거':'물류·통관·1회 나눈 근거'}</b><span>${esc((([,n,sp])=>[n,sp&&sp!=='-'?sp:''].filter(Boolean).join(' '))(String(k).split('|')))}</span><button type="button" class="bcdlg-x" aria-label="닫기">✕</button></div><div class="bcdlg-b">
+    <ol class="pm-tipl">${t.split('\n').map(x=>`<li>${esc(x)}</li>`).join('')}</ol>
+    <div class="bcdlg-note">분해원가 카드의 적용 업체 줄마다 · 차수 = 업체 칸 '견적·발주 차수' · 묶음 = 분해원가 [📦 함께 들어온 묶음] (V- 부가세 별도)</div></div></div>`;
+  document.body.appendChild(el);
+  const onKey=e=>{ if(e.key==='Escape') close(); }, close=()=>{ el.remove(); document.removeEventListener('keydown',onKey); };
+  document.addEventListener('keydown',onKey); el.addEventListener('click',e=>{ if(e.target===el||e.target.closest('.bcdlg-x')) close(); });
+}
 /* '확인 필요' 칸의 이유 (주황 점에 마우스) — pmRows 의 확인 필요 규칙과 같은 말 */
 function pmChkWhy(r,k){
   const set=r.type==='세트';
@@ -16424,6 +16516,7 @@ document.addEventListener('click',e=>{
   const k=e.target.closest('#pmSum [data-pmk]'); if(k){ pmSetKl(k.dataset.pmk); return; }
   const s=e.target.closest('#pmBody th[data-pmsort]'); if(s){ const c=s.dataset.pmsort; PMS.sort=PMS.sort===c+':a'?c+':d':PMS.sort===c+':d'?'':c+':a'; renderMaster(); return; }
   const ed=e.target.closest('[data-pmedit]'); if(ed){ pmEditOpen(ed.dataset.pmedit); return; }
+  const tp=e.target.closest('#pmBody td[data-pmtip]'); if(tp&&!e.target.closest('a,button')){ pmTipOpen(tp.dataset.pmtip); return; }
   if(e.target.closest('#pmXl')){ pmExportBook(); return; }
   if(e.target.closest('#pmTpl')){ pmLogiTemplate(); return; }
   if(e.target.closest('#pmReload')){ PMS.cards=null; pmLoadLogi().then(()=>pmLoadCards(true)).then(renderMaster); return; }
@@ -16923,7 +17016,12 @@ function xlsxBook(sheets){
     const fr=sh.freeze, pane=fr?`<sheetViews><sheetView workbookViewId="0"><pane${fr.c?` xSplit="${fr.c}"`:''}${fr.r?` ySplit="${fr.r}"`:''} topLeftCell="${_colName(fr.c||0)}${(fr.r||0)+1}" activePane="${fr.r&&fr.c?'bottomRight':fr.r?'bottomLeft':'topRight'}" state="frozen"/></sheetView></sheetViews>`:'';
     const cols=(sh.widths||[]).map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"${(sh.hideCols||[]).includes(i)?' hidden="1"':''}/>`).join('');
     const af=sh.filter&&rows.length>1?`<autoFilter ref="A${(sh.headRow||0)+1}:${_colName(nc-1)}${rows.length}"/>`:'';
-    return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">${pane}${cols?`<cols>${cols}</cols>`:''}<sheetData>${body}</sheetData>${af}${(sh.images||[]).length?'<drawing r:id="rId1"/>':''}</worksheet>`; };
+    return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">${pane}${cols?`<cols>${cols}</cols>`:''}<sheetData>${body}</sheetData>${af}${(sh.images||[]).length?'<drawing r:id="rId1"/>':''}${(sh.notes||[]).length?'<legacyDrawing r:id="rId2"/>':''}</worksheet>`; };
+  /* 셀 메모 (빨간 삼각형 · 2026-12-07 송희님 15 원가 근거): sheet.notes = [{r, c, t}] (0부터 · t = 여러 줄 글) → xl/comments{i}.xml + 메모 상자 vmlDrawing{i}.vml */
+  const noteXml=s=>`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<comments xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><authors><author>POUR 원가 근거</author></authors><commentList>${s.notes.map(n=>`<comment ref="${_colName(n.c)}${n.r+1}" authorId="0"><text><r><rPr><sz val="9"/><rFont val="맑은 고딕"/></rPr><t xml:space="preserve">${_xe(n.t)}</t></r></text></comment>`).join('')}</commentList></comments>`;
+  const vmlXml=s=>`<xml xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel"><o:shapelayout v:ext="edit"><o:idmap v:ext="edit" data="${s.i}"/></o:shapelayout><v:shapetype id="_x0000_t202" coordsize="21600,21600" o:spt="202" path="m,l,21600r21600,l21600,xe"><v:stroke joinstyle="miter"/><v:path gradientshapeok="t" o:connecttype="rect"/></v:shapetype>${s.notes.map((n,k)=>{
+      const ln=String(n.t).split('\n').reduce((a,x)=>a+Math.max(1,Math.ceil([...x].length/38)),0), h=Math.min(400,ln*13+12), rows=Math.max(3,Math.ceil(h/15));
+      return `<v:shape id="_x0000_s${s.i*1024+k+1}" type="#_x0000_t202" style="position:absolute;margin-left:80pt;margin-top:2pt;width:330pt;height:${h}pt;z-index:${k+1};visibility:hidden" fillcolor="#ffffe1" o:insetmode="auto"><v:fill color2="#ffffe1"/><v:shadow on="t" color="black" obscured="t"/><v:path o:connecttype="none"/><v:textbox style="mso-direction-alt:auto"><div style="text-align:left"></div></v:textbox><x:ClientData ObjectType="Note"><x:MoveWithCells/><x:SizeWithCells/><x:Anchor>${n.c+1}, 15, ${n.r}, 2, ${n.c+6}, 15, ${n.r+rows}, 4</x:Anchor><x:AutoFill>False</x:AutoFill><x:Row>${n.r}</x:Row><x:Column>${n.c}</x:Column></x:ClientData></v:shape>`; }).join('')}</xml>`;
   /* 그림(엑셀 그림 개체 · 2026-12-01 상품 마스터 사진): sheet.images = [{r, c, key, bytes, ext, w, h, box:[칸 폭 px, 칸 높이 px]}] · 같은 그림은 xl/media 에 한 번만 */
   const media=[], mOf=new Map();
   sheets.forEach(s=>(s.images||[]).forEach(im=>{ if(!mOf.has(im.key)){ media.push({n:media.length+1, ext:im.ext, bytes:im.bytes}); mOf.set(im.key, media.length); } }));
@@ -16954,14 +17052,15 @@ function xlsxBook(sheets){
 </cellXfs></styleSheet>`;
   const sh=sheets.map((s,i)=>({...s, name:String(s.name).slice(0,31).replace(/[\\\/?*\[\]:]/g,''), i:i+1}));
   const files=[
-    {name:'[Content_Types].xml', data:E(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>${sh.map(s=>`<Override PartName="/xl/worksheets/sheet${s.i}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${media.some(m=>m.ext==='png')?'<Default Extension="png" ContentType="image/png"/>':''}${media.some(m=>m.ext==='jpeg')?'<Default Extension="jpeg" ContentType="image/jpeg"/>':''}${sh.filter(s=>(s.images||[]).length).map(s=>`<Override PartName="/xl/drawings/drawing${s.i}.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>`).join('')}</Types>`)},
+    {name:'[Content_Types].xml', data:E(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>${sh.map(s=>`<Override PartName="/xl/worksheets/sheet${s.i}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${media.some(m=>m.ext==='png')?'<Default Extension="png" ContentType="image/png"/>':''}${media.some(m=>m.ext==='jpeg')?'<Default Extension="jpeg" ContentType="image/jpeg"/>':''}${sh.filter(s=>(s.images||[]).length).map(s=>`<Override PartName="/xl/drawings/drawing${s.i}.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>`).join('')}${sh.some(s=>(s.notes||[]).length)?'<Default Extension="vml" ContentType="application/vnd.openxmlformats-officedocument.vmlDrawing"/>':''}${sh.filter(s=>(s.notes||[]).length).map(s=>`<Override PartName="/xl/comments${s.i}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.comments+xml"/>`).join('')}</Types>`)},
     {name:'_rels/.rels', data:E(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`)},
     {name:'xl/workbook.xml', data:E(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${sh.map(s=>`<sheet name="${_xe(s.name)}" sheetId="${s.i}" r:id="rId${s.i}"/>`).join('')}</sheets>${sh.some(s=>s.filter)?`<definedNames>${sh.filter(s=>s.filter&&s.rows.length>1).map(s=>`<definedName name="_xlnm._FilterDatabase" localSheetId="${s.i-1}" hidden="1">'${_xe(s.name)}'!$A$${(s.headRow||0)+1}:$${_colName(Math.max(1,...s.rows.map(r=>r.length))-1)}$${s.rows.length}</definedName>`).join('')}</definedNames>`:''}</workbook>`)},
     {name:'xl/_rels/workbook.xml.rels', data:E(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sh.map(s=>`<Relationship Id="rId${s.i}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${s.i}.xml"/>`).join('')}<Relationship Id="rId${sh.length+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`)},
     {name:'xl/styles.xml', data:E(styles)},
     ...sh.map(s=>({name:`xl/worksheets/sheet${s.i}.xml`, data:E(sheetXml(s))})),
+    ...sh.filter(s=>(s.images||[]).length||(s.notes||[]).length).map(s=>({name:`xl/worksheets/_rels/sheet${s.i}.xml.rels`, data:E(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${(s.images||[]).length?`<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing${s.i}.xml"/>`:''}${(s.notes||[]).length?`<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/vmlDrawing" Target="../drawings/vmlDrawing${s.i}.vml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/comments" Target="../comments${s.i}.xml"/>`:''}</Relationships>`)})),
+    ...sh.filter(s=>(s.notes||[]).length).flatMap(s=>[{name:`xl/comments${s.i}.xml`, data:E(noteXml(s))}, {name:`xl/drawings/vmlDrawing${s.i}.vml`, data:E(vmlXml(s))}]),
     ...sh.filter(s=>(s.images||[]).length).flatMap(s=>[
-      {name:`xl/worksheets/_rels/sheet${s.i}.xml.rels`, data:E(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing${s.i}.xml"/></Relationships>`)},
       {name:`xl/drawings/drawing${s.i}.xml`, data:E(drawXml(s))},
       {name:`xl/drawings/_rels/drawing${s.i}.xml.rels`, data:E(drawRels(s))}]),
     ...media.map(m=>({name:`xl/media/image${m.n}.${m.ext}`, data:m.bytes}))];
@@ -17035,17 +17134,27 @@ async function pmExportBook(){
     const photoAt=(list,ht,ri,ci,url)=>{ const x=url&&IMG.get(url); if(!x) return; list.push({...x, r:ri, c:ci, box:[PM_PHOTO.px, PM_PHOTO.hpx]}); ht[ri]=PM_PHOTO.ht; };
     const PH={v:'',s:0};
     // ② 상품 마스터 — 상품명 왼쪽 '사진' (세트는 비움)
-    const iNm=cols0.findIndex(c=>c[0]==='name'), cols=[...cols0.slice(0,iNm), ['photo','사진',PM_PHOTO.w], ...cols0.slice(iNm)], im2=[], ht2={};
-    const s2=[H(cols.map(c=>c[1])), ...rows.map((r,i)=>{ photoAt(im2,ht2,i+1,iNm,pmCardPhoto(cardOf(r))); return cols.map(c=>{ if(c[0]==='photo') return PH; const v0=r[c[0]], v=(r.src&&r.src[c[0]])?`${v0} (${r.src[c[0]]})`:v0, c2=pmCell(v,['memo','comp','shMemo','lots'].includes(c[0])?'wrap':''); if(r.chk.has(c[0])) c2.s=typeof c2.v==='number'?9:4; return c2; }); })];
+    const iNm=cols0.findIndex(c=>c[0]==='name'), cols=[...cols0.slice(0,iNm), ['photo','사진',PM_PHOTO.w], ...cols0.slice(iNm)], im2=[], ht2={}, nt2=[];
+    // 원가 근거 (2026-12-07 송희님 15): 상품원가·물류·1회 숫자 칸 = 셀 메모(빨간 삼각형)로 줄마다 자세히 · 옆 근거 칸 = 짧게
+    const TIPK={cp:'cpTip',cl:'clTip'}, noteOf=(r,f)=>{ const t=r[f]; return t?`${f==='cpTip'?'상품원가 근거':'물류·통관·1회 나눈 근거'} (V-)\n${t}`:''; };
+    const s2=[H(cols.map(c=>c[1])), ...rows.map((r,i)=>{ photoAt(im2,ht2,i+1,iNm,pmCardPhoto(cardOf(r))); return cols.map((c,ci)=>{ if(c[0]==='photo') return PH; const v0=r[c[0]], v=(r.src&&r.src[c[0]])?`${v0} (${r.src[c[0]]})`:v0, c2=pmCell(v,['memo','comp','shMemo','lots','cpWhy','clWhy'].includes(c[0])?'wrap':''); if(r.chk.has(c[0])) c2.s=typeof c2.v==='number'?9:4;
+      if(TIPK[c[0]]){ const t=noteOf(r,TIPK[c[0]]); if(t) nt2.push({r:i+1, c:ci, t}); } return c2; }); })];
     // ③ 개당 원가 한눈에 · ④ 개당 원가 분해 (분해 완료 단품)
     const done=rowsDone, names=PMS.names||{}, im3=[], ht3={}, im4=[], ht4={};
     const vName=(card,r)=>{ const v=(window.PCC?PCC.vendorsOf(r):[]).find(x=>x.vid===(r.sel||'A'))||{}; if(real){ const m=((names[card.id]||{}).vsup||{})[r.id]||{}; return m[v.vid]||v.alias||''; } return v.alias||''; };
-    const s3=[H(['브랜드','사진','상품명','규격','개당 원가(V-)','상품원가(V-)','부자재원가(V-)','물류·통관·1회 비용(V-)','확정/임시','가격정책표 원가(V-)','차이(V-)','원가 구성(큰 순서 · V-)'])], s4=[H(['브랜드','상품명','규격','분류','구분','사진','구성요소','적용 업체','통화','견적 단가(부가세 칸대로)','단가(V-·원)','개당 사용량','개당/1회','생산 수량','개당 금액(V-)','상태'])];
+    const s3=[H(['브랜드','사진','상품명','규격','개당 원가(V-)','상품원가(V-)','상품원가 근거(몇 차 견적·발주)','부자재원가(V-)','물류·통관·1회 비용(V-)','물류·1회 나눈 근거','확정/임시','가격정책표 원가(V-)','차이(V-)','원가 구성(큰 순서 · V-)'])], nt3=[], nt4=[];
+    const s4=[H(['브랜드','상품명','규격','분류','구분','사진','구성요소','적용 업체',...(real?['견적·발주 차수']:[]),'통화','견적 단가(부가세 칸대로)','단가(V-·원)','개당 사용량','개당/1회','생산 수량','개당 금액(V-)','근거 (단가 × 사용량 = 개당 · 묶음 나눔)','상태'])];
     done.forEach(r=>{ const card=r.calc.card, x=r.calc.x, parts=(card.rows||[]).map((row,i)=>({row, m:x.rows[i]})).filter(o=>!PCC.rowEmpty(o.row));
       const top=parts.slice().sort((a,b)=>b.m.per-a.m.per).filter(o=>o.m.per>0).map(o=>`${o.row.name||o.row.kind} ${Math.round(o.m.per).toLocaleString('ko-KR')}`).join(' > ');
-      photoAt(im3,ht3,s3.length,1,pmCardPhoto(card)); s3.push([pmCell(r.brand),PH,pmCell(r.name),pmCell(r.spec),pmCell(r.unit),pmCell(r.cp),pmCell(r.cs),pmCell(r.cl),pmCell(r.st),pmCell(r.pt),pmCell(r.diff),pmCell(top,'wrap')]);
-      parts.forEach(o=>{ const row=o.row, cls=PCC.clsOf(row); photoAt(im4,ht4,s4.length,5,pmRowPhoto(row)); s4.push([pmCell(r.brand),pmCell(r.name),pmCell(r.spec),pmCell(PCC.CLS_NAME[cls]),pmCell(row.kind||'기타'),PH,pmCell(row.name||''),pmCell(vName(card,row)||PM_E.unm),pmCell(row.cur||'원'),pmCell(pmN(row.price)??PM_E.chk),pmCell(o.m.unitV,'dec'),pmCell(pmN(row.usage)??''),pmCell(row.per||'개당'),pmCell(r.qn?PM_QN:(pmN(card.qty)??PM_E.chk)),pmCell(r.qn?PM_QN:o.m.per,'dec'),pmCell(o.m.st)]); });
-      s4.push([{v:r.brand,s:5},{v:r.name,s:5},{v:r.spec,s:5},{v:'소계',s:5},{v:r.qn?'수량 필요 — 분해원가 카드에 생산 수량을 넣으면 계산돼요':`상품 ${Math.round(r.cp).toLocaleString('ko-KR')} · 부자재 ${Math.round(r.cs).toLocaleString('ko-KR')} · 물류·1회 ${Math.round(r.cl).toLocaleString('ko-KR')}`,s:5},{v:'',s:5},{v:'',s:5},{v:'',s:5},{v:'',s:5},{v:'',s:5},{v:'',s:5},{v:'',s:5},{v:'',s:5},{v:'',s:5},{v:r.qn?PM_QN:Math.round(r.unit*100)/100,s:r.qn?5:6},{v:r.st,s:5}]); });
+      const ri3=s3.length; photoAt(im3,ht3,ri3,1,pmCardPhoto(card)); s3.push([pmCell(r.brand),PH,pmCell(r.name),pmCell(r.spec),pmCell(r.unit),pmCell(r.cp),pmCell(r.cpWhy||'','wrap'),pmCell(r.cs),pmCell(r.cl),pmCell(r.clWhy||'','wrap'),pmCell(r.st),pmCell(r.pt),pmCell(r.diff),pmCell(top,'wrap')]);
+      { const a=noteOf(r,'cpTip'), b=noteOf(r,'clTip'); if(a) nt3.push({r:ri3, c:5, t:a}); if(b) nt3.push({r:ri3, c:8, t:b}); }
+      const bx=new Map(((r.basisX&&r.basisX.rows)||[]).map(b=>[b.i,b]));
+      parts.forEach(o=>{ const row=o.row, cls=PCC.clsOf(row), b=bx.get((card.rows||[]).indexOf(row))||{}, ri4=s4.length; photoAt(im4,ht4,ri4,5,pmRowPhoto(row));
+        const vx=(PCC.vendorsOf(row).find(y=>y.vid===(row.sel||'A'))||{});
+        s4.push([pmCell(r.brand),pmCell(r.name),pmCell(r.spec),pmCell(PCC.CLS_NAME[cls]),pmCell(row.kind||'기타'),PH,pmCell(row.name||''),pmCell(vName(card,row)||PM_E.unm),...(real?[pmCell(b.qr||'')]:[]),pmCell(row.cur||'원'),pmCell(pmN(row.price)??PM_E.chk),pmCell(o.m.unitV,'dec'),pmCell(pmN(row.usage)??''),pmCell(row.per||'개당'),pmCell(r.qn?PM_QN:(pmN(card.qty)??PM_E.chk)),pmCell(r.qn?PM_QN:o.m.per,'dec'),pmCell(b.bun?`${b.bun}${b.stale?' (⚠ 묶음과 단가가 달라요)':''}`:(b.calc||''),'wrap'),pmCell(o.m.st)]);
+        if(vx.bid&&b.line) nt4.push({r:ri4, c:real?15:14, t:`함께 들어온 묶음으로 나눈 값 (V-)\n${b.line}`}); });
+      const E4=n=>Array.from({length:n},()=>({v:'',s:5}));
+      s4.push([{v:r.brand,s:5},{v:r.name,s:5},{v:r.spec,s:5},{v:'소계',s:5},{v:r.qn?'수량 필요 — 분해원가 카드에 생산 수량을 넣으면 계산돼요':`상품 ${Math.round(r.cp).toLocaleString('ko-KR')} · 부자재 ${Math.round(r.cs).toLocaleString('ko-KR')} · 물류·1회 ${Math.round(r.cl).toLocaleString('ko-KR')}`,s:5},...E4(real?10:9),{v:r.qn?PM_QN:Math.round(r.unit*100)/100,s:r.qn?5:6},{v:'',s:5},{v:r.st,s:5}]); });
     // ⑤ 공급사별 보기
     const vds=seeCost?vdBuild():[];
     const s5=[H(['공급사','구분','유형','진행 상태','취급 제품','견적 받은 제품','관련 브랜드','판매중 제품(수)','개발중·준비중 제품(수)','마지막 견적일','주소'])];
@@ -17099,15 +17208,16 @@ async function pmExportBook(){
         ['차이','개당 원가 − 가격정책표 원가 (분해 완료만 · + = 분해원가가 더 큼)'],
         ['표기 규칙','기준 없음 = 비교·판단할 기준 값이 없음(예: 가격정책표 원가 없이 분해만 있음, 카드 없는 제품의 확정/임시) · 입력 전 = 칸은 있으나 아직 안 넣음(바코드·코드·규격·중량·제조사 등) · (분해원가) = 가격정책표 칸이 비어 분해원가 카드에서 가져와 보여 준 값(저장은 안 함) · 확인 필요 = 값이 없거나 맞는지 봐야 함(분해 전 부자재·물류, 생산 방식, 바코드 검사 오류 · 노란 칸) · 해당 없음 = 그 제품엔 없는 칸(단품의 구성품, 세트의 제조사·생산 방식 등)'],
         ['부가세 표기','(V-) = 부가세 별도 · 이 파일의 원가 칸은 모두 부가세 별도(V-) · 판매가는 채널마다 (V+ 부가세 포함 / V- 별도)'],
+        ['원가 근거 · 셀 메모',"② ③ '상품원가 근거(몇 차 견적·발주)' = 상품원가 줄마다 '구성요소 · 업체 · 견적·발주 차수' · '물류·1회 나눈 근거' = 물류·통관·1회 줄마다 계산(함께 들어온 묶음이면 '묶음 총액 ÷ 품목별 수량 → 이 품목 몫 = 개당') · 상품원가·물류 숫자 칸의 빨간 삼각형(셀 메모) = 줄마다 '구성요소 · 업체 · 차수 · 단가 × 사용량 = 개당' · ④ = 구성요소 줄마다 같은 근거 · 차수·묶음 = 분해원가 카드 업체 칸 '견적·발주 차수'·[📦 함께 들어온 묶음] (2026-12-07 새로) · 업체 실명·차수 = 마스터만(부마스터 = 가칭 · 차수 칸 없음)"],
         ['수량 필요','분해원가 카드에 생산 수량이 비어 개당 금액이 0인 제품 — 0원 대신 이렇게 적음(계산식은 엑셀 표준_원가계산기_v7 그대로) · 카드에 생산 수량을 넣으면 계산돼요'],
         ['유통기한·로트','표시 유통/사용기간·실 유통기한(제조사 권장)·메모 = 상품 마스터 📐 창(product-meta/prod-shelf · 2026-12-03 새로 · 비면 분해원가 카드 값 (분해원가)) · 로트 = 제조일자·수량·입고일·이 로트 유통/사용기간·메모(+ 공급처 = 마스터만) → 만료일(실) = 제조일자 + (로트 개월 → 없으면 실 유통기한) − 1일 · 만료일(표시) = 제조일자 + 표시 유통/사용기간 − 1일 · ⑦ 시트'],
         ['사진','② ③ = 분해원가 카드 사진(썸네일) · ④ = 구성요소 줄 사진(없으면 적용 업체 사진) · 분해원가에 저장된 작은 사진만 넣음(원본 아님) · 세트·사진 없는 줄 = 빈칸 · 분해원가 카드를 못 읽는 계정(열람·팀원)은 사진 칸이 비어요'],
         ['시트','① 작성 기준 · ② 상품 마스터 · ③ 개당 원가 한눈에(분해 완료) · ④ 개당 원가 분해(구성요소 줄 + 소계) · ⑤ 공급사별 보기 · ⑥ 항목별 관리 현황 · ⑦ 로트·유통기한']].map(([a,b])=>[pmCell(a),pmCell(b,'wrap')])];
     const W2=cols.map(c=>c[2]);
     const sheets=[{name:'① 작성 기준', rows:s1, widths:[16,110]},
-      {name:'② 상품 마스터', rows:s2, widths:W2, freeze:{r:1,c:iNm+2}, filter:true, images:im2, rowHt:ht2},
-      ...(seeCost?[{name:'③ 개당 원가 한눈에', rows:s3, widths:[12,PM_PHOTO.w,26,10,11,11,11,12,9,12,10,60], freeze:{r:1,c:4}, filter:true, images:im3, rowHt:ht3},
-        {name:'④ 개당 원가 분해', rows:s4, widths:[12,26,10,12,11,PM_PHOTO.w,22,18,6,11,12,9,8,9,11,9], freeze:{r:1,c:3}, filter:true, images:im4, rowHt:ht4},
+      {name:'② 상품 마스터', rows:s2, widths:W2, freeze:{r:1,c:iNm+2}, filter:true, images:im2, rowHt:ht2, notes:nt2},
+      ...(seeCost?[{name:'③ 개당 원가 한눈에', rows:s3, widths:[12,PM_PHOTO.w,26,10,11,11,34,11,12,40,9,12,10,60], freeze:{r:1,c:4}, filter:true, images:im3, rowHt:ht3, notes:nt3},
+        {name:'④ 개당 원가 분해', rows:s4, widths:[12,26,10,12,11,PM_PHOTO.w,22,18,...(real?[24]:[]),6,11,12,9,8,9,11,46,9], freeze:{r:1,c:3}, filter:true, images:im4, rowHt:ht4, notes:nt4},
         {name:'⑤ 공급사별 보기', rows:s5, widths:[22,8,14,10,50,40,22,10,12,12,26], freeze:{r:1,c:1}, filter:true}]:[]),
       {name:'⑥ 항목별 관리 현황', rows:s6, widths:[16,56,11,10,9,9,40], freeze:{r:1,c:1}, filter:true},
       {name:'⑦ 로트·유통기한', rows:s7, widths:[12,26,10,13,11,8,11,...(real?[18]:[]),12,11,12,12,12,14,30,9], freeze:{r:1,c:3}, filter:true}];

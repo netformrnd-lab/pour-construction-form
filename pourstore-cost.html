@@ -313,6 +313,13 @@ table.vt{border-collapse:separate;border-spacing:0;font-size:12px;background:#ff
 .unitline{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px;margin:0 0 10px;padding:10px 14px;background:var(--gl2);border:1px solid var(--gline);border-radius:8px;font-size:14px;color:var(--ink)}
 .unitline .ul-l{font-weight:700;color:var(--gdeep)}.unitline .ul-t{font-size:20px;color:var(--gdeep)}.unitline b{font-weight:800}.unitline .ul-eq{color:var(--mute)}
 @media (max-width:700px){.unitline{font-size:13px;padding:8px 10px}.unitline .ul-t{font-size:17px}}
+/* 발주 차수 (2026-12-07 송희님 17) */
+.potbl tr.pocur td{background:var(--gl2)}.potbl td .sub{font-size:10.5px;color:var(--mute);font-weight:500}.potbl .red,.poeq .red,.poed .red{color:var(--red)}
+.poed>.ph{cursor:pointer;flex-wrap:wrap;gap:6px}.poed>.ph .pocaret{color:var(--mute);width:12px;display:inline-block}.poed.pohid{opacity:.75}
+.poeq{margin-top:10px;padding:9px 12px;background:var(--gl2);border:1px solid var(--gline);border-radius:8px;font-size:12.5px;line-height:1.7}.poeq .big{font-size:16px;color:var(--gdeep)}
+.pock{display:flex;align-items:center;gap:6px;font-size:12.5px;min-height:32px;cursor:pointer;flex-wrap:wrap}.pock input{width:16px;height:16px}
+@media (max-width:700px){.poed>.ph .rt{flex-basis:100%;margin-left:18px}.poeq{font-size:12px}}
+.ponar td,.ponar th{padding:6px 6px;font-size:12px}.ponar td .sub{font-size:10.5px}.ponar .tag{font-size:10px;padding:0 4px}
 /* 생산 수량이 빈 카드 = '수량 필요' (2026-12-03 송희님 12-c) */
 .csl{margin:0;padding-left:18px;font-size:12.5px;line-height:1.65}.csk{display:inline-block;padding:0 7px;border-radius:999px;font-size:11.5px;font-weight:700;background:#E5E7EB;color:#374151}.csk.k0{background:#FEF3C7;color:#92400E}.csk.k1{background:#FEE2E2;color:#B91C1C}.csk.k2{background:#DCFCE7;color:#166534}.csk.k3{background:#DBEAFE;color:#1D4ED8}.cst{white-space:pre-wrap}
 .qneed{color:#B45309 !important}.unitline.qneed-line{background:#FFFBEB;border-color:#FCD34D}.unitline.qneed-line .ul-l{color:#92400E}
@@ -999,12 +1006,132 @@ table.vt{border-collapse:separate;border-spacing:0;font-size:12px;background:#ff
     const rate = (1 - d) - (1 + v) * ((z(o.cost) + L) / P + (1 - d) * f), amt = (P * rate) / (1 + v);
     return { P, rate, amt, amtLocal: amt / fx, noShip: !(z(o.ship) > 0) };
   }
+  // ══ 발주 차수 (2026-12-07 송희님 17 "1.가") — 카드마다 1차·2차·3차… 발주(확정 = 실제 발주 · 예상 = 앞으로)의 원가·마진·마케팅비 여력 ══
+  //  저장 = cost-names/_po-{카드} {card, list:[차수], tgt(목표 이익률 % · 카드마다 · 빈칸 = 여력 안 냄), tgtHist, at, by} — 마스터 쓰기 · 마스터·경영 열람 읽기(대외비 · 새 규칙 없음)
+  //  차수 = {id, name, st 'done' 확정 | 'plan' 예상, date 발주일, qty 발주수량(MOQ), price 매입단가(V- · 통화대로), cur, fx 환율(비면 카드 환율), logi 개당 물류비(원 · V-), once 1회 비용 총액(원 · V- · 금형·인증·시험비 등),
+  //          incSub 지금 카드 부자재 포함(기본 O), memo, qr 견적·발주 차수 글, ev 근거 경로('|' 구분 · 기준 폴더 기준), hidden 숨긴 때(빼기 = 숨김 · 되살리기), at0, by0, at, by, hist[{at, by, why, from{칸: 전 값}}]}
+  //  완제품 원가(V-) = 매입단가 × 환율 + (부자재 포함이면 지금 카드 부자재원가) + 개당 물류비 + 1회 비용 총액 ÷ 발주수량
+  //   = 지금 카드의 상품원가·물류·1회 자리에 그 차수 값을 끼움(완제품 매입이면 상품원가 줄만 바뀌는 셈) · 지금 카드 원가 줄·완제품 원가·가격정책표 값은 안 바꿈
+  //  마진 = 카드 '판매가를 넣으면 마진' 칸(판매가·채널 부가세·수수료·물류비) 그대로 marginCalc · 마케팅비 여력 = 마진액 − 부가세 뺀 판매가 × 목표 이익률
+  const PO_ST = [["done", "확정"], ["plan", "예상"]];
+  const PO_F = ["name", "st", "date", "qty", "price", "cur", "fx", "logi", "once", "incSub", "memo", "qr", "ev", "hidden"];
+  const PO_NUM = ["qty", "price", "fx", "logi", "once"];
+  const PO_LB = { name: "차수", st: "상태", date: "발주일", qty: "발주수량", price: "매입단가", cur: "통화", fx: "환율", logi: "개당 물류비", once: "1회 비용 총액", incSub: "부자재 포함", memo: "메모", qr: "견적·발주 차수 글", ev: "근거 경로", hidden: "숨김" };
+  const poStOf = (v) => { const s = String(v ?? "").trim(); if (!s) return ""; if (/^(done|확정|실제)/i.test(s)) return "done"; if (/^(plan|예상|계획|예정)/i.test(s)) return "plan"; return null; };
+  const poIncOf = (v) => !(v === false || v === 0 || /^(x|n|no|false|빼기|뺌|미포함|불포함|아니오?)$/i.test(String(v ?? "").trim()));
+  const poCurOf = (v) => { const s = String(v ?? "").trim().toUpperCase(); return !s || s === "원" || s === "KRW" || s === "₩" ? "" : s; };
+  // 한 칸 값 맞추기 (화면 글자·엑셀 값·저장 값을 같은 모양으로)
+  function poVal(k, v) {
+    if (PO_NUM.includes(k)) { const n = num(v); return n == null ? "" : n; }
+    if (k === "incSub") return poIncOf(v);
+    if (k === "st") return poStOf(v) || "plan";
+    if (k === "cur") return poCurOf(v);
+    if (k === "date") return parseDate(v) || String(v ?? "").trim();
+    return String(v ?? "").trim();
+  }
+  function poNorm(p) { const o = p || {}, out = {}; PO_F.forEach((k) => { out[k] = poVal(k, o[k]); }); if (!out.cur) out.fx = ""; return out; }
+  const poEq = (a, b) => (typeof a === "number" && typeof b === "number" ? Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(a)) : String(a) === String(b));
+  const poSort = (list) => (list || []).slice().sort((a, b) => roundNo(a.name) - roundNo(b.name) || String(a.date || "~").localeCompare(String(b.date || "~")) || String(a.at0 || "").localeCompare(String(b.at0 || "")));
+  // 차수 1개 원가 — c = 카드(저장된 것 또는 화면의 지금 값) · x0 = cardCalc(c) (있으면)
+  //  need: price(매입단가 없음) · fx(외화인데 환율 없음) · qty(1회 비용이 있는데 발주수량 없음) · subqty(카드 생산 수량이 비어 부자재 개당 금액이 0 → 차수 수량으로 계산하려 했는데 그것도 없음)
+  function poCalc(c, p, x0) {
+    const x = x0 || cardCalc(c), base = classSums(c, x), P = poNorm(p), need = [], cq = qtyNeed(c);
+    const fxC = P.cur ? num(((c && c.fx) || {})[P.cur]) : 1, fx = !P.cur ? 1 : P.fx !== "" ? P.fx : fxC;
+    if (P.price === "") need.push("price");
+    if (!(fx > 0)) need.push("fx");
+    const once = P.once === "" ? 0 : P.once;
+    if (once && !(P.qty > 0)) need.push("qty");
+    let sub = 0, subFrom = "";
+    if (P.incSub) { if (!cq) { sub = base.s; subFrom = "card"; } else if (P.qty > 0) { sub = classSums({ ...c, qty: P.qty }).s; subFrom = "po-qty"; } else need.push("subqty"); }
+    const buy = P.price !== "" && fx > 0 ? P.price * fx : null, oncePer = once ? (P.qty > 0 ? once / P.qty : null) : 0, logi = P.logi === "" ? 0 : P.logi;
+    const unit = need.length ? null : buy + sub + logi + oncePer;
+    return { P, buy, fx: fx > 0 ? fx : null, fxSrc: !P.cur ? "krw" : P.fx !== "" ? "po" : fxC > 0 ? "card" : "none", sub, subFrom, logi, once, oncePer, unit, need, base, baseQn: cq, diff: unit == null || cq ? null : unit - base.unit };
+  }
+  const PO_NEED = { price: "매입단가 필요", fx: "환율 필요", qty: "발주수량 필요(1회 비용 나누기)", subqty: "수량 필요(카드 생산 수량이 비어 부자재를 못 셈)" };
+  // 판매가 → 마진 · 마케팅비 여력 — s = {price, fee(0~1), logi(개당 물류비 · 배송비), vat(채널 부가세 기준)} · tgt = 목표 이익률(%)
+  //  여력 = 부가세 뺀 판매가 − 원가 − 수수료 − 배송비 − 목표 이익(부가세 뺀 판매가 × 목표 이익률) = 마진액 − 목표 이익 · 빈 목표 = 여력 안 냄
+  function poMargin(s, unit, tgt) {
+    if (unit == null || !s) return null;
+    const m = marginCalc({ price: s.price, fee: s.fee, logi: s.logi, cost: unit, vat: s.vat }); if (!m) return null;
+    const t = num(tgt), room = t == null ? null : m.amt - (m.net * t) / 100;
+    return { ...m, tgt: t, room, roomRate: room == null || !m.net ? null : room / m.net };
+  }
+  // 근거 (📎 · 엑셀) — 견적·발주 차수 글의 하이웍스 번호 + 근거 경로(기준 폴더 기준) → evidItems 와 같은 모양
+  const poEvid = (p, roots) => { const P = p || {}; return evidItems({ files: [], paths: pathList(P.ev).map((r) => ({ rel: r, k: "f" })), hw: (String(P.qr || "").match(HW_RE) || [""])[0].trim(), notion: false, nurl: "" }, roots); };
+  // 저장 (화면 [차수 저장] · 엑셀 올리기 공용) — 칸마다 '고치기 전 값(from)'이 지금 저장된 값과 같을 때만 바꿈 · 다른 곳에서 먼저 바뀐 칸은 건너뜀(skip) · 지우기 없음(숨김만)
+  //  cur = 지금 문서 · edits = [{id(없으면 새 차수), set: {칸: {from, to}}}] · tgt = {from, to} | null · meta = {by, at, why, newId}
+  function poMerge(cur, edits, tgt, meta) {
+    const M = meta || {}, at = M.at || "", by = M.by || "", why = String(M.why || "").slice(0, 200), list = ((cur && cur.list) || []).map((p) => ({ ...p })), done = [], skip = [];
+    const newId = M.newId || (() => "p" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6));
+    (edits || []).forEach((e) => {
+      const keys = Object.keys((e && e.set) || {}).filter((k) => PO_F.includes(k)); if (!keys.length) return;
+      if (!e.id) {
+        let id = newId(list); while (list.some((p) => p.id === id)) id = newId(list);
+        const o = poNorm(Object.fromEntries(keys.map((k) => [k, e.set[k].to])));
+        list.push({ id, ...o, at0: at, by0: by, at, by, hist: [] }); done.push({ id, name: o.name, keys, isNew: true, tmp: (e && e.tmp) || "" }); return;
+      }
+      const i = list.findIndex((p) => p.id === e.id);
+      if (i < 0) { skip.push({ id: e.id, name: "", keys, why: "차수를 못 찾음" }); return; }
+      const now = poNorm(list[i]), from = {}, ok = [], bad = [];
+      keys.forEach((k) => { const f = poVal(k, e.set[k].from), t = poVal(k, e.set[k].to);
+        if (poEq(now[k], t)) return;                       // 이미 그 값
+        if (!poEq(now[k], f)) { bad.push(k); return; }      // 받은 뒤(고치기 시작한 뒤) 다른 곳에서 바뀜 → 안 덮음
+        from[k] = now[k]; list[i][k] = t; ok.push(k); });
+      if (ok.length) { if (ok.includes("cur") && !list[i].cur) list[i].fx = "";
+        list[i].hist = [...(list[i].hist || []), { at, by, why, from }].slice(-30); list[i].at = at; list[i].by = by; done.push({ id: e.id, name: list[i].name, keys: ok }); }
+      if (bad.length) skip.push({ id: e.id, name: list[i].name, keys: bad, why: "다른 곳에서 먼저 바뀜" });
+    });
+    let tgtCh = false; const doc = { ...(cur || {}), list };
+    if (tgt) { const now = num(cur && cur.tgt), n0 = now == null ? "" : now, f = num(tgt.from), t = num(tgt.to), f0 = f == null ? "" : f, t0 = t == null ? "" : t;
+      if (!poEq(n0, t0)) { if (poEq(n0, f0)) { doc.tgt = t0; doc.tgtHist = [...((cur && cur.tgtHist) || []), { at, by, why, from: n0, to: t0 }].slice(-30); tgtCh = true; } else skip.push({ id: "", name: "목표 이익률", keys: ["tgt"], why: "다른 곳에서 먼저 바뀜" }); } }
+    const changed = done.length > 0 || tgtCh;
+    if (changed) { doc.at = at; doc.by = by; }
+    return { doc, done, skip, tgtCh, changed };
+  }
+  // 엑셀 '발주 차수' 시트 (분해원가 [📤 엑셀 받기] · 상품 마스터 엑셀 같은 칸) — 차수 1개 = 1행 · 카드마다 맨 아래 '새 차수 자리' 1행 · 흰 칸 = 고침 · 회색 = 찾기용·계산·열쇠(올릴 때 무시)
+  //  g: card(카드 찾기용) · po(차수 칸) · tgt(목표 이익률 · 카드마다 같은 값) · del(숨김 O) · calc(계산) · key(숨긴 열쇠 · 원래 값)
+  const PO_XL = [
+    ["brand", "브랜드", "card", 12], ["item", "품목", "card", 20], ["spec", "규격", "card", 9], ["round", "카드 차수", "card", 7],
+    ["name", "발주 차수", "po", 8], ["st", "상태(확정/예상)", "po", 9], ["date", "발주일", "po", 11], ["qty", "발주수량(MOQ)", "po", 10], ["price", "매입단가(V-·통화대로)", "po", 11], ["cur", "통화", "po", 7],
+    ["fx", "환율(비면 카드 환율)", "po", 10], ["logi", "개당 물류비(원·V-)", "po", 11], ["once", "1회 비용 총액(원·V-)", "po", 12], ["incSub", "지금 카드 부자재 포함(O/X)", "po", 10],
+    ["memo", "메모", "po", 22], ["qr", "견적·발주 차수 글", "po", 24], ["ev", "근거 경로(| 구분)", "po", 30], ["tgt", "목표 이익률(%·카드)", "tgt", 10], ["hidden", "숨김(O)", "del", 7],
+    ["buy", "매입(원·V-)", "calc", 10], ["sub", "부자재(V-)", "calc", 9], ["oncePer", "1회 개당(V-)", "calc", 9], ["unit", "완제품 원가(V-)", "calc", 11], ["base", "지금 기준 원가(V-)", "calc", 11], ["diff", "지금 대비", "calc", 9],
+    ["sale", "판매가(채널 기준)", "calc", 10], ["rate", "마진율", "calc", 8], ["amt", "마진액(V-)", "calc", 10], ["room", "마케팅비 여력(V-)", "calc", 11], ["evF", "근거 파일", "calc", 24],
+    ["cid", "카드 id", "key", 12], ["pid", "차수 id", "key", 12], ["snap", "원래 값 (고치지 마세요)", "key", 30] ];
+  const PO_SNAP = ["name", "st", "date", "qty", "price", "cur", "fx", "logi", "once", "incSub", "memo", "qr", "ev", "hidden", "tgt"];
+  function poXlVals(p) { const n = poNorm(p); return { name: n.name, st: n.st === "done" ? "확정" : "예상", date: n.date, qty: n.qty, price: n.price, cur: n.cur, fx: n.fx, logi: n.logi, once: n.once, incSub: n.incSub ? "O" : "X", memo: n.memo, qr: n.qr, ev: n.ev, hidden: n.hidden ? "O" : "" }; }
+  // list = [{c: 카드, doc: cost-names/_po-{카드}}] (보여 줄 순서) · o = {sale(c) → {price, fee, logi, vat} | null, roots(근거 기준 폴더)} → 행 = [{v, g, u?}]
+  function poXlRows(list, o) {
+    const O = o || {}, out = [], R2 = (v) => (v == null || !isFinite(v) ? "" : Math.round(v * 100) / 100), R0 = (v) => (v == null || !isFinite(v) ? "" : Math.round(v));
+    (list || []).forEach(({ c, doc }) => {
+      const x = cardCalc(c), qn = qtyNeed(c), s = O.sale ? O.sale(c) : null, hasS = !!(s && num(s.price) > 0), tgt = doc && doc.tgt !== "" && doc.tgt != null ? num(doc.tgt) : null;
+      const cv = { brand: c.brand || "", item: c.item || "", spec: c.spec || "", round: c.round || "" };
+      const line = (p) => { const v = p ? poXlVals(p) : {}, r = p ? poCalc(c, p, x) : null, m = r && hasS ? poMargin(s, r.unit, tgt) : null, ev = p ? poEvid(p, O.roots) : [];
+        const snap = JSON.stringify(PO_SNAP.map((k) => (k === "tgt" ? (tgt == null ? "" : tgt) : p ? v[k] : "")));
+        const calc = (k) => { if (k === "base") return qn ? "수량 필요" : R2(x.unit); if (k === "sale") return hasS ? num(s.price) : ""; if (!r) return "";
+          if (k === "buy") return R2(r.buy); if (k === "sub") return r.P.incSub ? R2(r.sub) : "빼기"; if (k === "oncePer") return r.oncePer == null ? "수량 필요" : R2(r.oncePer);
+          if (k === "unit") return r.unit == null ? r.need.map((y) => PO_NEED[y] || y).join(" · ") : R2(r.unit); if (k === "diff") return r.diff == null ? "" : R2(r.diff);
+          if (k === "rate") return m ? Math.round(m.rate * 10000) / 100 + "%" : ""; if (k === "amt") return m ? R0(m.amt) : ""; if (k === "room") return m && m.room != null ? R0(m.room) : m ? "목표 이익률 필요" : "";
+          return ""; };
+        return PO_XL.map(([k, , g]) => {
+          if (g === "card") return { v: cv[k], g };
+          if (g === "key") return { v: k === "cid" ? c.id || "" : k === "pid" ? (p ? p.id : "") : snap, g };
+          if (g === "tgt") return { v: tgt == null ? "" : tgt, g };
+          if (k === "evF") { const u = evidLink(ev); return { v: evidTxt(ev), g, ...(u ? { u } : {}) }; }
+          if (g === "calc") return { v: calc(k), g };
+          return { v: p ? v[k] : "", g };
+        }); };
+      poSort((doc && doc.list) || []).forEach((p) => out.push(line(p)));
+      out.push(line(null));   // 새 차수 자리 (카드마다 1행)
+    });
+    return out;
+  }
   G.PCC = { KINDS, METHODS, ORIGINS, CURS, methodName, VATS, ROW_ST, BADGE, SALE_CH, SALE_MARGINS, LOGI, num, z, has, ceil100, normBrand, vatOf, perOf, inMfgOf, kindOf, rowStatus, rowEmpty, rowCalc, fragNeed, cardCalc, qtyNeed, qtyCompare,
     EXPORT_CC, INCOTERMS, EXP_STEP_TPL, T3_TPL, exportOf, exportRows, exportCard, exportMargin,
     HOLIDAYS_KR, CERT_OPTS, STEP_TPL, SCHED_DEF, PROD_KINDS, NONMAT_KINDS, leadDays, bdCal, schedSteps, schedule, swapDays,
     VF, vRole, nextVid, vendorsOf, selOf, withVendor, syncRow, vendorPriced, vendorCompare, cheapestCard, cardStatus, validFirst, templateRows,
     parseDate, days, validity, roundNo, summaryOf, CLS_P, CLS_S, CLS_NAME, clsOf, classSums, SPLITS, splitName, bundleSplit, bundleTxt, costBasis, nfmt, PC_ROOT_DEF, MFG_ROOT_DEF, isWebP, pathName, pathIsDir, pathList, evidOf, evRoots, evidItems, cardEvid, evidTxt, evidUrl, evidLink, pcRootOf, mfgRootOf, pcPath, fileUri, pathHref, pickForProduct, badgeOf, aliasNext, logiCalc, salePrice, marginCalc, parseV7, compareXl, sheetSkip, diffCard, seedCard, seedId,
-    VAT_BASIS, vatName, vatNet, vatMargin };
+    VAT_BASIS, vatName, vatNet, vatMargin, PO_ST, PO_F, PO_NUM, PO_LB, PO_NEED, poStOf, poIncOf, poCurOf, poVal, poNorm, poEq, poSort, poCalc, poMargin, poEvid, poMerge, PO_XL, PO_SNAP, poXlVals, poXlRows };
 })(typeof window !== "undefined" ? window : globalThis);
 </script>
 <script>
@@ -1435,9 +1562,9 @@ function useCostData(user, role) {
     off.push(cardsCol().onSnapshot((s) => { console.log(`[cost-cards] ${s.size}장`); set({ cards: s.docs.map((d) => ({ id: d.id, ...d.data() })) }); }, fail("cost-cards", { cards: [] })));
     if (role === "master" || role === "mgmt") off.push(namesCol().onSnapshot((s) => {
       const names = {}; let alias = {}, refNames = null;
-      let notion = null, cs = null, lotsup = null, bundles = null, files = null; const evp = {};   // _ev-{카드} = 근거 경로 (2026-12-07 16 밤)   // _files = 근거 폴더(PC) 뿌리 경로 (2026-12-07 16)   // _bundles = 함께 들어온 묶음 (2026-12-07 15)   // _cs = 제조사 CS 이력 · _lots = 로트 공급처 (대외비 · 가격·마진 대시보드가 저장 · 2026-12-03)
-      s.docs.forEach((d) => { if (d.id === "_alias") alias = d.data().map || {}; else if (d.id === "_ref") refNames = d.data().map || {}; else if (d.id === "_notion") notion = d.data(); else if (d.id === "_cs") cs = d.data(); else if (d.id === "_lots") lotsup = d.data(); else if (d.id === "_bundles") bundles = d.data(); else if (d.id === "_files") files = d.data(); else if (d.id.startsWith("_ev-")) evp[d.id.slice(4)] = d.data(); else names[d.id] = d.data(); });
-      console.log(`[cost-names] ${Object.keys(names).length}장${cs ? ` · CS ${Object.keys(cs.items || {}).length}건` : ""}${bundles ? ` · 묶음 ${Object.keys(bundles.map || {}).length}개` : ""}`); set({ names, alias, refNames, notion, cs, lotsup, bundles, files, evp, namesReady: true });
+      let notion = null, cs = null, lotsup = null, bundles = null, files = null; const evp = {}, po = {};   // _po-{카드} = 발주 차수 (2026-12-07 17)   // _ev-{카드} = 근거 경로 (2026-12-07 16 밤)   // _files = 근거 폴더(PC) 뿌리 경로 (2026-12-07 16)   // _bundles = 함께 들어온 묶음 (2026-12-07 15)   // _cs = 제조사 CS 이력 · _lots = 로트 공급처 (대외비 · 가격·마진 대시보드가 저장 · 2026-12-03)
+      s.docs.forEach((d) => { if (d.id === "_alias") alias = d.data().map || {}; else if (d.id === "_ref") refNames = d.data().map || {}; else if (d.id === "_notion") notion = d.data(); else if (d.id === "_cs") cs = d.data(); else if (d.id === "_lots") lotsup = d.data(); else if (d.id === "_bundles") bundles = d.data(); else if (d.id === "_files") files = d.data(); else if (d.id.startsWith("_ev-")) evp[d.id.slice(4)] = d.data(); else if (d.id.startsWith("_po-")) po[d.id.slice(4)] = d.data(); else names[d.id] = d.data(); });
+      console.log(`[cost-names] ${Object.keys(names).length}장${cs ? ` · CS ${Object.keys(cs.items || {}).length}건` : ""}${bundles ? ` · 묶음 ${Object.keys(bundles.map || {}).length}개` : ""}`); set({ names, alias, refNames, notion, cs, lotsup, bundles, files, evp, po, namesReady: true });
     }, fail("cost-names")));
     off.push(refDoc("schedule").onSnapshot((d) => { LAST_SET = d.exists ? d.data() : null; set({ settings: LAST_SET }); }, (e) => { console.warn("[cost-ref/schedule] 읽기 실패 — 기본값으로", e.code || e); set({ settings: null }); }));
     off.push(refDoc("products").onSnapshot((d) => { const x = d.exists ? d.data() : null; console.log(`[cost-ref/products] 제품 ${x && x.list ? x.list.length : 0}개`); set({ ref: x }); }, fail("cost-ref/products", { ref: null })));
@@ -2053,7 +2180,7 @@ async function exportXlsx(ctx, items, opt) {
     }); });
   /* 2026-12-07 송희님 14) 맨 앞 '고치기용' 시트(받아서 고친 뒤 [📥 엑셀 올리기]로 다시 올림) + 예전 4장은 그대로 뒤에
      · 칸 색(흰 칸 = 고칠 수 있음 · 회색 = 올릴 때 무시)을 넣으려고 엑셀 파일을 직접 만듦(가격·마진 대시보드 상품 마스터 엑셀과 같은 방식) */
-  const sheets = [edSheet(ctx, items), ...[["완제품 원가 요약", sum, [12, 6, 18, 10, 12, 8, 14, 26, 14, 14, 30, 16, 8, 14, 10, 14, 12, 10, 10, 16, 14, 12, 20, 8, 16, 20, 20, 8, 10, 14, 12, 14, 8, 14, 9, 10, 14, 50]],
+  const sheets = [edSheet(ctx, items), ...(seeNames ? [poSheet(ctx, items)] : []), ...[["완제품 원가 요약", sum, [12, 6, 18, 10, 12, 8, 14, 26, 14, 14, 30, 16, 8, 14, 10, 14, 12, 10, 10, 16, 14, 12, 20, 8, 16, 20, 20, 8, 10, 14, 12, 14, 8, 14, 9, 10, 14, 50]],
     ["브랜드 합계", bt, [14, 8, 12, 30, 12]], ["구성요소 전체", rows, [12, 6, 16, 10, 5, 10, 18, 18, 16, 8, 10, 6, 8, 6, 10, 7, 10, 10, 10, 12, 16, 9, 6, 28, 36]],
     ["업체별 단가", vrows, seeNames ? [12, 16, 10, 16, 8, 16, 18, 16, 22, 6, 6, 6, 10, 6, 10, 10, 14, 8, 10, 14, 12, 20, 40] : [12, 16, 10, 16, 8, 16, 6, 6, 6, 10, 6, 10, 10, 14, 8, 10, 14, 12, 20, 40]],
     ...(seeNames ? [["근거 파일 목록", evrows, [12, 6, 16, 10, 5, 10, 18, 18, 5, 12, 28, 70, 50]]] : [])].map(([n, data, w]) => objSheet(n, data, w))];   // 근거 파일 목록 = 파일마다 링크 (2026-12-07 16 · 실명 보는 계정만)
@@ -2197,6 +2324,112 @@ function edSheet(ctx, items) {
     lists: [list("kind", C.KINDS), list("inMfg", ["별도", "포함"]), list("per", ["개당", "1회"]), list("st", C.ROW_ST), list("on", ["★"]), list("cur", ["USD", "CNY", "JPY", "EUR"]), list("vat", ["V-", "V+", "V?"]), list("del", ["O"])] };
 }
 
+// ══ 엑셀 '발주 차수' 시트 (2026-12-07 송희님 17 "팀장이 엑셀로 값을 채워 올릴 예정") — 받기 = 마스터·경영 열람 · 올리기 = 마스터 ══
+//  칸·행 = pcc-core PO_XL·poXlRows(상품 마스터 엑셀과 같은 칸) · 올리기 = 고친 칸만(받을 때 '원래 값'과 비교) · 카드 원가 줄·가격정책표는 안 바꿈 · 숨김 O = 숨기기(행을 지워도 안 빠짐)
+const POX = C.PO_XL.map(([k, lb, g, w]) => ({ k, lb, g, w }));
+const POX_LB = Object.fromEntries(POX.map((d) => [d.k, d.lb.replace(/\(.*?\)/g, "").trim()]));
+function poSheet(ctx, items) {
+  const { S } = ctx, at = new Date(), stamp = `${ymd(at)} ${String(at.getHours()).padStart(2, "0")}:${String(at.getMinutes()).padStart(2, "0")}`, chans = (S.ref && S.ref.channels) || [];
+  const L = items.slice().sort((a, b) => (a.c.brand || "~").localeCompare(b.c.brand || "~") || (a.c.item || "").localeCompare(b.c.item || "") || C.roundNo(a.c.round) - C.roundNo(b.c.round));
+  const note = `분해원가 발주 차수 · 받은 때 ${stamp} · 대외비(마스터·경영 열람) — 흰 칸만 고쳐 [📥 엑셀 올리기]로 올려요 · 차수 1개 = 1행 · 카드마다 맨 아래 빈 행(새 차수 자리)에 적으면 새 차수 · 맨 아래 빈 30행 = 브랜드·품목·규격(+카드 차수)로 카드를 찾아 새 차수 · 숨기려면 '숨김' 칸에 O (행을 지워도 안 빠져요) · 목표 이익률 = 카드마다 같은 값 · 회색 칸(찾기용·계산·열쇠)은 고쳐도 무시 · 지금 카드 원가 줄·가격정책표 값은 안 바뀌어요`;
+  const grp = [["카드 (찾기용)", "card"], ["발주 차수 (고칠 수 있음)", "po"], ["목표", "tgt"], ["숨김", "del"], ["계산 · 올릴 때 무시", "calc"], ["열쇠 (숨김 · 고치지 마세요)", "key"]];
+  const gH = (g) => (g === "calc" || g === "key" || g === "card" ? XS.greyH : g === "del" ? XS.delH : XS.head);
+  const rowsOut = [[{ v: note, s: XS.note }], POX.map(() => ({ v: "", s: XS.grp })), POX.map((d) => ({ v: d.lb, s: gH(d.g) }))], merges = [];
+  grp.forEach(([lb, g]) => { const cs = POX.map((d, i) => (d.g === g ? i : -1)).filter((i) => i >= 0); if (!cs.length) return; rowsOut[1][cs[0]] = { v: lb, s: g === "po" || g === "tgt" ? XS.grp : gH(g) }; if (cs.length > 1) merges.push(`${_cn(cs[0])}2:${_cn(cs[cs.length - 1])}2`); });
+  C.poXlRows(L.map((i) => ({ c: i.c, doc: (S.po || {})[i.c.id] || null })), { sale: (c) => poSale(c, chans), roots: C.evRoots(S.files) })
+    .forEach((row) => rowsOut.push(row.map((x) => ({ v: x.v, ...(x.u ? { u: x.u } : {}), s: x.g === "po" || x.g === "tgt" || x.g === "del" ? XS.txt : x.u ? XS.link : XS.grey }))));
+  for (let k = 0; k < 30; k++) rowsOut.push(POX.map((d) => ({ v: "", s: d.g === "calc" || d.g === "key" ? XS.grey : XS.txt })));   // 새 행 자리 (카드 찾기 = 브랜드·품목·규격)
+  const n = rowsOut.length, ix = Object.fromEntries(POX.map((d, i) => [d.k, i])), list = (k, it) => ({ c: ix[k], from: 4, to: Math.max(n, 4) + 200, items: it });
+  return { name: "발주 차수", rows: rowsOut, widths: POX.map((d) => d.w), hide: POX.map((d, i) => (d.g === "key" ? i : -1)).filter((i) => i >= 0), freeze: { r: 3, c: 5 }, filterRow: 2, merges,
+    lists: [list("st", ["확정", "예상"]), list("cur", ["USD", "CNY", "JPY", "EUR"]), list("incSub", ["O", "X"]), list("hidden", ["O"])] };
+}
+// 읽기 — 머리줄에 '차수 id'·'카드 id' 가 있는 시트 (분해원가 '발주 차수' · 상품 마스터 엑셀 '⑨ 발주 차수')
+function poxParse(aoa) {
+  const hr = (aoa || []).slice(0, 10).findIndex((r) => (r || []).some((x) => hnorm(x) === "차수id") && (r || []).some((x) => hnorm(x) === "카드id"));
+  if (hr < 0) return null;
+  const col = {}; (aoa[hr] || []).forEach((h, c) => { const d = POX.find((x) => hnorm(x.lb) === hnorm(h)); if (d && !(d.k in col)) col[d.k] = c; });
+  const miss = ["cid", "pid", "item", "name", "price"].filter((k) => !(k in col)).map((k) => POX_LB[k]);
+  const lines = [];
+  for (let i = hr + 1; i < aoa.length; i++) { const r = aoa[i] || [], g = {}; POX.forEach((d) => { g[d.k] = d.k in col ? r[col[d.k]] : undefined; });
+    if (POX.every((d) => d.g === "calc" || EDV(g[d.k]) === "")) continue;
+    let sn = null; try { const a = JSON.parse(EDV(g.snap)); if (Array.isArray(a) && a.length === C.PO_SNAP.length) sn = Object.fromEntries(C.PO_SNAP.map((f, j) => [f, a[j]])); } catch (e) {}
+    if (typeof g.date === "number" && g.date > 20000 && g.date < 80000) g.date = C.parseDate(g.date);   // 엑셀이 날짜로 바꾼 칸
+    lines.push({ n: i + 1, g, sn }); }
+  return { lines, miss, hr };
+}
+// 카드별 바뀐 칸 → 미리 보기 (EdPreview 같은 모양) · 저장 = poSave(칸마다 '지금 값(from)'이 그대로일 때만 · 미리 보기 뒤 다른 곳에서 바뀐 칸은 건너뜀)
+function poxPlan(S, P) {
+  const all = S.cards || [], live = all.filter((c) => !c.deleted), byId = new Map(all.map((c) => [c.id, c])), plans = new Map(), warns = [];
+  const W = (n, t) => warns.push({ n, t }), keyOf = (x) => [nz(C.normBrand(x.brand)), nz(x.item), nz(x.spec)].join("|");
+  const planOf = (c) => { if (!plans.has(c.id)) { const doc = (S.po || {})[c.id] || null; plans.set(c.id, { id: c.id, prev: c, d: c, doc, list: (doc && doc.list) || [], edits: new Map(), news: [], tgt: null, ch: [], claimed: new Set() }); } return plans.get(c.id); };
+  const PO_K = POX.filter((d) => d.g === "po" || d.g === "del").map((d) => d.k);
+  const conv = (k, raw) => { const v = EDV(raw);   // 엑셀 글자 → 저장 값 (틀리면 {bad})
+    if (k === "st") { const s = C.poStOf(v); return s == null || !v ? { bad: "확정 · 예상만" } : { v: s }; }
+    if (k === "date") { if (!v) return { v: "" }; const d = C.parseDate(raw); return d ? { v: d } : { bad: "날짜(예: 2025-07-22)" }; }
+    if (C.PO_NUM.includes(k)) { if (!v) return { v: "" }; const x = C.num(v); return x == null || x < 0 || (k === "qty" && !(x > 0)) || (k === "fx" && !(x > 0)) ? { bad: k === "qty" || k === "fx" ? "0보다 큰 숫자만" : "숫자만" } : { v: x }; }
+    if (k === "cur") { const c = CUR_OF(v); return c == null ? { bad: "원(빈칸) · USD · CNY · JPY · EUR 만" } : { v: c }; }
+    if (k === "incSub") { if (!v) return { v: true }; return /^(o|ㅇ|○|◯|●|v|✓|✔|y|yes|포함)$/i.test(v) ? { v: true } : /^(x|n|no|빼기|미포함|불포함)$/i.test(v) ? { v: false } : { bad: "O(포함) · X(빼기)만" }; }
+    if (k === "hidden") { if (!v) return { v: "" }; return DEL_OK.test(v) || /^숨김$/.test(v) ? { v: "H" } : { bad: "숨기려면 O 만" }; }
+    return { v }; };
+  const shown = (k, v) => (k === "st" ? (v === "done" ? "확정" : "예상") : k === "incSub" ? (v ? "O" : "X") : k === "hidden" ? (v ? "O" : "") : v);
+  P.lines.forEach((L) => {
+    const g = L.g, cid = EDV(g.cid); let c = null;
+    const filled = PO_K.filter((k) => EDV(g[k]) !== "");
+    if (cid) { c = byId.get(cid); if (!c) { W(L.n, "열쇠의 카드를 못 찾았어요 · 건너뜀"); return; } if (c.deleted) { W(L.n, `휴지통에 있는 카드(${c.item}) · 건너뜀`); return; } }
+    else {
+      if (!filled.length && EDV(g.tgt) === "") return;
+      if (!EDV(g.item)) { W(L.n, "품목이 비어 있어요 · 건너뜀"); return; }
+      let m = live.filter((x) => keyOf(x) === keyOf({ brand: EDV(g.brand), item: EDV(g.item), spec: EDV(g.spec) }));
+      if (m.length > 1 && EDV(g.round)) m = m.filter((x) => C.roundNo(x.round) === C.roundNo(g.round));
+      if (m.length !== 1) { W(L.n, m.length ? "같은 브랜드·품목·규격 카드가 여러 장이에요 — 카드 차수를 넣어 주세요 · 건너뜀" : `'${EDV(g.brand)} ${EDV(g.item)} ${EDV(g.spec)}' 카드가 없어요 (새 품목은 화면 [＋ 새 품목]) · 건너뜀`); return; }
+      c = m[0];
+    }
+    const p = planOf(c), doc = p.doc, pid = EDV(g.pid);
+    const tri = (k, cur) => { const f = g[k]; if (f === undefined || (!L.sn && EDV(f) === "")) return null; const o = L.sn ? L.sn[k] : cur; if (edSame(f, o) || edSame(f, cur)) return null; return { raw: f, cf: !!L.sn && !edSame(o, cur) }; };
+    const rec = (where, k, b, a, cf, extra) => p.ch.push({ n: L.n, where, f: POX_LB[k] || k, b: EDV(b), a: EDV(a), cf: !!cf, ...(extra || {}) });
+    const bad = (k, v, why) => W(L.n, `${POX_LB[k]} '${EDV(v)}' — ${why} · 그 칸만 건너뜀`);
+    // 목표 이익률 (카드마다 하나 · 먼저 나온 행 값)
+    const tNow = doc && doc.tgt !== "" && doc.tgt != null ? C.num(doc.tgt) : null, tt = tri("tgt", tNow == null ? "" : tNow);
+    if (tt) { const v = EDV(tt.raw), x = v === "" ? "" : C.num(v);
+      if (x == null || (x !== "" && (x < 0 || x >= 100))) bad("tgt", v, "0~99 숫자만(%)");
+      else if (p.tgt) { if (!edSame(p.tgt.to, x)) W(L.n, `목표 이익률이 행마다 달라요 — 먼저 나온 '${p.tgt.to}'로`); }
+      else { p.tgt = { from: tNow == null ? "" : tNow, to: x }; rec("카드", "tgt", tNow == null ? "" : tNow, x, tt.cf); } }
+    let po = pid ? p.list.find((x) => x.id === pid) : null;
+    if (pid && !po) { W(L.n, "차수 열쇠를 이 카드에서 못 찾았어요 · 건너뜀"); return; }
+    if (po && p.claimed.has(po.id)) po = null;   // 같은 열쇠 행을 복사 → 새 차수
+    if (po) {
+      p.claimed.add(po.id);
+      const now = C.poXlVals(po), cur = C.poNorm(po), set = p.edits.get(po.id) || {}, wl = po.name || "차수";
+      PO_K.forEach((k) => { const t = tri(k, now[k]); if (!t) return; const r = conv(k, t.raw); if (r.bad) return bad(k, t.raw, r.bad);
+        const to = k === "hidden" ? (r.v ? new Date().toISOString() : "") : r.v;
+        if (k === "hidden" && !!cur.hidden === !!to) return;
+        set[k] = { from: cur[k], to }; rec(wl, k, now[k], shown(k, r.v), t.cf, k === "hidden" ? { kind: r.v ? "del" : "new", note: r.v ? "숨김(되살리기 가능)" : "되살리기" } : null); });
+      if (Object.keys(set).length) p.edits.set(po.id, set);
+    } else {
+      const fl = PO_K.filter((k) => EDV(g[k]) !== "" && k !== "hidden");
+      if (EDV(g.hidden) !== "") W(L.n, "새 차수 행의 숨김 O — 무시");
+      if (!fl.length) return;   // 새 차수 자리(안 채움)
+      const o = {}; let ok = true;
+      fl.forEach((k) => { const r = conv(k, g[k]); if (r.bad) { bad(k, g[k], r.bad); if (k === "price" || k === "qty") ok = false; return; } o[k] = r.v; });
+      if (!ok && !o.name) { W(L.n, "새 차수인데 값이 맞지 않아요 · 건너뜀"); return; }
+      const used = [...p.list.map((x) => x.name), ...p.news.map((x) => x.o.name)];
+      if (!o.name) o.name = Math.max(0, ...used.map((x) => C.roundNo(x))) + 1 + "차";
+      if (!o.st) o.st = "plan";
+      p.news.push({ n: L.n, o });
+      p.ch.push({ n: L.n, where: o.name, f: "새 차수", b: "", a: [C.poNorm(o).st === "done" ? "확정" : "예상", o.date, o.qty !== undefined && o.qty !== "" ? won(o.qty) + "개" : "", o.price !== undefined && o.price !== "" ? fmt(o.price, 4) + (o.cur ? " " + o.cur : "원") : ""].filter(Boolean).join(" · "), kind: "new" });
+    }
+  });
+  plans.forEach((p) => { const c = p.prev, x = C.cardCalc(c), u = (q) => { const r = C.poCalc(c, q, x); return r.unit == null ? "필요한 값 없음" : W0(r.unit); };
+    p.edits.forEach((set, id) => { const po = p.list.find((y) => y.id === id), aft = { ...po }; Object.entries(set).forEach(([k, v]) => { aft[k] = v.to; });
+      if (["qty", "price", "cur", "fx", "logi", "once", "incSub"].some((k) => k in set)) p.ch.push({ n: "", where: po.name || "차수", f: "완제품 원가(계산)", b: u(po), a: u(aft), note: "계산" }); });
+    p.news.forEach((nw) => p.ch.push({ n: nw.n, where: nw.o.name, f: "완제품 원가(계산)", b: "", a: u(nw.o), note: "계산" }));
+    p.real = p.ch.filter((y) => !y.skip && y.note !== "계산").length;
+    const tg = p.tgt ? p.tgt.to : p.doc && p.doc.tgt;
+    p.rt = `발주 차수 ${p.list.filter((y) => !y.hidden).length}개${p.news.length ? ` + 새 ${p.news.length}` : ""}${tg !== "" && tg != null ? ` · 목표 이익률 ${tg}%` : ""}`; });
+  const list = [...plans.values()];
+  return { plans: list, warns, nLines: P.lines.length, changed: list.filter((p) => p.real), same: list.filter((p) => !p.real) };
+}
+const W0 = (v) => W(v, 0);
 // ── 고치기용 시트 읽기 → 카드별 고칠 것 (저장 전 · 미리 보기용) ──
 function edParse(aoa) {
   const hr = (aoa || []).slice(0, 10).findIndex((r) => (r || []).some((x) => hnorm(x) === "줄id") && (r || []).some((x) => hnorm(x) === "업체vid"));
@@ -2661,6 +2894,11 @@ function CardSheet({ id, ctx, onClose, onSaved }) {
   const [verBusy, setVerBusy] = useState(""), [vers, setVers] = useState(null);   // 이력 보관함 (2026-11-26)
   const [bunFor, setBunFor] = useState(null);   // 함께 들어온 묶음 창 { rid, vid, start } (2026-12-07 15)
   const [evOpen, setEvOpen] = useState("");   // 📎 근거 창 (줄|업체 · 2026-12-07 16)
+  // 발주 차수 (2026-12-07 송희님 17) — cost-names/_po-{카드} · 카드 [저장]과 따로 [차수 저장] · poB = 고치기 시작한 때 값(먼저 바뀐 칸은 안 덮음)
+  const poDoc = (card && seeNames && (S.po || {})[card.id]) || null, poKey = stable(poDoc);
+  const [poB, setPoB] = useState(() => poInit(poDoc)), [poD, setPoD] = useState(() => poInit(poDoc)), [poBusy, setPoBusy] = useState(false), [poWhy, setPoWhy] = useState(""), [poOpen, setPoOpen] = useState(() => new Set());
+  const poDirty = stable(poD) !== stable(poB), poRef = useRef(null); poRef.current = { poD, poB };
+  useEffect(() => { const f = poInit(poDoc), cur = poRef.current; if (stable(cur.poD) === stable(cur.poB)) { setPoD(f); setPoB(f); } }, [poKey]);
   const base = useRef(stable({ d: first.current, nm: namesInit(names, card ? allRows(card) : []) }));
   const namesKey = stable(names);
   useEffect(() => { if (!card) return; const fresh = namesInit(names, allRows(card));   /* 나라 줄 이름도 (2026-11-26) */   // 실제 이름은 늦게 올 수 있음 → 아직 안 고쳤으면 새 값
@@ -2670,7 +2908,7 @@ function CardSheet({ id, ctx, onClose, onSaved }) {
     setD0((cur) => (stable(cur) === stable(JSON.parse(base.current).d) ? fresh : cur)); base.current = stable({ d: fresh, nm: JSON.parse(base.current).nm }); }, [cardKey]);
   const dirty = stable({ d: d0, nm }) !== base.current;
   const domUnit = useMemo(() => (cc ? C.cardCalc(fromEdit(d0)).unit : 0), [d0, cc]);
-  const close = () => { if (isM && dirty && !confirm("저장하지 않은 내용이 있어요. 닫을까요?")) return; onClose(); };
+  const close = () => { if (isM && (dirty || poDirty) && !confirm(`저장하지 않은 내용이 있어요${poDirty && !dirty ? " (발주 차수)" : poDirty ? " (원가 계산 · 발주 차수)" : ""}. 닫을까요?`)) return; onClose(); };
   const ro = !isM;
   const live = useMemo(() => fromEdit(d), [d]), x = useMemo(() => C.cardCalc(live), [live]);
   const cmp = useMemo(() => C.vendorCompare(live), [live]), cheap = useMemo(() => C.cardCalc(C.cheapestCard(live)).unit, [live]);
@@ -2849,15 +3087,33 @@ function CardSheet({ id, ctx, onClose, onSaved }) {
       <input class="in why" placeholder="바꾼 이유 (선택 · 이력에 남아요)" value=${why} onInput=${(e) => setWhy(e.target.value)} aria-label="바꾼 이유" />
       <button type="button" class="tbtn primary" style=${{ height: 32, padding: "0 18px" }} disabled=${busy || (!dirty && !!card)} onClick=${save}>${busy ? "저장 중…" : card ? "저장" : "만들기"}</button>
     </div></div>` : "";
+  const savePo = async () => {
+    if (!card || !isM) return; const { edits, tgt } = poEdits(poB, poD);
+    if (!edits.length && !tgt) { setPoD(poB); setToast("바뀐 것이 없어요 (빈 새 차수는 빼요)"); return; }
+    setPoBusy(true);
+    try { const r = await poSave(user, card.id, edits, tgt, poWhy.trim()), f = poInit(r.doc); setPoD(f); setPoB(f); setPoWhy("");
+      setPoOpen((s0) => new Set([...s0].map((k) => (r.done.find((y) => y.tmp && y.tmp === k) || {}).id || k)));   // 새 차수 = 저장 뒤 id 가 바뀜 → 열린 칸 그대로
+      setToast(r.skip.length ? `차수 저장 · ${r.skip.length}곳은 다른 곳에서 먼저 바뀌어 그대로 둠 (${r.skip.map((k) => `${k.name || "차수"} ${k.keys.map((y) => C.PO_LB[y] || (y === "tgt" ? "목표 이익률" : y)).join("·")}`).join(" / ").slice(0, 120)})` : "발주 차수를 저장했어요 · 지금 원가 줄·가격정책표는 그대로");
+    } catch (e) { console.error("[발주 차수] 저장 실패", e); setToast("저장 못 했어요: " + (e.code || e.message)); }
+    setPoBusy(false);
+  };
+  const poBar = isM && card ? html`<div class="bar"><div class="in2">
+      <span class="st">${poDirty ? "● 차수 저장 안 됨" : "차수 저장됨"}</span>${dirty ? html`<span class="tag tmp" title="원가 계산 탭의 [저장]은 따로예요">원가 계산 저장 안 됨</span>` : ""}
+      <input class="in why" placeholder="바꾼 이유 (선택 · 차수 이력에 남아요)" value=${poWhy} onInput=${(e) => setPoWhy(e.target.value)} aria-label="차수 바꾼 이유" />
+      <button type="button" class="tbtn primary" style=${{ height: 32, padding: "0 18px" }} disabled=${poBusy || !poDirty} onClick=${savePo}>${poBusy ? "저장 중…" : "차수 저장"}</button>
+    </div></div>` : "";
+  const liveDom = useMemo(() => (cc ? fromEdit(d0) : live), [cc, d0, live]);   // 발주 차수 = 국내 카드 기준
+  const poN = poD.list.filter((p) => !p.hidden).length;
   const meta = html`<${ImgSlot} src=${d.img} orig=${d.imgOrig} onSet=${(v, o) => setD((x) => ({ ...x, img: v, imgOrig: o || "" }))} ro=${ro} size=${36} title="완제품 사진" /><span>${live.brand || "브랜드 —"} · ${live.round || "차수 —"} · ${C.methodName(live.method) || "생산 방식 미정"}${live.origin ? " · " + live.origin : ""}</span>${stTag2(cst)}${live.need ? html`<span class="tag need">분해 필요</span>` : ""}${C.qtyNeed(live) ? html`<span class="tag chk" title="생산 수량이 비어 개당 금액이 모두 0이에요">수량 필요 · 생산 수량을 넣으면 원가가 계산돼요</span>` : ""}${ro ? html`<span class="tag off">보기 전용</span>` : ""}${card && card.updatedAt ? html`<span>마지막 ${who(card.updatedBy)} ${whenTxt(card.updatedAt)}</span>` : ""}`;
   // 이 카드만 엑셀 (2026-12-07 송희님 14) — 저장된 값으로 · 같은 '고치기용' 양식 → 고쳐서 목록 [📥 엑셀 올리기]
   const oneXl = () => { const it = (ctx.items || []).find((i) => i.c.id === (card && card.id)); if (!it) { setToast("저장된 카드가 아직 없어요"); return; }
     exportXlsx(ctx, [it], { one: it.c }).then(() => setToast(isM && dirty ? "엑셀을 받았어요 · 저장 안 한 내용은 빠져 있어요" : "엑셀을 받았어요")).catch((e) => { console.error("[엑셀 받기] 실패", e); setToast("엑셀 못 받았어요: " + (e.message || e)); }); };
   const lead = card ? html`<button type="button" class="tbtn onexl" onClick=${oneXl} title="이 카드만 엑셀로 받기 — 흰 칸을 고쳐 목록의 [📥 엑셀 올리기]로 다시 올려요">📤 이 카드 엑셀</button>` : "";
-  return html`<${Frame} title=${title} meta=${meta} close=${close} rawClose=${onClose} bar=${bar} tab=${tab} setTab=${setTab} lead=${lead}
-      tabs=${[["cost", "원가 계산"], ["cmp", "업체 비교", multiN || null], ...(cc ? [["t3", "3팀 진행 상황", X ? (X.t3 || []).filter((t) => t.st !== "완료" && t.st !== "해당 없음").length || null : null]] : []), ["sched", cc ? "일정 (1팀)" : "일정", sx && sx.ready ? "상차 " + (+sx.ready.slice(5, 7)) + "/" + (+sx.ready.slice(8, 10)) : null], ["hist", "이력·뺀 것", binOpen.length || (card && card.history ? card.history.length : 0)]]}
+  return html`<${Frame} title=${title} meta=${meta} close=${close} rawClose=${onClose} bar=${tab === "po" ? poBar : bar} tab=${tab} setTab=${setTab} lead=${lead}
+      tabs=${[["cost", "원가 계산"], ["cmp", "업체 비교", multiN || null], ...(seeNames && card ? [["po", "발주 차수", poN || null]] : []), ...(cc ? [["t3", "3팀 진행 상황", X ? (X.t3 || []).filter((t) => t.st !== "완료" && t.st !== "해당 없음").length || null : null]] : []), ["sched", cc ? "일정 (1팀)" : "일정", sx && sx.ready ? "상차 " + (+sx.ready.slice(5, 7)) + "/" + (+sx.ready.slice(8, 10)) : null], ["hist", "이력·뺀 것", binOpen.length || (card && card.history ? card.history.length : 0)]]}
       right=${isM && card ? html`<button type="button" class="tbtn red" onClick=${del}>휴지통</button>` : ""}>
-    ${tab !== "hist" && html`<${CountryBar} d0=${d0} cc=${cc} setCc=${(v) => { setCc(v); if (!v && tab === "t3") setTab("cost"); }} setD0=${setD0} ro=${ro} domUnit=${domUnit} unit=${x.unit} sx=${sx} />`}
+    ${tab === "po" && card && seeNames && html`<${PoTab} ctx=${ctx} card=${card} live=${liveDom} D=${poD} setD=${setPoD} open=${poOpen} setOpen=${setPoOpen} ro=${ro} goCost=${() => { setCc(""); setTab("cost"); }} />`}
+    ${tab !== "hist" && tab !== "po" && html`<${CountryBar} d0=${d0} cc=${cc} setCc=${(v) => { setCc(v); if (!v && tab === "t3") setTab("cost"); }} setD0=${setD0} ro=${ro} domUnit=${domUnit} unit=${x.unit} sx=${sx} />`}
     ${tab === "t3" && X && html`<${T3Tab} X=${X} setX=${setX} ro=${ro} cc=${cc} />`}
     ${tab === "cost" && X && html`<${ExportSale} X=${X} setX=${setX} x=${x} live=${live} ro=${ro} cc=${cc} />`}
     ${tab === "cost" && html`<${React.Fragment}>
@@ -2865,6 +3121,8 @@ function CardSheet({ id, ctx, onClose, onSaved }) {
         if (C.qtyNeed(live)) return html`<div class="unitline qneed-line"><span class="ul-l">1개당 원가 (V-)${cc ? ` (${cc})` : ""}</span> <b class="ul-t qneed">수량 필요</b> <span>— 생산 수량을 넣으면 원가가 계산돼요 <span class="dim">(기본 정보 › 생산 수량 · 지금은 개당 금액이 모두 0)</span></span></div>`;   /* 2026-12-03 송희님 12-c */
         return html`<div class="unitline" title="개당 금액(적용 업체 · 부가세 별도) 합 — 상품원가 = 내용물·충전·OEM 단가·향료·공임·간접비 · 부자재 = 용기·캡·라벨·단상자·파우치·구성품·아웃박스 · 물류·1회 = 수입 물류·관세·입고 이동·1회 비용·기타"><span class="ul-l">1개당 원가 (V-)${cc ? ` (${cc})` : ""}</span> <b class="ul-t">${w0(x.unit)}</b> <span class="ul-eq">=</span> 상품 <b>${w0(k.p)}</b> <span class="ul-eq">+</span> 부자재 <b>${w0(k.s)}</b> <span class="ul-eq">+</span> 물류·1회 <b>${w0(k.l)}</b>${live.need ? html` <span class="tag need">분해 필요</span>` : ""}</div>`; })()}
       ${!X && html`<${ResultBar} ctx=${ctx} card=${card} d=${d} setD=${setD} live=${live} x=${x} prod=${prod} pt=${pt} ro=${ro} dirty=${dirty} cheap=${cheap} multiN=${multiN} goCmp=${() => setTab("cmp")} />`}
+      ${!X && seeNames && card && poN > 0 && (() => { const L = poD.list.filter((p) => !p.hidden), dn = L.filter((p) => p.st === "done"), lp = dn[dn.length - 1], r = lp ? C.poCalc(liveDom, lp) : null;   /* 발주 차수 한 줄 (2026-12-07 17) */
+        return html`<div class="pl-line" style=${{ background: "#fff" }}><span>발주 차수 <b>${L.length}개</b>${dn.length ? ` (확정 ${dn.length})` : ""}</span>${r && r.unit != null ? html`<i>·</i><span>최근 확정 ${lp.name} 완제품 원가 (V-) <b>${W(r.unit, 0)}</b>${r.diff != null ? html` <span class=${sgnCls(r.diff)}>${sgn(r.diff, 0)}</span>` : ""}</span>` : ""}<button type="button" class="lnk" onClick=${() => setTab("po")}>발주 차수 보기</button></div>`; })()}
       ${card && (card.nsamples || []).length > 0 && html`<div class="pl-line" style=${{ background: "#fff" }}><b>샘플 ${card.nsamples.length}건</b> <span class="dim">원가에 안 들어가요</span>${card.nsamples.map((sm, k) => html`<${React.Fragment} key=${k}><i>·</i><span>${sm.name} ${sm.price === "" || sm.price == null ? "" : fmt(sm.price, 4) + (sm.cur ? " " + sm.cur : "원")}${seeNames && sm.nsid && S.notion && (S.notion.suppliers || {})[sm.nsid] ? ` (${S.notion.suppliers[sm.nsid].name})` : ""}</span><//>`)}</div>`}
       ${seedRow >= 0 && hasNotion && html`<div class="pl-line" style=${{ background: "#fff" }}>구성요소가 들어왔어요. 처음 넣은 <b>'완제품 매입'(가격정책표 기존 값)</b> 줄이 같이 있으면 두 번 더해져요.${isM ? html` <button type="button" class="tbtn sm" onClick=${() => rmRow(seedRow)}>그 줄 빼기</button> (뺀 뒤 [저장])` : ""}</div>`}
       <div class="panel"><div class="ph">기본 정보<span class="rt">${!seeNames ? "업체는 가칭" : ""}</span></div><div class="pb">
@@ -3082,6 +3340,130 @@ function CsPanel({ cs, prodKey }) {
   return html`<div class="panel"><div class="ph">제조사 CS 이력<span class="rt">대외비 · 마스터·경영 열람만 · ${L.length}건</span></div><div class="pb">
     ${L.length ? html`<ul class="csl">${(all ? L : L.slice(0, 5)).map((x) => html`<li key=${x.id}><b>${x.date || ""}</b> · ${x.vendor || ""} · <span class=${"csk k" + (CS_KIND_I[x.kind] ?? 4)}>${x.kind || ""}</span>${x.lotLb ? html` · <span class="dim">${x.lotLb}</span>` : ""} — <span class="cst">${x.text || ""}</span>${(x.files || []).length ? html` <span class="dim">📎${x.files.length}</span>` : ""}${x.link && /^https?:\/\//i.test(x.link) ? html` <a href=${x.link} target="_blank" rel="noopener">링크</a>` : ""} <span class="dim">· ${String(x.by0 || x.by || "").split("@")[0]}</span></li>`)}</ul>${L.length > 5 && !all ? html`<button type="button" class="tbtn sm" onClick=${() => setAll(true)}>전부 보기 (${L.length})</button>` : ""}` : html`<div class="note">아직 없어요</div>`}
     <div class="note">적기·고치기·첨부 보기 = 가격·마진 대시보드 › 📦 제품 › 제조사 › CS 이력 (마스터)</div></div></div>`;
+}
+// ══ 발주 차수 (2026-12-07 송희님 17 "1.가") — 카드마다 1차·2차·3차… 발주(확정 = 실제 발주 · 예상 = 앞으로)별 원가·마진·마케팅비 여력 ══
+//  저장 = cost-names/_po-{카드} (대외비 · 마스터 고침 · 경영 열람 보기 · 부마스터·팀원 안 보임 · 새 규칙 없음) · 계산 = pcc-core poCalc·poMargin · 저장 = poMerge(고친 칸만 · 먼저 바뀐 칸은 안 덮음)
+//  지금 카드 원가 줄·완제품 원가·가격정책표 값은 안 바꿈 · 빼기 = 숨김(되살리기) · 고치면 전 값은 그 차수 이력(hist)
+const poS = (v) => (v === "" || v == null ? "" : String(v));
+const poForm = (p) => { const n = C.poNorm(p); return { id: p.id, name: n.name, st: n.st, date: n.date, qty: poS(n.qty), price: poS(n.price), cur: n.cur, fx: poS(n.fx), logi: poS(n.logi), once: poS(n.once), incSub: n.incSub, memo: n.memo, qr: n.qr, ev: n.ev, hidden: n.hidden, ...(p.isNew ? { isNew: true } : {}) }; };
+const poInit = (doc) => ({ list: C.poSort((doc && doc.list) || []).map(poForm), tgt: doc && doc.tgt !== "" && doc.tgt != null ? String(doc.tgt) : "" });
+const poBlank = (n) => !n.name && !n.date && !n.memo && !n.qr && !n.ev && C.PO_NUM.every((k) => n[k] === "");
+// 화면에서 고친 것 → 저장할 것 (칸마다 고치기 전 값 from · 새 차수 = 모든 칸)
+function poEdits(B, D) {
+  const bm = new Map(B.list.map((p) => [p.id, p])), edits = [];
+  D.list.forEach((p) => { const b = p.isNew ? null : bm.get(p.id), nd = C.poNorm(p), set = {};
+    if (!b) { if (poBlank(nd) || nd.hidden) return; C.PO_F.forEach((k) => { set[k] = { from: "", to: nd[k] }; }); edits.push({ id: null, set, tmp: p.id }); return; }
+    const nb = C.poNorm(b); C.PO_F.forEach((k) => { if (!C.poEq(nb[k], nd[k])) set[k] = { from: nb[k], to: nd[k] }; });
+    if (Object.keys(set).length) edits.push({ id: p.id, set }); });
+  const tB = C.num(B.tgt), tD = C.num(D.tgt);
+  return { edits, tgt: C.poEq(tB ?? "", tD ?? "") ? null : { from: tB ?? "", to: tD ?? "" } };
+}
+async function poSave(user, cardId, edits, tgt, why) {
+  const ref = namesCol().doc("_po-" + cardId), by = (user && user.email) || "", at = new Date().toISOString(); let out = null;
+  await db.runTransaction(async (tx) => { const sn = await tx.get(ref), cur = sn.exists ? sn.data() : {};
+    out = C.poMerge(cur, edits, tgt, { by, at, why });
+    if (out.changed) tx.set(ref, plain({ ...out.doc, card: cardId })); });
+  console.log(`[cost-names/_po-${cardId}] 발주 차수 저장 ${out.done.length}개${out.tgtCh ? " · 목표 이익률" : ""}${out.skip.length ? ` · 건너뜀 ${out.skip.length}` : ""}`);
+  return out;
+}
+const poSale = (c, chans) => { const s = (c && c.sale) || {}, ch = (chans || []).find((y) => y.uid === s.ch); return { price: s.price, fee: s.fee, logi: s.logi, vat: ch && typeof ch.vat === "string" ? ch.vat : "inc", chName: s.chName || "", has: C.num(s.price) > 0 }; };
+const PO_VAT = { ex: "V-", inc: "V+", zero: "영세율", "": "V?" };
+const poStTag = (st) => (st === "done" ? html`<span class="tag ok">확정</span>` : html`<span class="tag tmp">예상</span>`);
+const poValTxt = (k, v) => (k === "st" ? (v === "done" ? "확정" : "예상") : k === "incSub" ? (v === false ? "빼기" : "포함") : k === "hidden" ? (v ? "숨김" : "보임") : v === "" || v == null ? "(빈칸)" : C.PO_NUM.includes(k) ? fmt(v, 4) : String(v));
+// 상품원가 줄(적용 업체) 통화 — 새 차수 통화 기본값
+const poCurGuess = (c) => { const r = ((c && c.rows) || []).find((y) => !C.rowEmpty(y) && C.clsOf(y) === "p"); if (!r) return ""; const v = C.vendorsOf(r).find((y) => y.vid === C.selOf(r)); return (v && v.cur) || ""; };
+function PoTab({ ctx, card, live, D, setD, ro, goCost, open, setOpen }) {
+  const { S, seeNames } = ctx, chans = (S.ref && S.ref.channels) || [];
+  const x = useMemo(() => C.cardCalc(live), [live]), base = useMemo(() => C.classSums(live, x), [live, x]), qn = C.qtyNeed(live);
+  const sale = poSale(live, chans), tgtN = C.num(D.tgt);
+  const [showHid, setShowHid] = useState(false), [evFor, setEvFor] = useState(""), [histFor, setHistFor] = useState("");
+  const roots = C.evRoots(S.files), doc = (S.po || {})[card.id] || null, saved = new Map(((doc && doc.list) || []).map((p) => [p.id, p]));
+  const vis = D.list.filter((p) => !p.hidden), hid = D.list.filter((p) => p.hidden);
+  const up = (id, k, v) => setD((o) => ({ ...o, list: o.list.map((p) => (p.id === id ? { ...p, [k]: v } : p)) }));
+  const tog = (id) => setOpen((s0) => { const s1 = new Set(s0); if (s1.has(id)) s1.delete(id); else s1.add(id); return s1; });
+  const add = () => { const id = "n" + Date.now().toString(36), no = Math.max(0, ...D.list.map((p) => C.roundNo(p.name))) + 1, last = vis[vis.length - 1];
+    setD((o) => ({ ...o, list: [...o.list, { id, isNew: true, name: no + "차", st: "plan", date: "", qty: "", price: "", cur: last ? last.cur : poCurGuess(live), fx: "", logi: "", once: "", incSub: last ? last.incSub : true, memo: "", qr: "", ev: "", hidden: "" }] }));
+    setOpen((s0) => new Set([...s0, id])); setTimeout(() => { const el = document.getElementById("po-" + id); if (el) el.scrollIntoView({ block: "nearest", behavior: "smooth" }); }, 60); };
+  const hide = (p) => { if (p.isNew) { setD((o) => ({ ...o, list: o.list.filter((y) => y.id !== p.id) })); return; }
+    if (confirm(`'${p.name || "차수"}' 을(를) 숨길까요? ([차수 저장]해야 반영)\n· 지우지 않아요 — 아래 '숨긴 차수'에서 언제든 되살릴 수 있어요`)) up(p.id, "hidden", new Date().toISOString()); };
+  // 원가 줄 업체의 견적·발주 차수 글(15)·근거 경로(16) 가져오기
+  const nmDoc = (S.names || {})[card.id] || {}, evDoc = ((S.evp || {})[card.id] || {}).rows || {};
+  const srcs = useMemo(() => { const out = []; (live.rows || []).forEach((r) => { if (C.rowEmpty(r)) return; C.vendorsOf(r).forEach((v) => {
+      const qr = String((((nmDoc.vqr || {})[r.id] || {})[v.vid]) || "").trim(), f = C.pathList(((evDoc[r.id] || {})[v.vid] || {}).f);
+      if (!qr && !f.length) return; const vn = seeNames ? ((nmDoc.vsup || {})[r.id] || {})[v.vid] || v.alias || "" : v.alias || "";
+      out.push({ k: r.id + "|" + v.vid, lb: `${r.name || r.kind || "구성요소"} · ${v.vid}${vn ? " " + vn : ""}${v.vid === C.selOf(r) ? " ★" : ""}`, qr, f }); }); }); return out; }, [live, nmDoc, evDoc, seeNames]);
+  const pull = (p, k) => { const s0 = srcs.find((y) => y.k === k); if (!s0) return; if (s0.qr && !String(p.qr || "").trim()) up(p.id, "qr", s0.qr); else if (s0.qr && !String(p.qr).includes(s0.qr)) up(p.id, "qr", `${p.qr} · ${s0.qr}`);
+    if (s0.f.length) up(p.id, "ev", C.pathList([...C.pathList(p.ev), ...s0.f]).join(" | ")); };
+  const inp = (v, on, o = {}) => html`<input class=${"in" + (o.num ? " num" : "") + (ro ? " ro" : "")} value=${v ?? ""} disabled=${ro} onInput=${(e) => on(e.target.value)} type=${o.type || "text"} inputmode=${o.num ? "decimal" : undefined} placeholder=${ro ? "" : o.ph || ""} aria-label=${o.al || ""} />`;
+  const mg = (u) => (sale.has && u != null ? C.poMargin(sale, u, D.tgt) : null);
+  const wide = useWide(), nc = wide ? 3 : 2;   // 폰 = 차수·수량·원가·마진율·여력 5칸 (나머지는 아래 차수 칸에)
+  const mCells = (m, u) => { if (u == null) return html`<td class="num dim" colspan=${nc}>—</td>`; if (!sale.has) return html`<td class="num dim" colspan=${nc}>판매가 없음</td>`; if (!m) return html`<td class="num dim" colspan=${nc}>—</td>`; const neg = m.rate < 0;
+    return html`<td class=${"num" + (neg ? " red" : "")}><b>${pctTxt(m.rate)}</b></td>${wide ? html`<td class=${"num" + (neg ? " red" : "")}>${W(m.amt, 0)}</td>` : ""}<td class=${"num" + (m.room != null && m.room < 0 ? " red" : "")}>${m.room == null ? html`<span class="dim" title="목표 이익률을 넣으면 나와요">목표 필요</span>` : html`<b>${W(m.room, 0)}</b>${wide ? " " : html`<br />`}<span class="dim">${pctTxt(m.roomRate)}</span>`}</td>`; };
+  const base0 = qn ? null : x.unit, mb = mg(base0);
+  const calc = (p) => C.poCalc(live, p, x);
+  const needTxt = (r) => r.need.map((k) => C.PO_NEED[k] || k).join(" · ");
+  const ed = (p) => { const r = calc(p), m = mg(r.unit), on = open.has(p.id), sv = saved.get(p.id), hist = (sv && sv.hist) || [], evi = C.poEvid(p, roots), fxPh = p.cur ? (C.num((live.fx || {})[p.cur]) ? `카드 ${fmt((live.fx || {})[p.cur])}` : "환율 필요") : "원화면 빈칸";
+    return html`<div class=${"panel poed" + (p.hidden ? " pohid" : "")} key=${p.id} id=${"po-" + p.id}>
+      <div class="ph" onClick=${(e) => { if (e.target.closest("button,select,input,a")) return; tog(p.id); }}><span class="pocaret">${on ? "▾" : "▸"}</span><b>${p.name || "(이름 없음)"}</b>${poStTag(p.st)}${p.date ? html`<span class="dim">${dTxt(p.date)}</span>` : ""}${p.isNew ? html`<span class="tag ok">새 차수</span>` : ""}${p.hidden ? html`<span class="tag off">숨김</span>` : ""}
+        <span class="rt">완제품 원가 (V-) <b style=${{ color: "var(--ink)" }}>${r.unit == null ? needTxt(r) : W(r.unit, 0)}</b>${r.diff != null ? html` <span class=${sgnCls(r.diff)}>${sgn(r.diff, 0)}</span>` : ""}${m ? html` · 마진율 <b class=${m.rate < 0 ? "red" : ""}>${pctTxt(m.rate)}</b>` : ""}${m && m.room != null ? html` · 여력 <b class=${m.room < 0 ? "red" : ""}>${W(m.room, 0)}</b>` : ""}</span><span class="sp"></span>
+        ${evi.length ? html`<button type="button" class="tbtn sm" onClick=${() => setEvFor(p.id)} title="근거 경로 보기·복사">📎 근거 ${evi.length}</button>` : ""}
+        ${!ro && (p.hidden ? html`<button type="button" class="tbtn sm" onClick=${() => up(p.id, "hidden", "")}>되살리기</button>` : html`<button type="button" class="tbtn sm" onClick=${() => hide(p)}>${p.isNew ? "빼기" : "숨기기"}</button>`)}</div>
+      ${on && html`<div class="pb">
+        <div class="fg">
+          <div class="fld"><label>차수 이름</label>${inp(p.name, (v) => up(p.id, "name", v), { ph: "예: 2차", al: "차수 이름" })}</div>
+          <div class="fld"><label>상태</label><select class=${"in" + (ro ? " ro" : "")} disabled=${ro} value=${p.st} onChange=${(e) => up(p.id, "st", e.target.value)} aria-label="상태">${C.PO_ST.map(([a, b]) => html`<option key=${a} value=${a}>${b}${a === "done" ? " (실제 발주)" : " (앞으로)"}</option>`)}</select></div>
+          <div class="fld"><label>발주일</label>${inp(p.date, (v) => up(p.id, "date", v), { type: ro ? "text" : "date", al: "발주일" })}</div>
+          <div class="fld"><label>발주수량 (개 · MOQ)</label>${inp(p.qty, (v) => up(p.id, "qty", v), { num: true, ph: "예: 3000", al: "발주수량" })}</div>
+          <div class="fld"><label>매입단가 (V- · 통화대로)</label>${inp(p.price, (v) => up(p.id, "price", v), { num: true, ph: "예: 1.45", al: "매입단가" })}</div>
+          <div class="fld"><label>통화</label><select class=${"in" + (ro ? " ro" : "")} disabled=${ro} value=${p.cur} onChange=${(e) => up(p.id, "cur", e.target.value)} aria-label="통화">${C.CURS.map(([a, b]) => html`<option key=${a} value=${a}>${b}</option>`)}</select></div>
+          <div class="fld"><label>환율 (원)</label>${p.cur ? inp(p.fx, (v) => up(p.id, "fx", v), { num: true, ph: fxPh, al: "환율" }) : html`<div class="calc dim">원화 (1)</div>`}</div>
+          <div class="fld"><label>개당 물류비 (원 · V-)</label>${inp(p.logi, (v) => up(p.id, "logi", v), { num: true, ph: "운송·통관 등", al: "개당 물류비" })}</div>
+          <div class="fld"><label>1회 비용 총액 (원 · V-)</label>${inp(p.once, (v) => up(p.id, "once", v), { num: true, ph: "금형·인증·시험비 등", al: "1회 비용 총액" })}<div class="hint">개당 = ${r.once ? (r.oncePer == null ? "발주수량 필요" : W(r.oncePer, 2)) : "0원"}</div></div>
+          <div class="fld w3"><label>부자재</label><label class="pock"><input type="checkbox" checked=${p.incSub !== false} disabled=${ro} onChange=${(e) => up(p.id, "incSub", e.target.checked)} /> 지금 카드 부자재 포함 <span class="dim">(부자재원가 ${qn ? (r.subFrom === "po-qty" ? W(r.sub, 0) + " · 발주수량 기준" : "수량 필요") : W(base.s, 0)} · 매입단가에 부자재까지 들어 있으면 끄기)</span></label></div>
+          <div class="fld w6"><label>메모</label>${inp(p.memo, (v) => up(p.id, "memo", v), { ph: "예: 2차부터 단가 인하 · 선적 1회", al: "메모" })}</div>
+          <div class="fld w3"><label>견적·발주 차수 글 (근거)</label>${inp(p.qr, (v) => up(p.id, "qr", v), { ph: "예: ○○공장 2차 발주 2025-11-03 #…", al: "견적 발주 차수 글" })}</div>
+          <div class="fld w3"><label>근거 경로 <span class="dim">(기준 폴더 기준 · 여러 개는 | 로)</span></label>${inp(p.ev, (v) => up(p.id, "ev", v), { ph: "예: 품목폴더/2차 발주서.pdf", al: "근거 경로" })}
+            ${!ro && srcs.length > 0 && html`<select class="in" style=${{ marginTop: 4 }} value="" onChange=${(e) => { pull(p, e.target.value); e.target.value = ""; }} aria-label="원가 줄 업체 근거 가져오기"><option value="">↳ 원가 줄 업체 근거 가져오기…</option>${srcs.map((s0) => html`<option key=${s0.k} value=${s0.k}>${s0.lb}${s0.qr ? " · " + s0.qr.slice(0, 30) : ""}${s0.f.length ? ` · 경로 ${s0.f.length}` : ""}</option>`)}</select>`}</div>
+        </div>
+        <div class="poeq">${r.unit == null ? html`<span class="tag chk">${needTxt(r)}</span> <span class="dim">— 채우면 완제품 원가가 나와요</span>` : html`
+          완제품 원가 (V-) = 매입 <b>${W(r.buy, 0)}</b>${p.cur ? html` <span class="dim">(${fmt(C.num(p.price), 4)} ${p.cur} × ${fmt(r.fx)}${r.fxSrc === "card" ? " 카드 환율" : ""})</span>` : ""} + 부자재 <b>${W(r.sub, 0)}</b> + 물류 <b>${W(r.logi, 0)}</b> + 1회 <b>${W(r.oncePer, 0)}</b> = <b class="big">${W(r.unit, 0)}</b>
+          ${r.diff != null ? html` <span class=${sgnCls(r.diff)}>지금 기준 대비 ${sgn(r.diff, 0)}</span>` : ""}`}
+          ${m && html`<div style=${{ marginTop: 4 }}>마진율 <b class=${m.rate < 0 ? "red" : ""}>${pctTxt(m.rate)}</b> · 마진액 (V-) <b class=${m.rate < 0 ? "red" : ""}>${W(m.amt, 0)}</b>${m.room != null ? html` · 마케팅비 여력 (V-) <b class=${m.room < 0 ? "red" : ""}>${W(m.room, 0)}</b> <span class="dim">(판매가(V-)의 ${pctTxt(m.roomRate)})</span>` : html` · <span class="dim">목표 이익률을 넣으면 마케팅비 여력이 나와요</span>`}</div>`}</div>
+        ${hist.length > 0 && html`<div style=${{ marginTop: 8 }}><button type="button" class="lnk" onClick=${() => setHistFor(histFor === p.id ? "" : p.id)}>변경 이력 ${hist.length} ${histFor === p.id ? "접기" : "보기"}</button>
+          ${histFor === p.id && html`<div class="gridwrap" style=${{ marginTop: 4 }}><table class="grid hist" style=${{ minWidth: 520 }}><thead><tr><th>언제</th><th>누가</th><th>바뀐 칸 (전 값 → 그 뒤 값)</th><th>이유</th></tr></thead><tbody>
+            ${hist.slice().reverse().map((h, k) => { const later = hist.slice(hist.length - k).map((y) => y.from), nowV = C.poNorm(sv);
+              return html`<tr key=${k}><td class="nw">${whenTxt(h.at)}</td><td class="nw">${who(h.by)}</td><td>${Object.entries(h.from || {}).map(([f, v]) => { const nx = later.find((y) => f in y); return html`<div key=${f}>${C.PO_LB[f] || f}: ${poValTxt(f, v)} → <b>${poValTxt(f, nx ? nx[f] : nowV[f])}</b></div>`; })}</td><td class="dim">${h.why || ""}</td></tr>`; })}</tbody></table></div>`}</div>`}
+        ${sv && sv.at0 ? html`<div class="sub" style=${{ marginTop: 6 }}>만든 때 ${whenTxt(sv.at0)} ${who(sv.by0)}${sv.at && sv.at !== sv.at0 ? ` · 마지막 고침 ${whenTxt(sv.at)} ${who(sv.by)}` : ""}</div>` : ""}
+      </div>`}
+      ${evFor === p.id && html`<${EvidModal} title=${`${p.name || "차수"} · 발주 근거`} items=${evi} onCopy=${(t) => copyTxt(t).then(() => ctx.setToast("경로를 복사했어요 · 파일 탐색기 주소창에 붙여 넣어요")).catch(() => ctx.setToast("복사 못 했어요 — 경로를 길게 눌러 복사해 주세요"))} onClose=${() => setEvFor("")} />`}
+    </div>`; };
+  return html`<${React.Fragment}>
+    <div class="panel"><div class="ph">발주 차수별 원가 · 마진<span class="rt">대외비 · 마스터·경영 열람만 · 지금 카드 원가 줄·완제품 원가·가격정책표 값은 안 바뀌어요</span></div><div class="pb">
+      <div class="mline" style=${{ alignItems: "flex-end" }}>
+        <div style=${{ flex: "1 1 260px", fontSize: 12.5, lineHeight: 1.6 }}>${sale.has ? html`판매 기준 = 원가 계산 탭 판매가 <b>${W(C.num(sale.price), 0)}</b> <span class="tag">${PO_VAT[sale.vat] || "V?"}</span> · ${sale.chName || "직접 입력"} · 수수료 <b>${pctTxt(C.num(sale.fee) || 0)}</b> · 배송비(개당) <b>${W(C.num(sale.logi) || 0, 0)}</b> <button type="button" class="lnk" onClick=${goCost}>바꾸기</button>`
+          : html`<span class="dim">판매가가 아직 없어요 — 원가 계산 탭 '판매가를 넣으면 마진'에 넣으면 차수마다 마진·마케팅비 여력이 나와요</span> <button type="button" class="lnk" onClick=${goCost}>원가 계산 탭으로</button>`}</div>
+        <div class="fld" style=${{ width: 150 }}><label>목표 이익률 (%)</label>${inp(D.tgt, (v) => setD((o) => ({ ...o, tgt: v })), { num: true, ph: "예: 15", al: "목표 이익률" })}</div>
+      </div>
+      <p class="foot" style=${{ margin: "8px 0 0" }}>· 완제품 원가 (V-) = 매입단가 × 환율 + 부자재(지금 카드 · 체크하면) + 개당 물류비 + 1회 비용 총액 ÷ 발주수량 — 지금 카드의 상품원가·물류·1회 자리에 그 차수 값을 끼워 봐요
+        <br />· 마케팅비 여력 = 부가세 뺀 판매가 − 원가 − 수수료 − 배송비 − 목표 이익(부가세 뺀 판매가 × 목표 이익률) · 목표 이익률이 빈칸이면 안 내요</p>
+    </div></div>
+    <div class="panel"><div class="ph">한눈에 비교 <span class="rt">줄을 누르면 그 차수 칸이 열려요</span><span class="sp"></span>${!ro && html`<button type="button" class="tbtn sm primary" onClick=${add}>＋ 차수 추가</button>`}</div><div class="pb flush"><div class="gridwrap"><table class=${"grid potbl" + (wide ? "" : " ponar")} style=${{ minWidth: wide ? 1060 : 0 }}>
+      ${wide ? html`<thead><tr><th>차수</th><th>상태</th><th>발주일</th><th class="num">발주수량</th><th class="num">매입 (V-)</th><th class="num">부자재 (V-)</th><th class="num">물류 (개당 · V-)</th><th class="num">1회 (개당 · V-)</th><th class="num">완제품 원가 (V-)</th><th class="num">지금 대비</th><th class="num">마진율</th><th class="num">마진액 (V-)</th><th class="num">마케팅비 여력 (V-)</th></tr></thead>`
+        : html`<thead><tr><th>차수</th><th class="num">수량</th><th class="num">완제품 원가 (V-)</th><th class="num">마진율</th><th class="num">여력 (V-)</th></tr></thead>`}
+      <tbody>${wide ? html`<tr class="pocur"><td class="nw"><b>지금 기준</b><div class="sub">카드 원가 줄</div></td><td class="dim">—</td><td class="dim">—</td><td class="num">${qn ? "수량 필요" : won(x.qty)}</td><td class="num" title="상품원가">${W(base.p, 0)}</td><td class="num">${W(base.s, 0)}</td><td class="num" colspan="2" title="물류·통관·1회 합">물류·1회 ${W(base.l, 0)}</td><td class="num"><b>${qn ? "수량 필요" : W(x.unit, 0)}</b></td><td class="num dim">—</td>${mCells(mb, base0)}</tr>`
+        : html`<tr class="pocur"><td><b>지금 기준</b><div class="sub">카드 원가 줄</div></td><td class="num">${qn ? "—" : won(x.qty)}</td><td class="num"><b>${qn ? "수량 필요" : W(x.unit, 0)}</b></td>${mCells(mb, base0)}</tr>`}
+        ${vis.map((p) => { const r = calc(p), m = mg(r.unit); return html`<tr key=${p.id} class="go" onClick=${() => { setOpen((s0) => new Set([...s0, p.id])); setTimeout(() => { const el = document.getElementById("po-" + p.id); if (el) el.scrollIntoView({ block: "nearest", behavior: "smooth" }); }, 40); }}>
+          ${!wide ? html`<td><b>${p.name || "(이름 없음)"}</b> ${poStTag(p.st)}${p.date ? html`<div class="sub">${dTxt(p.date)}</div>` : ""}</td><td class="num">${C.num(p.qty) != null ? won(C.num(p.qty)) : "—"}</td><td class="num">${r.unit == null ? html`<span class="tag chk">${needTxt(r)}</span>` : html`<b>${W(r.unit, 0)}</b>`}${r.diff != null ? html`<div class=${"sub " + sgnCls(r.diff)}>${sgn(r.diff, 0)}</div>` : ""}</td>${mCells(m, r.unit)}` : html`
+          <td class="nw"><b>${p.name || "(이름 없음)"}</b>${p.isNew ? html` <span class="tag ok">새</span>` : ""}</td><td>${poStTag(p.st)}</td><td class="nw">${p.date ? dTxt(p.date) : html`<span class="dim">—</span>`}</td><td class="num">${C.num(p.qty) != null ? won(C.num(p.qty)) : html`<span class="dim">—</span>`}</td>
+          <td class="num">${r.buy == null ? html`<span class="dim">—</span>` : W(r.buy, 0)}</td><td class="num">${p.incSub === false ? html`<span class="dim">빼기</span>` : W(r.sub, 0)}</td><td class="num">${W(r.logi, 0)}</td><td class="num">${r.oncePer == null ? html`<span class="dim">수량 필요</span>` : W(r.oncePer, 0)}</td>
+          <td class="num">${r.unit == null ? html`<span class="tag chk">${needTxt(r)}</span>` : html`<b>${W(r.unit, 0)}</b>`}</td><td class=${"num " + sgnCls(r.diff)}>${r.diff == null ? "—" : sgn(r.diff, 0)}</td>${mCells(m, r.unit)}`}</tr>`; })}
+        ${!vis.length ? html`<tr><td colspan=${wide ? 13 : 5} class="dim" style=${{ padding: 12 }}>아직 발주 차수가 없어요.${!ro ? " [＋ 차수 추가]로 1차·2차·3차… 를 넣어요 (엑셀 '발주 차수' 시트로 한꺼번에도)" : ""}</td></tr>` : ""}
+      </tbody></table></div></div></div>
+    ${vis.map(ed)}
+    ${hid.length > 0 && html`<div class="pl-line" style=${{ background: "#fff" }}><span>숨긴 차수 <b>${hid.length}</b></span><span class="dim">지우지 않고 남아요${!ro ? " · [되살리기] 뒤 [차수 저장]" : ""}</span><button type="button" class="lnk" onClick=${() => setShowHid(!showHid)}>${showHid ? "접기" : "보기"}</button></div>`}
+    ${showHid && hid.map(ed)}
+    ${doc && (doc.tgtHist || []).length > 0 && html`<p class="foot">· 목표 이익률 바뀐 기록: ${(doc.tgtHist || []).slice(-3).reverse().map((h) => `${whenTxt(h.at)} ${who(h.by)} ${h.from === "" ? "빈칸" : h.from + "%"} → ${h.to === "" ? "빈칸" : h.to + "%"}`).join(" · ")}</p>`}
+  <//>`;
 }
 function ResultBar({ ctx, card, d, setD, live, x, prod, pt, ro, dirty, cheap, multiN, goCmp }) {
   const chans = (ctx.S.ref && ctx.S.ref.channels) || [];
@@ -3352,6 +3734,7 @@ async function readLinesFile(f) {
   let last = { ops: [], err: "줄 목록 시트를 못 찾았어요" };
   for (const n of wb.SheetNames) { const aoa = X.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: true, defval: "" });
     if (edParse(aoa)) { last = { ops: [], err: "분해원가에서 받은 '고치기용' 엑셀이에요 — 목록의 [📥 엑셀 올리기]로 올려 주세요" }; continue; }   // 2026-12-07 · 칸 이름이 비슷해 잘못 읽지 않게
+    if (poxParse(aoa)) { last = { ops: [], err: "'발주 차수' 엑셀이에요 — 목록의 [📥 엑셀 올리기]로 올려 주세요" }; continue; }   // 2026-12-07 17
     const r = sheetOps(aoa); if (!r.err) return r; last = r; }
   return last;
 }
@@ -3932,12 +4315,12 @@ function SeedSheet({ ctx, onClose }) {
 }
 
 // ── 고치기용 미리 보기: 카드마다 바뀐 칸 '전 → 후' + 완제품 원가 전 → 후 ──
-function EdPreview({ ed, busy, done, on, tog, save }) {
+function EdPreview({ ed, busy, done, on, tog, save, label, foot }) {
   const nCh = ed.changed.reduce((a, p) => a + p.real, 0), [allW, setAllW] = useState(false);
   const cell = (v) => (v === "" ? html`<span class="dim">(빈칸)</span>` : v);
   const unitTxt = (v) => (v == null ? "수량 필요" : W(v));
   return html`<${React.Fragment}>
-    <div class="pl-line"><span>바뀐 카드 <b class="big">${ed.changed.length}장</b></span><i>·</i><span>바뀐 칸 <b>${nCh}</b></span><i>·</i><span class="dim">그대로 ${ed.same.length}장 · 읽은 행 ${ed.nLines}${ed.warns.length ? ` · 건너뜀 ${ed.warns.length}` : ""}</span><span style=${{ flex: 1 }}></span>
+    <div class="pl-line">${label ? html`<b>${label}</b><i>·</i>` : ""}<span>바뀐 카드 <b class="big">${ed.changed.length}장</b></span><i>·</i><span>바뀐 칸 <b>${nCh}</b></span><i>·</i><span class="dim">그대로 ${ed.same.length}장 · 읽은 행 ${ed.nLines}${ed.warns.length ? ` · 건너뜀 ${ed.warns.length}` : ""}</span><span style=${{ flex: 1 }}></span>
       ${ed.changed.length > 0 && html`<button type="button" class="tbtn primary" disabled=${busy || !on} onClick=${save}>${busy ? `반영 중… ${done}/${on}` : `${on}장 반영`}</button>`}</div>
     ${!ed.changed.length && html`<div class="empty">바뀐 칸이 없어요${ed.same.length ? ` (카드 ${ed.same.length}장 그대로)` : ""} — 저장할 것이 없어요.</div>`}
     ${ed.warns.length > 0 && html`<div class="warn" style=${{ margin: "0 18px 8px", borderRadius: 6 }}><b>건너뛴 행·칸 ${ed.warns.length}개</b> — 아래만 빼고 반영돼요
@@ -3946,13 +4329,13 @@ function EdPreview({ ed, busy, done, on, tog, save }) {
     ${ed.changed.map((p) => { const c = p.prev, d = p.d, du = p.unit0 != null && p.unit1 != null ? p.unit1 - p.unit0 : null;
       return html`<div class="panel" key=${p.id}><div class="ph edph"><label class="edck"><input type="checkbox" checked=${p.on} onChange=${() => tog(p.id)} aria-label="반영할지" />
           <b>${d.brand || c.brand || "브랜드 —"} · ${d.item || c.item} ${d.spec || ""}</b><span class="dim"> · ${d.round || c.round || "차수 —"}</span></label>
-        <span class="rt">완제품 원가 (V-) ${unitTxt(p.unit0)} → <b>${unitTxt(p.unit1)}</b>${du != null ? html` <span class=${sgnCls(du)}>${sgn(du)}</span>` : ""}</span></div>
+        <span class="rt">${p.rt != null ? p.rt : html`완제품 원가 (V-) ${unitTxt(p.unit0)} → <b>${unitTxt(p.unit1)}</b>${du != null ? html` <span class=${sgnCls(du)}>${sgn(du)}</span>` : ""}`}</span></div>
         ${p.stale && html`<div class="note" style=${{ padding: "6px 18px 0", color: "var(--gd)" }}>받은 뒤 이 카드가 다른 곳에서 바뀌었어요 — 엑셀에서 고친 칸만 반영돼요(나머지는 지금 값 그대로)</div>`}
         <div class="pb flush"><div class="gridwrap"><table class="grid edtbl" style=${{ minWidth: 560 }}><thead><tr><th class="num">행</th><th>어디</th><th>칸</th><th>전</th><th>후</th><th>비고</th></tr></thead>
         <tbody>${p.ch.map((x, k) => html`<tr key=${k} class=${x.skip ? "edskip" : x.kind === "new" ? "ednew" : x.kind === "del" ? "eddel" : ""}><td class="num dim edn">${x.n}</td><td class="edw">${x.where}</td><td class="nw edf">${x.f}</td><td class="edb">${cell(x.b)}</td><td class="eda"><b>${cell(x.a)}</b></td>
           <td class=${"edr" + (x.skip || x.cf || x.note || x.kind ? " has" : "")} style=${{ fontSize: 11.5, color: "var(--ink2)" }}>${x.skip ? html`<span class="tag">안 바꿈</span> ${x.skip}` : x.cf ? html`<span class="tag chk">받은 뒤 바뀜</span> 지금 값 → 엑셀 값` : x.note || (x.kind === "new" ? html`<span class="tag ok">추가</span>` : x.kind === "del" ? html`<span class="tag tmp">빼기</span>` : "")}</td></tr>`)}</tbody></table></div></div></div>`; })}
-    <p class="foot">· 바뀐 칸만 저장돼요(이력에 '엑셀 올리기(고치기용)' · 바뀌기 전 카드는 이력 보관함 → [이 변경 전으로] 되돌리기) · 뺀 줄·업체는 '이력·뺀 것' 탭에서 [되살리기]
-      <br />· 엑셀에서 행을 지운 것은 빼지 않아요 — 빼려면 '빼기' 칸에 O · 회색 칸(계산·열쇠)·노션 견적 칸은 바꾸지 않아요 · 새 품목(카드)은 화면 [＋ 새 품목]으로</p>
+    ${foot ? html`<p class="foot">${foot}</p>` : html`<p class="foot">· 바뀐 칸만 저장돼요(이력에 '엑셀 올리기(고치기용)' · 바뀌기 전 카드는 이력 보관함 → [이 변경 전으로] 되돌리기) · 뺀 줄·업체는 '이력·뺀 것' 탭에서 [되살리기]
+      <br />· 엑셀에서 행을 지운 것은 빼지 않아요 — 빼려면 '빼기' 칸에 O · 회색 칸(계산·열쇠)·노션 견적 칸은 바꾸지 않아요 · 새 품목(카드)은 화면 [＋ 새 품목]으로</p>`}
   <//>`;
 }
 // ── 엑셀 올리기 (v7 · 품목별 시트 1장) ──
@@ -3961,17 +4344,24 @@ function ImportSheet({ ctx, onClose }) {
   const [st, setSt] = useState({ file: "", items: [], busy: false, err: "", done: 0 });
   const keyOf = (c) => [nz(C.normBrand(c.brand)), nz(c.item), nz(c.spec), C.roundNo(c.round)].join("|");
   const read = async (f) => {
-    if (!f) return; setSt((s) => ({ ...s, busy: true, err: "", items: [], ed: null }));
+    if (!f) return; setSt((s) => ({ ...s, busy: true, err: "", items: [], ed: null, po: null, edSaved: false, poSaved: false }));
     try {
       const X = await loadXLSX(), wb = X.read(await f.arrayBuffer(), { type: "array" });
       // ① 분해원가에서 받은 엑셀('고치기용' 시트 · 2026-12-07 송희님 14) → 바뀐 칸만
+      //    + '발주 차수' 시트(2026-12-07 송희님 17 · 분해원가 받은 엑셀 · 상품 마스터 엑셀 '⑨ 발주 차수' 도) → 바뀐 칸만
+      let ed = null, po = null, err = ""; const shs = [];
       for (const name of [...wb.SheetNames].sort((a, b) => (b === "고치기용") - (a === "고치기용"))) {
-        const P = edParse(X.utils.sheet_to_json(wb.Sheets[name], { header: 1, raw: true, defval: "" })); if (!P) continue;
-        if (P.miss.length) { setSt({ file: f.name, items: [], busy: false, err: `'${name}' 시트에 꼭 있어야 하는 칸이 없어요: ${P.miss.join(" · ")} — 받은 파일의 칸 이름을 그대로 두세요`, done: 0 }); return; }
-        const ed = edPlan(S, P); ed.changed.forEach((p) => { p.on = true; });
-        console.log(`[엑셀 올리기·고치기용] ${f.name} › ${name} · 행 ${ed.nLines} · 바뀐 카드 ${ed.changed.length} · 그대로 ${ed.same.length} · 건너뜀 ${ed.warns.length}`);
-        setSt({ file: f.name, sheet: name, items: [], ed, busy: false, err: "", done: 0 }); return;
+        const aoa = X.utils.sheet_to_json(wb.Sheets[name], { header: 1, raw: true, defval: "" });
+        const P = !ed ? edParse(aoa) : null;
+        if (P) { if (P.miss.length) { err = `'${name}' 시트에 꼭 있어야 하는 칸이 없어요: ${P.miss.join(" · ")} — 받은 파일의 칸 이름을 그대로 두세요`; continue; }
+          ed = edPlan(S, P); ed.changed.forEach((p) => { p.on = true; }); shs.push(name);
+          console.log(`[엑셀 올리기·고치기용] ${f.name} › ${name} · 행 ${ed.nLines} · 바뀐 카드 ${ed.changed.length} · 그대로 ${ed.same.length} · 건너뜀 ${ed.warns.length}`); continue; }
+        const P2 = !po ? poxParse(aoa) : null;
+        if (P2) { if (P2.miss.length) { err = err || `'${name}' 시트에 꼭 있어야 하는 칸이 없어요: ${P2.miss.join(" · ")} — 받은 파일의 칸 이름을 그대로 두세요`; continue; }
+          po = poxPlan(S, P2); po.changed.forEach((p) => { p.on = true; }); shs.push(name);
+          console.log(`[엑셀 올리기·발주 차수] ${f.name} › ${name} · 행 ${po.nLines} · 바뀐 카드 ${po.changed.length} · 그대로 ${po.same.length} · 건너뜀 ${po.warns.length}`); }
       }
+      if (ed || po || err) { setSt({ file: f.name, sheet: shs.join(" · "), items: [], ed, po, busy: false, err, done: 0 }); return; }
       // ② 표준 원가계산기 v7 (품목별 시트 1장 = 카드 1장)
       const cards = (S.cards || []).filter((c) => !c.deleted), items = [];
       wb.SheetNames.forEach((name) => {
@@ -4026,19 +4416,44 @@ function ImportSheet({ ctx, onClose }) {
         n++; setSt((s) => ({ ...s, done: n }));
       }
       console.log(`[엑셀 올리기·고치기용] 반영 ${saved}장 · 미리 보기 뒤 바뀌어 건너뜀 ${stale.length}장`);
-      setToast(`엑셀 반영 · 카드 ${saved}장 저장 · 이력에 남았어요${stale.length ? ` · ${stale.length}장은 미리 보기 뒤 바뀌어 건너뜀(다시 올려 주세요)` : ""}`); onClose();
+      setToast(`엑셀 반영 · 카드 ${saved}장 저장 · 이력에 남았어요${stale.length ? ` · ${stale.length}장은 미리 보기 뒤 바뀌어 건너뜀(다시 올려 주세요)` : ""}`);
+      if (st.po && st.po.changed.some((p) => p.on)) setSt((s) => ({ ...s, busy: false, ed: null, edSaved: true })); else onClose();   // 발주 차수도 남았으면 창 그대로
     } catch (e) { console.error("[엑셀 올리기·고치기용] 저장 실패", e); setSt((s) => ({ ...s, busy: false, err: `${saved}장 저장 뒤 멈췄어요: ${e.code || e.message}` })); }
   };
   const togEd = (id) => setSt((s) => ({ ...s, ed: { ...s.ed, changed: s.ed.changed.map((p) => (p.id === id ? { ...p, on: !p.on } : p)) } }));
+  // 발주 차수 반영 (2026-12-07 17) — 카드마다 poSave(트랜잭션 · 칸마다 미리 보기 때 값이 그대로일 때만) · 이력 = 차수마다 전 값
+  const savePox = async () => {
+    const todo = st.po.changed.filter((p) => p.on); if (!todo.length) return;
+    setSt((s) => ({ ...s, busyPo: true, donePo: 0 }));
+    let n = 0, saved = 0; const skipped = [];
+    try {
+      for (const p of todo) {
+        const edits = [...[...p.edits].map(([id, set]) => ({ id, set })), ...p.news.map((nw) => ({ id: null, set: Object.fromEntries(C.PO_F.map((k) => [k, { from: "", to: k in nw.o ? nw.o[k] : k === "incSub" ? true : k === "st" ? "plan" : "" }])) }))];
+        const r = await poSave(user, p.id, edits, p.tgt, `엑셀 올리기(발주 차수) · ${st.file}`);
+        if (r.changed) saved++; r.skip.forEach((k) => skipped.push(`${p.prev.item} ${k.name || ""} ${k.keys.map((y) => C.PO_LB[y] || (y === "tgt" ? "목표 이익률" : y)).join("·")}`));
+        n++; setSt((s) => ({ ...s, donePo: n }));
+      }
+      console.log(`[엑셀 올리기·발주 차수] 반영 ${saved}장 · 건너뛴 칸 ${skipped.length}`, skipped.slice(0, 10));
+      setToast(`발주 차수 반영 · 카드 ${saved}장${skipped.length ? ` · ${skipped.length}곳은 미리 보기 뒤 다른 곳에서 바뀌어 그대로 (${skipped.slice(0, 3).join(" / ")})` : ""}`);
+      if (st.ed && st.ed.changed.some((p) => p.on) && !st.edSaved) setSt((s) => ({ ...s, busyPo: false, po: null, poSaved: true })); else onClose();
+    } catch (e) { console.error("[엑셀 올리기·발주 차수] 저장 실패", e); setSt((s) => ({ ...s, busyPo: false, err: `발주 차수 ${saved}장 저장 뒤 멈췄어요: ${e.code || e.message}` })); }
+  };
+  const togPo = (id) => setSt((s) => ({ ...s, po: { ...s.po, changed: s.po.changed.map((p) => (p.id === id ? { ...p, on: !p.on } : p)) } }));
+  const poOn = st.po ? st.po.changed.filter((p) => p.on).length : 0;
   const ed = st.ed, edOn = ed ? ed.changed.filter((p) => p.on).length : 0;
-  return html`<${Frame} title="📥 엑셀 올리기" close=${onClose} meta=${html`<span>① 분해원가에서 받은 엑셀('고치기용' 시트) → 바뀐 칸만 · ② 표준 원가계산기 v7 → 품목별 시트 1장 = 카드 1장</span>`}>
+  return html`<${Frame} title="📥 엑셀 올리기" close=${onClose} meta=${html`<span>① 분해원가에서 받은 엑셀('고치기용'·'발주 차수' 시트) → 바뀐 칸만 · ② 표준 원가계산기 v7 → 품목별 시트 1장 = 카드 1장</span>`}>
     <div class="panel"><div class="pb"><label class="dropz">
       <input type="file" accept=".xlsx,.xlsm,.xls" style=${{ display: "none" }} onChange=${(e) => read(e.target.files && e.target.files[0])} />
       <b style=${{ color: "var(--gd)" }}>엑셀 파일 고르기</b><div class="note">${st.file ? `고른 파일: ${st.file}${st.sheet ? ` › '${st.sheet}' 시트` : ""}` : html`분해원가 [📤 엑셀 받기]·[📤 이 카드 엑셀]로 받아 고친 파일 · 또는 표준 원가계산기 v7`}</div></label>
       ${st.busy && !st.items.length && html`<div class="ld">읽는 중…</div>`}
       ${st.err && html`<div class="err" style=${{ borderRadius: 6, marginTop: 8 }}>${st.err}</div>`}
     </div></div>
-    ${ed && html`<${EdPreview} ed=${ed} busy=${st.busy} done=${st.done} on=${edOn} tog=${togEd} save=${saveEd} />`}
+    ${ed && html`<${EdPreview} label=${st.po ? "고치기용 (원가 줄)" : ""} ed=${ed} busy=${st.busy} done=${st.done} on=${edOn} tog=${togEd} save=${saveEd} />`}
+    ${st.edSaved && html`<div class="note" style=${{ margin: "8px 18px 0" }}>✓ 고치기용(원가 줄)은 반영했어요 · 아래 발주 차수도 확인 뒤 반영해 주세요</div>`}
+    ${st.poSaved && html`<div class="note" style=${{ margin: "8px 18px 0" }}>✓ 발주 차수는 반영했어요 · 위 고치기용(원가 줄)도 확인 뒤 반영해 주세요</div>`}
+    ${st.po && html`<${EdPreview} label="발주 차수" ed=${st.po} busy=${st.busyPo} done=${st.donePo || 0} on=${poOn} tog=${togPo} save=${savePox}
+      foot=${html`· 바뀐 칸만 저장돼요 (차수마다 이력에 전 값 · 화면 발주 차수 탭 '변경 이력') · 숨김 O = 숨기기 — 지우지 않아요(화면 '숨긴 차수'에서 되살리기) · 행을 지워도 안 빠져요
+        <br />· 새 차수 = 카드마다 빈 행(새 차수 자리) 또는 맨 아래 행(브랜드·품목·규격) · 회색 칸(찾기용·계산·열쇠)은 무시 · 지금 카드 원가 줄·가격정책표 값은 안 바뀌어요 · 미리 보기 뒤 다른 곳에서 바뀐 칸은 그대로 둬요`} />`}
     ${st.items.length > 0 && html`<${React.Fragment}>
       <div class="pl-line"><span>미리 보기 <b class="big">${st.items.length}장</b></span><i>·</i><span class="dim">저장 전 확인 · 엑셀이 계산해 둔 값과 화면 계산을 줄마다 대조</span><span style=${{ flex: 1 }}></span>
         <button type="button" class="tbtn primary" disabled=${st.busy || !st.items.some((i) => i.on)} onClick=${save}>${st.busy ? `저장 중… ${st.done}/${st.items.filter((i) => i.on).length}` : `${st.items.filter((i) => i.on).length}장 저장`}</button></div>

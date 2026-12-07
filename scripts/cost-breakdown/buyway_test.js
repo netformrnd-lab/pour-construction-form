@@ -51,5 +51,11 @@ ok("씰맥스프로(다 따로) = 포함된 것 없음 · 따로 산 것 = 용�
 ok("본품 줄에 '포함'으로 표시된 줄 이름도 포함된 것에 (본품 includes 와 겹치면 한 번)", () => {
   const c = { qty: 100, rows: [R("a", "OEM 단가", "본품", 1000, { includes: "단상자" }), R("b", "단상자", "단상자", 100, { inMfg: "포함" }), R("c", "라벨", "라벨", 30, { inMfg: "포함" })] };
   assert.deepEqual([...C.buySplit(c).inc], ["단상자", "라벨"]); });
+ok("'넷폼 별도 공급 부자재'(구분 기타) = 띠에선 따로 산 것 · 3분류(물류·1회)·완제품 원가는 그대로", () => {
+  const c = { qty: 1000, rows: [R("a", "OEM 단가", "ODM 단가", 3000), R("b", "기타", "넷폼 별도 공급 부자재", 300), R("c", "입고 이동", "입고 운송", 200000, { per: "1회" }), R("d", "기타", "잡비", 10)] };
+  const k = C.classSums(c), s = C.buySplit(c), u = C.cardCalc(c).unit;
+  assert.ok(near(k.l, 300 + 200 + 10), "3분류 물류·1회 그대로 " + k.l); assert.ok(near(u, 3510));
+  assert.ok(near(s.main, 3000) && near(s.sep, 300) && near(s.logi, 210), `${s.main}/${s.sep}/${s.logi}`); assert.ok(near(s.main + s.sep + s.logi, u));
+  assert.deepEqual([...s.sepNames], ["넷폼 별도 공급 부자재"]); assert.ok(C.sepLike({ kind: "기타", name: "넷폼 별도 공급 부자재" })); assert.ok(!C.sepLike({ kind: "기타", name: "잡비" })); assert.ok(!C.sepLike({ kind: "수입 물류", name: "부자재 운송" })); });
 ok("빈 카드도 멈추지 않음", () => { const e = C.buySplit({ rows: [] }); assert.equal(e.unit, 0); assert.deepEqual([...e.inc], []); });
 console.log(`\n${n}가지 통과`);

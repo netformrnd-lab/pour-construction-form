@@ -606,17 +606,22 @@ table.vt{border-collapse:separate;border-spacing:0;font-size:12px;background:#ff
   const isMain = (r) => !!r && (MAIN_KINDS.includes(r.kind) || ((r.kind === "기타" || !r.kind) && /완제품/.test(String(r.name || ""))));
   const incList = (v) => { const out = []; (Array.isArray(v) ? v : String(v ?? "").split(/[,，·、;\n]+/)).forEach((t) => { const s = String(t ?? "").trim(); if (s && !out.includes(s)) out.push(s); }); return out; };
   const includesOf = (r) => incList(r && r.includes);
+  //  띠의 '따로 산 것' = 부자재 분류 + 구분 '기타'인데 이름에 '부자재'가 든 줄(예: OEM·ODM 기본 줄 '넷폼 별도 공급 부자재' · 2026-12-07 18+ 답 1) — 그 줄 금액만 물류·1회 → 따로 산 것으로 옮겨 보여 줌
+  //  (3분류 clsOf·classSums 는 그대로 = 상품 마스터 칸·발주 차수 계산·완제품 원가 숫자 안 바뀜)
+  const sepLike = (r) => clsOf(r) === "s" || (clsOf(r) === "l" && (r.kind === "기타" || !r.kind) && /부자재/.test(String(r.name || "")));
   function buySplit(c, x0) {
     const x = x0 || cardCalc(c), k = classSums(c, x), inc = [], sep = [], chk = [], add = (a, n) => { if (n && !a.includes(n)) a.push(n); };
-    ((c && c.rows) || []).forEach((r) => {
+    let moved = 0;
+    ((c && c.rows) || []).forEach((r, i) => {
       if (rowEmpty(r)) return;
       const nm = String(r.name || r.kind || "").trim();
       if (isMain(r)) { includesOf(r).forEach((n) => add(inc, n)); return; }
+      if (clsOf(r) === "l" && sepLike(r)) moved += (x.rows[i] && x.rows[i].per) || 0;
       const w = buyWay(r);
       if (w === "inc") add(inc, nm);
-      else { if (clsOf(r) === "s") add(sep, nm); if (w === "chk") add(chk, nm); }
+      else { if (sepLike(r)) add(sep, nm); if (w === "chk") add(chk, nm); }
     });
-    return { main: k.p, sep: k.s, logi: k.l, unit: k.unit, inc, sepNames: sep, chk };
+    return { main: k.p, sep: k.s + moved, logi: k.l - moved, unit: k.unit, inc, sepNames: sep, chk };
   }
   // ── 함께 들어온 묶음 (2026-12-07 송희님 15) — 한 번에 들여온 여러 품목(예: 롤러페인트·미끄럼방지페인트·유리블러)의 물류·통관·1회 비용을 품목마다 나눔 ──
   //  몫 = 나눈 기준 값(수량·무게·금액) ÷ 합 · 직접 = 넣은 % · 이 품목 몫 금액 = 묶음 총액 × 몫 · 개당 = 몫 금액 ÷ 이 품목 수량
@@ -1234,7 +1239,7 @@ table.vt{border-collapse:separate;border-spacing:0;font-size:12px;background:#ff
     EXPORT_CC, INCOTERMS, EXP_STEP_TPL, T3_TPL, exportOf, exportRows, exportCard, exportMargin,
     HOLIDAYS_KR, CERT_OPTS, STEP_TPL, SCHED_DEF, PROD_KINDS, NONMAT_KINDS, leadDays, bdCal, schedSteps, schedule, swapDays,
     VF, vRole, nextVid, vendorsOf, selOf, withVendor, syncRow, vendorPriced, vendorCompare, cheapestCard, cardStatus, validFirst, templateRows,
-    parseDate, days, validity, roundNo, summaryOf, CLS_P, CLS_S, CLS_NAME, clsOf, classSums, BUY_LB, buyWay, MAIN_KINDS, isMain, incList, includesOf, buySplit, SPLITS, splitName, bundleSplit, bundleTxt, costBasis, nfmt, PC_ROOT_DEF, MFG_ROOT_DEF, isWebP, pathName, pathIsDir, pathList, evidOf, evRoots, evidItems, cardEvid, evidTxt, evidUrl, evidLink, pcRootOf, mfgRootOf, pcPath, fileUri, pathHref, pickForProduct, badgeOf, aliasNext, logiCalc, salePrice, marginCalc, REC_STEP, recPrices, recOf, parseV7, compareXl, sheetSkip, diffCard, seedCard, seedId,
+    parseDate, days, validity, roundNo, summaryOf, CLS_P, CLS_S, CLS_NAME, clsOf, classSums, BUY_LB, buyWay, MAIN_KINDS, isMain, incList, includesOf, sepLike, buySplit, SPLITS, splitName, bundleSplit, bundleTxt, costBasis, nfmt, PC_ROOT_DEF, MFG_ROOT_DEF, isWebP, pathName, pathIsDir, pathList, evidOf, evRoots, evidItems, cardEvid, evidTxt, evidUrl, evidLink, pcRootOf, mfgRootOf, pcPath, fileUri, pathHref, pickForProduct, badgeOf, aliasNext, logiCalc, salePrice, marginCalc, REC_STEP, recPrices, recOf, parseV7, compareXl, sheetSkip, diffCard, seedCard, seedId,
     VAT_BASIS, vatName, vatNet, vatMargin, PO_ST, PO_F, PO_NUM, PO_LB, PO_NEED, poStOf, poIncOf, poCurOf, poVal, poNorm, poEq, poSort, poCalc, poMargin, poEvid, poMerge, PO_XL, PO_SNAP, poXlVals, poXlRows };
 })(typeof window !== "undefined" ? window : globalThis);
 </script>

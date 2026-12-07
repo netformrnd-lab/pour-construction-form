@@ -108,4 +108,16 @@ ok("판매가 칸이 비어도 추천 판매가는 나옴(새 입력 칸 없음)
   const b = C.poXlRows([{ c: card(), doc: { list: [{ id: "x", name: "9차", price: "", qty: 10 }] } }], { sale: () => SALE }); assert.equal(b[0][K("rec")].v, ""); assert.equal(b[0][K("recRate")].v, ""); });
 ok("엑셀 행은 카드를 안 바꿈 (원가 줄·수량·환율 그대로)", () => { const c = card(), before = J(c); C.poXlRows([{ c, doc: { list: PO, tgt: 20 } }], { sale: () => SALE }); assert.equal(J(c), before); });
 
+console.log("■ 공급사 칸 (2026-12-08 송희님 22 B — 차수마다 어느 업체에서 샀는지)");
+ok("PO_XL 에서 '공급사' = '상태' 바로 다음 · 흰 칸(po) · 원래 값 맨 끝 sup", () => { const K = (k) => C.PO_XL.findIndex((d) => d[0] === k);
+  assert.equal(K("sup"), K("st") + 1); assert.equal(C.PO_XL[K("sup")][1], "공급사"); assert.equal(C.PO_XL[K("sup")][2], "po"); assert.equal(C.PO_SNAP[C.PO_SNAP.length - 1], "sup"); assert.ok(C.PO_F.includes("sup")); });
+ok("기본 = 빈칸 · 엑셀 행·원래 값에 공급사 그대로", () => { const K = (k) => C.PO_XL.findIndex((d) => d[0] === k);
+  assert.equal(C.poNorm({}).sup, ""); const rows = C.poXlRows([{ c: card(), doc: { list: [{ ...PO[0], sup: "가짜공장A" }, PO[1]] } }], { sale: () => SALE });
+  assert.equal(rows[0][K("sup")].v, "가짜공장A"); assert.equal(rows[1][K("sup")].v, ""); assert.equal(JSON.parse(rows[0][K("snap")].v)[C.PO_SNAP.indexOf("sup")], "가짜공장A"); });
+ok("공급사 바꾸기 = 전 값 이력 · 먼저 바뀐 공급사는 안 덮음 · 원가 계산 그대로", () => { const d = add3().doc, before = C.poCalc(card(), d.list[0]).unit;
+  const r = C.poMerge(d, [{ id: "n1", set: { sup: { from: "", to: "가짜공장A" } } }], null, META()); const p = r.doc.list[0]; assert.equal(p.sup, "가짜공장A"); assert.equal(p.hist[0].from.sup, "");
+  near(C.poCalc(card(), p).unit, before);
+  const r2 = C.poMerge(r.doc, [{ id: "n1", set: { sup: { from: "", to: "가짜공장B" } } }], null, META()); assert.equal(r2.doc.list[0].sup, "가짜공장A"); assert.equal(r2.skip.length, 1); });
+ok("공급사만 넣은 차수도 빈 차수가 아님 · 칸 이름 '공급사'", () => { assert.equal(C.PO_LB.sup, "공급사"); const p = C.poNorm({ sup: "가짜공장A" }); assert.equal(p.sup, "가짜공장A"); });
+
 console.log(`\n발주 차수 시험 ${n}개 통과`);

@@ -4287,14 +4287,14 @@ table.pm-lot td.cs-t{white-space:pre-wrap;min-width:240px;max-width:520px}table.
   // ══ 발주 차수 (2026-12-07 송희님 17 "1.가") — 카드마다 1차·2차·3차… 발주(확정 = 실제 발주 · 예상 = 앞으로)의 원가·마진·마케팅비 여력 ══
   //  저장 = cost-names/_po-{카드} {card, list:[차수], tgt(목표 이익률 % · 카드마다 · 빈칸 = 여력 안 냄), tgtHist, at, by} — 마스터 쓰기 · 마스터·경영 열람 읽기(대외비 · 새 규칙 없음)
   //  차수 = {id, name, st 'done' 확정 | 'plan' 예상, date 발주일, qty 발주수량(MOQ), price 매입단가(V- · 통화대로), cur, fx 환율(비면 카드 환율), logi 개당 물류비(원 · V-), once 1회 비용 총액(원 · V- · 금형·인증·시험비 등),
-  //          incSub 지금 카드 부자재 포함(기본 O), memo, qr 견적·발주 차수 글, ev 근거 경로('|' 구분 · 기준 폴더 기준), hidden 숨긴 때(빼기 = 숨김 · 되살리기), at0, by0, at, by, hist[{at, by, why, from{칸: 전 값}}]}
-  //  완제품 원가(V-) = 매입단가 × 환율 + (부자재 포함이면 지금 카드 부자재원가) + 개당 물류비 + 1회 비용 총액 ÷ 발주수량
+  //          incSub 지금 카드 부자재 포함(기본 O), subAmt 그 차수 부자재 금액(원/개 · V- · 2026-12-08 22-3 · 채우면 incSub 무시 · 0 = 그 차수 부자재 없음), subTxt 부자재 내역(글 · 계산엔 안 씀), memo, qr 견적·발주 차수 글, ev 근거 경로('|' 구분 · 기준 폴더 기준), hidden 숨긴 때(빼기 = 숨김 · 되살리기), at0, by0, at, by, hist[{at, by, why, from{칸: 전 값}}]}
+  //  완제품 원가(V-) = 매입단가 × 환율 + 부자재(그 차수 부자재 금액이 있으면 그 값 · 비면 '지금 카드 부자재 포함'이면 지금 카드 부자재원가) + 개당 물류비 + 1회 비용 총액 ÷ 발주수량
   //   = 지금 카드의 상품원가·물류·1회 자리에 그 차수 값을 끼움(완제품 매입이면 상품원가 줄만 바뀌는 셈) · 지금 카드 원가 줄·완제품 원가·가격정책표 값은 안 바꿈
   //  마진 = 카드 '판매가를 넣으면 마진' 칸(판매가·채널 부가세·수수료·물류비) 그대로 marginCalc · 마케팅비 여력 = 마진액 − 부가세 뺀 판매가 × 목표 이익률
   const PO_ST = [["done", "확정"], ["plan", "예상"]];
-  const PO_F = ["name", "st", "sup", "terms", "qi", "date", "qty", "price", "cur", "fx", "logi", "once", "incSub", "memo", "qr", "ev", "hidden"];
-  const PO_NUM = ["qty", "price", "fx", "logi", "once"];
-  const PO_LB = { name: "차수", st: "상태", sup: "공급사", terms: "거래조건", qi: "품질 이슈", date: "발주일", qty: "발주수량", price: "매입단가", cur: "통화", fx: "환율", logi: "개당 물류비", once: "1회 비용 총액", incSub: "부자재 포함", memo: "메모", qr: "견적·발주 차수 글", ev: "근거 경로", hidden: "숨김" };
+  const PO_F = ["name", "st", "sup", "terms", "qi", "date", "qty", "price", "cur", "fx", "logi", "once", "incSub", "subAmt", "subTxt", "memo", "qr", "ev", "hidden"];
+  const PO_NUM = ["qty", "price", "fx", "logi", "once", "subAmt"];
+  const PO_LB = { name: "차수", st: "상태", sup: "공급사", terms: "거래조건", qi: "품질 이슈", date: "발주일", qty: "발주수량", price: "매입단가", cur: "통화", fx: "환율", logi: "개당 물류비", once: "1회 비용 총액", incSub: "부자재 포함", subAmt: "부자재 금액", subTxt: "부자재 내역", memo: "메모", qr: "견적·발주 차수 글", ev: "근거 경로", hidden: "숨김" };
   const poStOf = (v) => { const s = String(v ?? "").trim(); if (!s) return ""; if (/^(done|확정|실제)/i.test(s)) return "done"; if (/^(plan|예상|계획|예정)/i.test(s)) return "plan"; return null; };
   const poIncOf = (v) => !(v === false || v === 0 || /^(x|n|no|false|빼기|뺌|미포함|불포함|아니오?)$/i.test(String(v ?? "").trim()));
   const poCurOf = (v) => { const s = String(v ?? "").trim().toUpperCase(); return !s || s === "원" || s === "KRW" || s === "₩" ? "" : s; };
@@ -4320,7 +4320,8 @@ table.pm-lot td.cs-t{white-space:pre-wrap;min-width:240px;max-width:520px}table.
     const once = P.once === "" ? 0 : P.once;
     if (once && !(P.qty > 0)) need.push("qty");
     let sub = 0, subFrom = "";
-    if (P.incSub) { if (!cq) { sub = base.s; subFrom = "card"; } else if (P.qty > 0) { sub = classSums({ ...c, qty: P.qty }).s; subFrom = "po-qty"; } else need.push("subqty"); }
+    if (P.subAmt !== "") { sub = P.subAmt; subFrom = "po"; }   // 그 차수 부자재 금액 (2026-12-08 22-3 · 지금 카드 부자재 O/X 는 안 씀)
+    else if (P.incSub) { if (!cq) { sub = base.s; subFrom = "card"; } else if (P.qty > 0) { sub = classSums({ ...c, qty: P.qty }).s; subFrom = "po-qty"; } else need.push("subqty"); }
     const buy = P.price !== "" && fx > 0 ? P.price * fx : null, oncePer = once ? (P.qty > 0 ? once / P.qty : null) : 0, logi = P.logi === "" ? 0 : P.logi;
     const unit = need.length ? null : buy + sub + logi + oncePer;
     return { P, buy, fx: fx > 0 ? fx : null, fxSrc: !P.cur ? "krw" : P.fx !== "" ? "po" : fxC > 0 ? "card" : "none", sub, subFrom, logi, once, oncePer, unit, need, base, baseQn: cq, diff: unit == null || cq ? null : unit - base.unit };
@@ -4357,19 +4358,21 @@ table.pm-lot td.cs-t{white-space:pre-wrap;min-width:240px;max-width:520px}table.
   //  한 줄 = 품목 × 차수 (숨긴 차수 빼고 poSort = 1차·2차… 순) · 차수가 없으면 '지금 기준' 1줄(지금 카드 원가 줄) — 상품 마스터 엑셀 ③ · 분해원가 '발주 차수' 탭 같은 칸
   //  숫자는 새로 계산하지 않음: 차수 = poCalc 그대로(매입가 = buy · 물류비 = 개당 물류비 + 1회 비용 ÷ 발주수량 · 완제품가 = unit) / 지금 기준 = classSums(상품원가 p · 부자재 s · 물류·1회 l) · cardCalc unit
   //  매입에 포함된 것 = buySplit inc(본품 줄 '포함된 것' + '본품 단가에 포함' 줄 이름) · 차수가 '지금 카드 부자재 포함' 이 아니면(= 매입단가에 부자재까지 들어 있음) 부자재 줄 이름도 여기에
-  //  부자재 = 부자재 분류(clsOf s) 줄마다 이름·개당 금액(0원 줄 빼고 · 합 = poCalc sub · 발주수량 기준이면 그 수량으로)
+  //  부자재 = 부자재 분류(clsOf s) 줄마다 이름·개당 금액(0원 줄 빼고 · 합 = poCalc sub · 발주수량 기준이면 그 수량으로) · 차수 '부자재 금액'(22-3)이 있으면 subPo {amt, txt} = 그 차수 부자재 내역·금액(poSubTxt)
   const PO_NEED_S = { price: "단가 미입력", fx: "환율 필요", qty: "수량 필요", subqty: "수량 필요", cardqty: "수량 필요" };
   function poLines(c, list, x0) {
     const x = x0 || cardCalc(c), bs = buySplit(c, x), cq = qtyNeed(c);
     const subsOf = (xx) => { const out = []; ((c && c.rows) || []).forEach((r, i) => { if (rowEmpty(r) || clsOf(r) !== "s") return; const v = (xx.rows[i] && xx.rows[i].per) || 0; if (!v) return; out.push({ name: String(r.name || r.kind || "").trim(), amt: v }); }); return out; };
     const vis = poSort((list || []).filter((p) => p && !p.hidden));
     if (!vis.length) { const k = classSums(c, x); return [{ base: true, id: "", name: "지금 기준", st: "", sup: "", terms: "", qi: "", date: "", qty: num(c && c.qty), buy: k.p, inc: bs.inc.slice(), subs: subsOf(x), sub: k.s, logi: k.l, unit: cq ? null : x.unit, need: cq ? ["cardqty"] : [], ev: "", r: null }]; }
-    return vis.map((p) => { const r = poCalc(c, p, x), on = !!r.P.incSub, ok = on && !r.need.includes("subqty"), inc = bs.inc.slice();
-      if (!on) subsOf(x).forEach((y) => { if (y.name && !inc.includes(y.name)) inc.push(y.name); });
-      return { base: false, id: p.id, name: r.P.name, st: r.P.st, sup: r.P.sup, terms: r.P.terms, qi: r.P.qi, date: r.P.date, qty: r.P.qty === "" ? null : r.P.qty, buy: r.buy, inc, subs: ok ? subsOf(r.subFrom === "po-qty" ? cardCalc({ ...c, qty: r.P.qty }) : x) : [], sub: ok ? r.sub : null, logi: r.oncePer == null ? null : r.logi + r.oncePer, unit: r.unit, need: r.need, ev: r.P.ev, r }; });
+    return vis.map((p) => { const r = poCalc(c, p, x), po = r.subFrom === "po", on = !!r.P.incSub, ok = !po && on && !r.need.includes("subqty"), inc = bs.inc.slice();
+      if (!on && !po) subsOf(x).forEach((y) => { if (y.name && !inc.includes(y.name)) inc.push(y.name); });   // 차수 부자재 금액(22-3)이 있으면 카드 부자재 줄은 안 끼움
+      return { base: false, id: p.id, name: r.P.name, st: r.P.st, sup: r.P.sup, terms: r.P.terms, qi: r.P.qi, date: r.P.date, qty: r.P.qty === "" ? null : r.P.qty, buy: r.buy, inc, subs: ok ? subsOf(r.subFrom === "po-qty" ? cardCalc({ ...c, qty: r.P.qty }) : x) : [], subPo: po ? { amt: r.sub, txt: r.P.subTxt } : null, sub: po || ok ? r.sub : null, logi: r.oncePer == null ? null : r.logi + r.oncePer, unit: r.unit, need: r.need, ev: r.P.ev, r }; });
   }
   const poNeedS = (need) => [...new Set((need || []).map((k) => PO_NEED_S[k] || k))].join(" · ");
   const subsTxt = (subs) => (subs || []).map((y) => `${y.name} ${Math.round(y.amt).toLocaleString("ko-KR")}원`).join(", ");
+  //  ③ '부자재' 글 — 차수 부자재 금액(22-3)이 있으면 '부자재 내역 (합 n원)' · 내역이 없으면 'n원' · 0 이고 내역도 없으면 '없음' · 그 밖 = 카드 부자재 줄마다
+  const poSubTxt = (l) => { if (!l) return ""; if (l.subPo) { const a = Math.round(num(l.subPo.amt) || 0), t = String(l.subPo.txt || "").trim(), w = a.toLocaleString("ko-KR") + "원"; if (!a && !t) return "없음"; return t ? (a ? `${t} (합 ${w})` : t) : w; } return subsTxt(l.subs); };
   //  같이 산 품목 = 다른 품목 짧은 이름 (브랜드·GROHOME·POUR 앞말과 괄호 뺌 · 이름이 겹치면 규격 붙임) → "a·b·c (3종)"
   //   me = {item, brand} · oth = [{item, spec, brand} | {lb}]
   function matesTxt(me, oth) {
@@ -4447,13 +4450,14 @@ table.pm-lot td.cs-t{white-space:pre-wrap;min-width:240px;max-width:520px}table.
   const PO_XL = [
     ["brand", "브랜드", "card", 12], ["item", "품목", "card", 20], ["spec", "규격", "card", 9], ["round", "카드 차수", "card", 7],
     ["name", "발주 차수", "po", 8], ["st", "상태(확정/예상)", "po", 9], ["sup", "공급사", "po", 16], ["terms", "거래조건", "po", 13], ["qi", "품질 이슈", "po", 28], ["date", "발주일", "po", 11], ["qty", "발주수량(MOQ)", "po", 10], ["price", "매입단가(V-·통화대로)", "po", 11], ["cur", "통화", "po", 7],
-    ["fx", "환율(비면 카드 환율)", "po", 10], ["logi", "개당 물류비(원·V-)", "po", 11], ["once", "1회 비용 총액(원·V-)", "po", 12], ["incSub", "지금 카드 부자재 포함(O/X)", "po", 10],
+    ["fx", "환율(비면 카드 환율)", "po", 10], ["logi", "개당 물류비(원·V-)", "po", 11], ["once", "1회 비용 총액(원·V-)", "po", 12], ["incSub", "지금 카드 부자재 포함(O/X)", "po", 10], ["subAmt", "부자재 금액(원/개·V-)", "po", 11], ["subTxt", "부자재 내역", "po", 24],
     ["memo", "메모", "po", 22], ["qr", "견적·발주 차수 글", "po", 24], ["ev", "근거 경로(| 구분)", "po", 30], ["hidden", "숨김(O)", "del", 7],
     ["buy", "매입(원·V-)", "calc", 10], ["sub", "부자재(V-)", "calc", 9], ["oncePer", "1회 개당(V-)", "calc", 9], ["unit", "완제품 원가(V-)", "calc", 11], ["base", "지금 기준 원가(V-)", "calc", 11], ["diff", "지금 대비", "calc", 9],
     ["rec", "추천 판매가(목표 마진 " + Math.round(SALE_MARGINS[REC_STEP] * 100) + "%·채널 기준)", "calc", 13], ["recRate", "마진율(추천가)", "calc", 8], ["evF", "근거 파일", "calc", 24],
     ["cid", "카드 id", "key", 12], ["pid", "차수 id", "key", 12], ["snap", "원래 값 (고치지 마세요)", "key", 30] ];
-  const PO_SNAP = ["name", "st", "date", "qty", "price", "cur", "fx", "logi", "once", "incSub", "memo", "qr", "ev", "hidden", "tgt", "sup", "terms", "qi"];   // sup = 공급사 · terms = 거래조건 · qi = 품질 이슈 (2026-12-08 22 · 맨 끝 = 예전 파일 '원래 값'도 그대로 읽힘 · 없는 칸 = 빈칸)
-  function poXlVals(p) { const n = poNorm(p); return { name: n.name, st: n.st === "done" ? "확정" : "예상", sup: n.sup, terms: n.terms, qi: n.qi, date: n.date, qty: n.qty, price: n.price, cur: n.cur, fx: n.fx, logi: n.logi, once: n.once, incSub: n.incSub ? "O" : "X", memo: n.memo, qr: n.qr, ev: n.ev, hidden: n.hidden ? "O" : "" }; }
+  const PO_SNAP = ["name", "st", "date", "qty", "price", "cur", "fx", "logi", "once", "incSub", "memo", "qr", "ev", "hidden", "tgt", "sup", "terms", "qi", "subAmt", "subTxt"];   // sup = 공급사 · terms = 거래조건 · qi = 품질 이슈 (2026-12-08 22) · subAmt·subTxt = 차수 부자재 (22-3) · 맨 끝 = 예전 파일 '원래 값'도 그대로 읽힘 · 없는 칸 = 빈칸
+  const PO_SNAP_MIN = 15;   // 17) 처음 파일의 '원래 값' 칸 수
+  function poXlVals(p) { const n = poNorm(p); return { name: n.name, st: n.st === "done" ? "확정" : "예상", sup: n.sup, terms: n.terms, qi: n.qi, date: n.date, qty: n.qty, price: n.price, cur: n.cur, fx: n.fx, logi: n.logi, once: n.once, incSub: n.incSub ? "O" : "X", subAmt: n.subAmt, subTxt: n.subTxt, memo: n.memo, qr: n.qr, ev: n.ev, hidden: n.hidden ? "O" : "" }; }
   // list = [{c: 카드, doc: cost-names/_po-{카드}}] (보여 줄 순서) · o = {sale(c) → {price, fee, logi, vat} | null, roots(근거 기준 폴더)} → 행 = [{v, g, u?}]
   function poXlRows(list, o) {
     const O = o || {}, out = [], R2 = (v) => (v == null || !isFinite(v) ? "" : Math.round(v * 100) / 100), R0 = (v) => (v == null || !isFinite(v) ? "" : Math.round(v));
@@ -4463,7 +4467,7 @@ table.pm-lot td.cs-t{white-space:pre-wrap;min-width:240px;max-width:520px}table.
       const line = (p) => { const v = p ? poXlVals(p) : {}, r = p ? poCalc(c, p, x) : null, m = r && hasS ? poMargin(s, r.unit, tgt) : null, ev = p ? poEvid(p, O.roots) : [];
         const snap = JSON.stringify(PO_SNAP.map((k) => (k === "tgt" ? (tgt == null ? "" : tgt) : p ? v[k] : "")));
         const calc = (k) => { if (k === "base") return qn ? "수량 필요" : R2(x.unit); if (k === "sale") return hasS ? num(s.price) : ""; if (!r) return "";
-          if (k === "buy") return R2(r.buy); if (k === "sub") return r.P.incSub ? R2(r.sub) : "빼기"; if (k === "oncePer") return r.oncePer == null ? "수량 필요" : R2(r.oncePer);
+          if (k === "buy") return R2(r.buy); if (k === "sub") return r.subFrom === "po" || r.P.incSub ? R2(r.sub) : "빼기"; if (k === "oncePer") return r.oncePer == null ? "수량 필요" : R2(r.oncePer);
           if (k === "unit") return r.unit == null ? r.need.map((y) => PO_NEED[y] || y).join(" · ") : R2(r.unit); if (k === "diff") return r.diff == null ? "" : R2(r.diff);
           if (k === "rate") return m ? Math.round(m.rate * 10000) / 100 + "%" : ""; if (k === "amt") return m ? R0(m.amt) : ""; if (k === "room") return m && m.room != null ? R0(m.room) : m ? "목표 이익률 필요" : "";
           if (k === "rec" || k === "recRate") { const q = r.unit == null ? null : recOf(r.unit, s); if (!q || q.price == null) return ""; return k === "rec" ? q.price : Math.round(q.rate * 10000) / 100 + "%"; }
@@ -4486,7 +4490,7 @@ table.pm-lot td.cs-t{white-space:pre-wrap;min-width:240px;max-width:520px}table.
     HOLIDAYS_KR, CERT_OPTS, STEP_TPL, SCHED_DEF, PROD_KINDS, NONMAT_KINDS, leadDays, bdCal, schedSteps, schedule, swapDays,
     VF, vRole, nextVid, vendorsOf, selOf, withVendor, syncRow, vendorPriced, vendorCompare, cheapestCard, cardStatus, validFirst, templateRows, ROW_LB, rowLb, rowStOf, ckSig, ckMapOf, ckTally,
     parseDate, days, validity, roundNo, summaryOf, CLS_P, CLS_S, CLS_NAME, clsOf, classSums, BUY_LB, buyWay, MAIN_KINDS, isMain, incList, includesOf, sepLike, buySplit, SPLITS, splitName, bundleSplit, bundleTxt, costBasis, nfmt, PC_ROOT_DEF, MFG_ROOT_DEF, isWebP, pathName, pathIsDir, pathList, evidOf, evRoots, evidItems, cardEvid, evidTxt, evidUrl, evidLink, pcRootOf, mfgRootOf, pcPath, fileUri, pathHref, pickForProduct, badgeOf, aliasNext, logiCalc, salePrice, marginCalc, REC_STEP, recPrices, recOf, parseV7, compareXl, sheetSkip, diffCard, seedCard, seedId,
-    VAT_BASIS, vatName, vatNet, vatMargin, PO_ST, PO_F, PO_NUM, PO_LB, PO_NEED, poStOf, poIncOf, poCurOf, poVal, poNorm, poEq, poSort, poCalc, poMargin, poEvid, poMerge, PO_XL, PO_SNAP, poXlVals, poXlRows, PO_NEED_S, poLines, poNeedS, subsTxt, matesTxt, bundleMates, LOGI_DOC_RE, LOGI_K, dateIn, logiOf, fileBase };
+    VAT_BASIS, vatName, vatNet, vatMargin, PO_ST, PO_F, PO_NUM, PO_LB, PO_NEED, poStOf, poIncOf, poCurOf, poVal, poNorm, poEq, poSort, poCalc, poMargin, poEvid, poMerge, PO_XL, PO_SNAP, PO_SNAP_MIN, poXlVals, poXlRows, PO_NEED_S, poLines, poNeedS, subsTxt, poSubTxt, matesTxt, bundleMates, LOGI_DOC_RE, LOGI_K, dateIn, logiOf, fileBase };
 })(typeof window !== "undefined" ? window : globalThis);
 </script>
 <script>
@@ -17573,7 +17577,7 @@ async function pmExportBook(){
             if(its[0]){ dn=String(its[0].name).split(/[\\/]/).pop().replace(/\.[A-Za-z0-9]{1,5}$/,''); dh=its[0].href||''; }
             else if(bm.some(id=>(L3.bids||[]).includes(id))){ dn=L3.docName; dh=L3.docHref; } } }   // 그 차수 날짜의 묶음 = 지금 물류 줄 묶음이면 그 물류 줄 서류
         const nm=l.base?'지금 기준':`${l.name||'(이름 없음)'}${l.st==='plan'?' 예상':''}`;
-        s3.push([pmCell(r.brand),pmCell(r.name),pmCell(r.spec),pmCell(nm),...(real?[pmCell(l.sup||''),pmCell(l.terms||'')]:[]),pmCell(date),pmCell(l.qty??''),pmCell(l.buy??''),pmCell(l.inc.join(', ')),pmCell(PCC.subsTxt(l.subs)),pmCell(l.logi??''),
+        s3.push([pmCell(r.brand),pmCell(r.name),pmCell(r.spec),pmCell(nm),...(real?[pmCell(l.sup||''),pmCell(l.terms||'')]:[]),pmCell(date),pmCell(l.qty??''),pmCell(l.buy??''),pmCell(l.inc.join(', ')),pmCell(PCC.poSubTxt(l)),pmCell(l.logi??''),
           l.unit==null?{v:PCC.poNeedS(l.need)||PM_E.chk, s:9}:pmCell(l.unit),pmCell(withN),...(real?[dh?{v:dn, s:10, u:dh}:pmCell(dn),fd]:[]),pmCell(shTxt),pmCell(j===last?stk:''),...(real?[{v:l.qi||'', s:7}]:[])]); }); });
     if(s3.length===1) s3.push([pmCell('분해 완료 단품이 없어요')]);
     // 📎 견적 근거 (2026-12-07 송희님 16 · 마스터만) — 근거 파일 = 첫 파일 링크(file:/// · 기준 폴더가 웹 주소면 바로 열기) · 파일마다 = ⑧ · 근거 폴더(PC) = 누르면 제품 폴더 · 예전: 견적 파일(로그인 뒤) · 근거 폴더(PC) = 누르면 PC 폴더(file:///)
@@ -17649,8 +17653,8 @@ async function pmExportBook(){
         ['수량 필요','분해원가 카드에 생산 수량이 비어 개당 금액이 0인 제품 — 0원 대신 이렇게 적음(계산식은 엑셀 표준_원가계산기_v7 그대로) · 카드에 생산 수량을 넣으면 계산돼요'],
         ['유통기한·로트','표시 유통/사용기간·실 유통기한(제조사 권장)·메모 = 상품 마스터 📐 창(product-meta/prod-shelf · 2026-12-03 새로 · 비면 분해원가 카드 값 (분해원가)) · 로트 = 제조일자·수량·입고일·이 로트 유통/사용기간·메모(+ 공급처 = 마스터만) → 만료일(실) = 제조일자 + (로트 개월 → 없으면 실 유통기한) − 1일 · 만료일(표시) = 제조일자 + 표시 유통/사용기간 − 1일 · ⑦ 시트'],
         ['사진','② = 분해원가 카드 사진(썸네일) · ④ = 구성요소 줄 사진(없으면 적용 업체 사진) · 분해원가에 저장된 작은 사진만 넣음(원본 아님) · 세트·사진 없는 줄 = 빈칸 · 분해원가 카드를 못 읽는 계정(열람·팀원)은 사진 칸이 비어요'],
-        ...(seeCost?[['③ 품목별 차수 원가',`한 줄 = 품목 × 차수 · 분해원가 '발주 차수'(1차·2차… · 숨긴 차수 빼고 · '예상' = 앞으로) · 차수가 없는 품목(또는 차수를 못 보는 계정) = '지금 기준' 1줄(지금 카드 원가 줄) · 매입가 = 매입단가 × 환율(지금 기준 = 상품원가) · 부자재 = 부자재 줄마다 이름·개당 금액(차수가 '지금 카드 부자재 포함'이 아니면 빈칸 — 매입에 포함된 것으로) · 물류비 = 개당 물류비 + 1회 비용 ÷ 발주수량(지금 기준 = 물류·통관·1회) · 완제품가 = 매입가 + 부자재 + 물류비 = 분해원가 발주 차수 탭과 같은 값 · 구매일 = 차수 발주일 · 같이 산 품목 = 날짜가 같은 '함께 들어온 묶음'의 다른 품목 · 물류 서류 = 차수 근거 경로 중 청구서·BL 등 파일 · 유통기한 = 상품 마스터 유통기한(실 → 표시) · 재고수량 = 재고·유통기한 화면의 3PL 재고(3PL 코드·그로홈 연결된 제품만 · 그 품목 마지막 확정 차수 줄에만${stkAt?` · 기준 ${String(stkAt).slice(0,16).replace('T',' ')}`:''}${stkErr?` · 이번엔 못 불러옴(${stkErr}) — 빈칸`:''}) · 공급사·거래조건·품질 이슈 = 차수마다 적은 글(원가 계산엔 안 씀) · 매입단가를 아직 모르는 차수 = 완제품가 '단가 미입력' · 공급사·거래조건·품질 이슈·물류 서류·근거 폴더 = 마스터만 · 값을 모르면 빈칸`]]:[]),
-        ...(real?[['발주 차수',"⑨ = 분해원가 카드마다 발주 차수(1차·2차… · 확정 = 실제 발주 / 예상 = 앞으로) 한 행씩 · 차수별 완제품 원가(V-) = 매입단가 × 환율 + (지금 카드 부자재) + 개당 물류비 + 1회 비용 총액 ÷ 발주수량 · 추천 판매가(판매가 3단계 가운데 목표 마진 30% · 분해원가 카드 판매 채널 수수료·배송비·부가세 기준) + 그 값의 마진율 · 흰 칸을 고쳐 분해원가 › [📥 엑셀 올리기]로 올리면 고친 칸만 반영 · 회색 칸은 무시 · 지금 원가·가격정책표 값은 안 바뀜 · 마스터만 (2026-12-07 새로 · 같은 날 밤 정정: 마케팅비 여력·목표 이익률 칸 뺌)"]]:[]),
+        ...(seeCost?[['③ 품목별 차수 원가',`한 줄 = 품목 × 차수 · 분해원가 '발주 차수'(1차·2차… · 숨긴 차수 빼고 · '예상' = 앞으로) · 차수가 없는 품목(또는 차수를 못 보는 계정) = '지금 기준' 1줄(지금 카드 원가 줄) · 매입가 = 매입단가 × 환율(지금 기준 = 상품원가) · 부자재 = 그 차수 '부자재 금액'이 있으면 '부자재 내역 (합 n원)'(0 = 없음) · 비면 부자재 줄마다 이름·개당 금액(차수가 '지금 카드 부자재 포함'이 아니면 빈칸 — 매입에 포함된 것으로) · 물류비 = 개당 물류비 + 1회 비용 ÷ 발주수량(지금 기준 = 물류·통관·1회) · 완제품가 = 매입가 + 부자재 + 물류비 = 분해원가 발주 차수 탭과 같은 값 · 구매일 = 차수 발주일 · 같이 산 품목 = 날짜가 같은 '함께 들어온 묶음'의 다른 품목 · 물류 서류 = 차수 근거 경로 중 청구서·BL 등 파일 · 유통기한 = 상품 마스터 유통기한(실 → 표시) · 재고수량 = 재고·유통기한 화면의 3PL 재고(3PL 코드·그로홈 연결된 제품만 · 그 품목 마지막 확정 차수 줄에만${stkAt?` · 기준 ${String(stkAt).slice(0,16).replace('T',' ')}`:''}${stkErr?` · 이번엔 못 불러옴(${stkErr}) — 빈칸`:''}) · 공급사·거래조건·품질 이슈 = 차수마다 적은 글(원가 계산엔 안 씀) · 매입단가를 아직 모르는 차수 = 완제품가 '단가 미입력' · 공급사·거래조건·품질 이슈·물류 서류·근거 폴더 = 마스터만 · 값을 모르면 빈칸`]]:[]),
+        ...(real?[['발주 차수',"⑨ = 분해원가 카드마다 발주 차수(1차·2차… · 확정 = 실제 발주 / 예상 = 앞으로) 한 행씩 · 차수별 완제품 원가(V-) = 매입단가 × 환율 + 부자재(그 차수 '부자재 금액'이 있으면 그 값 · 비면 지금 카드 부자재 O/X) + 개당 물류비 + 1회 비용 총액 ÷ 발주수량 · 추천 판매가(판매가 3단계 가운데 목표 마진 30% · 분해원가 카드 판매 채널 수수료·배송비·부가세 기준) + 그 값의 마진율 · 흰 칸을 고쳐 분해원가 › [📥 엑셀 올리기]로 올리면 고친 칸만 반영 · 회색 칸은 무시 · 지금 원가·가격정책표 값은 안 바뀜 · 마스터만 (2026-12-07 새로 · 같은 날 밤 정정: 마케팅비 여력·목표 이익률 칸 뺌)"]]:[]),
         ['시트','① 작성 기준 · ② 상품 마스터 · ③ 품목별 차수 원가(품목 × 차수 · 분해 완료) · ④ 개당 원가 분해(구성요소 줄 + 소계) · ⑤ 공급사별 보기 · ⑥ 항목별 관리 현황 · ⑦ 로트·유통기한'+(real?' · ⑧ 견적 근거 파일(파일마다 링크 · 마스터만) · ⑨ 발주 차수(분해원가로 올리기 · 마스터만)':'')]].map(([a,b])=>[pmCell(a),pmCell(b,'wrap')])];
     // ⑧ 견적 근거 파일 (2026-12-07 송희님 16 · 마스터만) — 근거 파일 하나에 한 줄 · 파일마다 링크(file:/// 또는 기준 폴더가 웹 주소면 그 주소) · 분해원가 카드가 있는데 근거 없는 단품 = '근거 없음' 한 줄
     const s8=[H(['브랜드','상품명','규격','구성요소','적용 업체','종류','파일 이름','경로','열기','제품 폴더(PC)'])];

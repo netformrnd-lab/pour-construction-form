@@ -110,7 +110,7 @@ ok("엑셀 행은 카드를 안 바꿈 (원가 줄·수량·환율 그대로)", 
 
 console.log("■ 공급사 칸 (2026-12-08 송희님 22 B — 차수마다 어느 업체에서 샀는지)");
 ok("PO_XL 에서 '공급사' = '상태' 바로 다음 · 흰 칸(po) · 원래 값 맨 끝 sup", () => { const K = (k) => C.PO_XL.findIndex((d) => d[0] === k);
-  assert.equal(K("sup"), K("st") + 1); assert.equal(C.PO_XL[K("sup")][1], "공급사"); assert.equal(C.PO_XL[K("sup")][2], "po"); assert.deepEqual(C.PO_SNAP.slice(-3), ["sup", "terms", "qi"]); assert.ok(C.PO_F.includes("sup")); });
+  assert.equal(K("sup"), K("st") + 1); assert.equal(C.PO_XL[K("sup")][1], "공급사"); assert.equal(C.PO_XL[K("sup")][2], "po"); assert.deepEqual(C.PO_SNAP.slice(15, 18), ["sup", "terms", "qi"]); assert.ok(C.PO_F.includes("sup")); });
 ok("기본 = 빈칸 · 엑셀 행·원래 값에 공급사 그대로", () => { const K = (k) => C.PO_XL.findIndex((d) => d[0] === k);
   assert.equal(C.poNorm({}).sup, ""); const rows = C.poXlRows([{ c: card(), doc: { list: [{ ...PO[0], sup: "가짜공장A" }, PO[1]] } }], { sale: () => SALE });
   assert.equal(rows[0][K("sup")].v, "가짜공장A"); assert.equal(rows[1][K("sup")].v, ""); assert.equal(JSON.parse(rows[0][K("snap")].v)[C.PO_SNAP.indexOf("sup")], "가짜공장A"); });
@@ -142,5 +142,32 @@ ok("매입단가 모르는 차수(예: 2025 구매대행분)도 저장 · 완제
   const rows = C.poXlRows([{ c: card(), doc: { list: [p] } }], { sale: () => SALE }); assert.equal(rows[0][K("unit")].v, "단가 미입력"); assert.equal(rows[0][K("rec")].v, ""); assert.equal(rows[0][K("buy")].v, "");
   const m = C.poMerge({ card: "t1" }, [{ set: { name: { from: "", to: p.name }, st: { from: "", to: "done" }, qty: { from: "", to: 500 }, sup: { from: "", to: p.sup }, terms: { from: "", to: "DAP" } } }], null, META());
   assert.equal(m.doc.list.length, 1); assert.equal(m.doc.list[0].price ?? "", ""); assert.equal(m.doc.list[0].name, "2025 구매대행분"); });
+
+console.log("■ 차수마다 부자재 금액·부자재 내역 (2026-12-08 송희님 22-3 — 차수마다 따로 산 부자재가 다름)");
+const K9 = (k) => C.PO_XL.findIndex((d) => d[0] === k);
+ok("칸 = '지금 카드 부자재 포함(O/X)' 바로 다음 '부자재 금액(원/개·V-)'(숫자) → '부자재 내역'(글) · 흰 칸 · 원래 값 맨 끝", () => {
+  assert.equal(K9("subAmt"), K9("incSub") + 1); assert.equal(K9("subTxt"), K9("subAmt") + 1);
+  assert.equal(C.PO_XL[K9("subAmt")][1], "부자재 금액(원/개·V-)"); assert.equal(C.PO_XL[K9("subTxt")][1], "부자재 내역");
+  assert.equal(C.PO_XL[K9("subAmt")][2], "po"); assert.equal(C.PO_XL[K9("subTxt")][2], "po"); assert.ok(C.PO_NUM.includes("subAmt")); assert.ok(!C.PO_NUM.includes("subTxt"));
+  assert.deepEqual(C.PO_SNAP.slice(-2), ["subAmt", "subTxt"]); assert.equal(C.PO_SNAP_MIN, 15); assert.equal(C.poNorm({}).subAmt, ""); assert.equal(C.poNorm({}).subTxt, ""); });
+ok("부자재 금액이 있으면 그 값(지금 카드 부자재 O/X 무시): 1.6 USD × 1,380 + 404 + 200 = 2,812", () => {
+  const p = { ...PO[0], subAmt: 404, subTxt: "스티커 97원 · 헤라 307원 (가짜)" }, r = C.poCalc(card(), p);
+  near(r.sub, 404); assert.equal(r.subFrom, "po"); near(r.unit, 2208 + 404 + 200); near(r.diff, 404 - 155);
+  near(C.poCalc(card(), { ...p, incSub: false }).unit, 2812); });
+ok("부자재 금액 0 = 그 차수 부자재 없음 (O 여도 0) · 빈칸 = 예전처럼 O/X", () => {
+  near(C.poCalc(card(), { ...PO[0], subAmt: 0 }).sub, 0); assert.equal(C.poCalc(card(), { ...PO[0], subAmt: 0 }).subFrom, "po");
+  near(C.poCalc(card(), { ...PO[0], subAmt: "" }).sub, 155); near(C.poCalc(card(), { ...PO[2], subAmt: "" }).sub, 0); });
+ok("카드 생산 수량이 비어도 부자재 금액이 있으면 '수량 필요' 안 뜸", () => {
+  const r = C.poCalc({ ...card(), qty: "" }, { name: "x", price: 1, cur: "USD", subAmt: 50 }); assert.deepEqual(Array.from(r.need), []); near(r.unit, 1380 + 50); });
+ok("엑셀 행: 부자재(계산) = 부자재 금액 · O/X 'X' 여도 · 원래 값에 subAmt·subTxt", () => {
+  const rows = C.poXlRows([{ c: card(), doc: { list: [{ ...PO[2], subAmt: 300, subTxt: "스크레이퍼 300원 (가짜)" }] } }], { sale: () => SALE });
+  assert.equal(rows[0][K9("subAmt")].v, 300); assert.equal(rows[0][K9("subTxt")].v, "스크레이퍼 300원 (가짜)"); assert.equal(rows[0][K9("sub")].v, 300); assert.equal(rows[0][K9("incSub")].v, "X");
+  const sn = JSON.parse(rows[0][K9("snap")].v); assert.equal(sn.length, C.PO_SNAP.length); assert.equal(sn[C.PO_SNAP.indexOf("subAmt")], 300);
+  const r2 = C.poXlRows([{ c: card(), doc: { list: [PO[2]] } }], { sale: () => SALE }); assert.equal(r2[0][K9("sub")].v, "빼기"); });
+ok("고치기 = 전 값 이력 · 먼저 바뀐 값은 안 덮음 · 카드 원가 줄은 그대로", () => { const c = card(), before = J(c), d = add3().doc;
+  const r = C.poMerge(d, [{ id: "n1", set: { subAmt: { from: "", to: 404 }, subTxt: { from: "", to: "스티커·헤라 (가짜)" } } }], null, META()); const p = r.doc.list[0];
+  assert.equal(p.subAmt, 404); assert.equal(p.subTxt, "스티커·헤라 (가짜)"); assert.equal(p.hist[0].from.subAmt, ""); assert.equal(p.hist[0].from.subTxt, "");
+  const r2 = C.poMerge(r.doc, [{ id: "n1", set: { subAmt: { from: "", to: 9 } } }], null, META()); assert.equal(r2.doc.list[0].subAmt, 404); assert.equal(r2.skip.length, 1);
+  C.poCalc(c, p); assert.equal(J(c), before); });
 
 console.log(`\n발주 차수 시험 ${n}개 통과`);

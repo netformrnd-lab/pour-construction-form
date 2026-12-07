@@ -36,6 +36,12 @@ ok("매입단가 모르는 차수 = 완제품가 없음 · '단가 미입력' (0
 ok("카드 생산 수량이 비면 '지금 기준' = 수량 필요", () => { const c = { ...card(), qty: "" }, L = C.poLines(c, []); assert.equal(L[0].unit, null); assert.equal(C.poNeedS(L[0].need), "수량 필요"); });
 ok("poLines 뒤에도 카드 그대로", () => { const c = card(), b = JSON.stringify(c); C.poLines(c, PO); assert.equal(JSON.stringify(c), b); });
 
+ok("차수 부자재 금액(22-3) = '부자재 내역 (합 n원)' · 카드 부자재 줄은 안 끼움 · 0 = 없음", () => {
+  const P2 = [{ ...PO[1], subAmt: 404, subTxt: "한글 스티커 97원 · 헤라 307원 (가짜)" }, { ...PO[2], subAmt: 0 }, { ...PO[1], id: "p9", name: "9차", subAmt: 50 }], c = card(), L = C.poLines(c, P2);
+  eq(L[0].subs, []); near(L[0].sub, 404); assert.equal(C.poSubTxt(L[0]), "한글 스티커 97원 · 헤라 307원 (가짜) (합 404원)"); near(L[0].unit, 1800 + 404 + 200);
+  assert.ok(!L[1].inc.includes("라벨")); near(L[1].sub, 0); assert.equal(C.poSubTxt(L[1]), "없음"); assert.equal(C.poSubTxt(L[2]), "50원");
+  assert.equal(C.poSubTxt(C.poLines(c, PO)[0]), C.subsTxt(C.poLines(c, PO)[0].subs)); });
+
 console.log("■ 구매일 · 같이 산 품목 · 물류 서류 (모르면 빈칸)");
 const c2 = { id: "fk2", brand: "GROHOME", item: "그로홈 롤러 페인트", spec: "1L", rows: [R("r1", "수입 물류", "수입 물류비 (묶음)", [V("A", 200, { bid: "b1" })])] };
 const c3 = { id: "fk3", brand: "GROHOME", item: "유리블러", spec: "100ml", rows: [R("r1", "수입 물류", "수입 물류비 (묶음)", [V("A", 100, { bid: "b1" })])] };

@@ -150,6 +150,9 @@ table.grid{border-collapse:separate;border-spacing:0;width:100%;font-size:12.3px
 .dhead .tt{font-size:15px;font-weight:800;letter-spacing:-.2px;min-width:0}
 .dhead .meta{font-size:11.5px;color:var(--ink2);display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 .dhead .sp{flex:1}
+.edph{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.edph .edck{display:flex;align-items:center;gap:6px;min-width:0;cursor:pointer}.edph .rt{margin-left:auto}
+@media(max-width:700px){.edtbl{min-width:0!important}.edtbl thead{display:none}.edtbl tr{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 6px;padding:7px 12px;border-bottom:1px solid var(--grid2)}.edtbl td{border:0!important;padding:0!important;background:none!important}.edtbl td.edn{display:none}.edtbl td.edw{font-weight:700}.edtbl td.edf::after{content:":"}.edtbl td.eda::before{content:"→ ";color:var(--mute)}.edtbl td.edr{flex-basis:100%}.edtbl td.edr:not(.has){display:none}.edtbl tr.ednew{background:#F1F8F3}.edtbl tr.eddel{background:#FFF6EE}.edph .rt{margin-left:0;flex-basis:100%}}
+.edtbl td{vertical-align:top}.edtbl tr.ednew td{background:#F1F8F3}.edtbl tr.eddel td{background:#FFF6EE}.edtbl tr.edskip td{color:var(--mute)}.edtbl tr.edskip td b{font-weight:400;text-decoration:line-through}
 .dhead .pstabs{padding:4px 18px 8px}
 .dbody{padding:0 0 calc(80px + env(safe-area-inset-bottom))}
 .panel{background:#fff;border:1px solid var(--grid);border-radius:6px;margin:10px 18px;overflow:hidden}
@@ -1707,7 +1710,7 @@ function Main({ user, role }) {
   const openCard = (id) => { setOkey((k) => k + 1); setOpen(id); };
   const sRef = useRef(S); sRef.current = S;
   const SET = useMemo(() => effSet(S.settings), [S.settings]);
-  const ctx = { S, user, role, isM, seeNames, refList, refMap, setToast, today, getS: () => sRef.current, SET };
+  const ctx = { S, user, role, isM, seeNames, refList, refMap, setToast, today, getS: () => sRef.current, SET, items };
   const loading = S.cards === null && !S.err;
   const seedN = isM ? seedCandidates(S, refList).list.length : 0;
   const nUn = Object.keys((S.notion && S.notion.unmatched) || {}).length, lastRun = ((S.notion && S.notion.runs) || [])[0] || null;
@@ -1830,8 +1833,8 @@ function GridTable({ items, open, grouped, seeNames }) {
 }
 
 // ── 엑셀 받기 (요약 · 브랜드 합계 · 구성요소 전체 · 업체별 단가) ──
-async function exportXlsx(ctx, items) {
-  const X = await loadXLSX(), { S, seeNames } = ctx;
+async function exportXlsx(ctx, items, opt) {
+  const { S, seeNames } = ctx;
   /* 금액 칸 제목 = 부가세 기준 (2026-12-03 송희님 12-a) · 원가 쪽 = (V-) 부가세 별도 · 판매가 = 채널 기준(옆 칸 '판매가 부가세')
      · 생산 수량이 빈 카드 = 개당 금액이 모두 0 → '0' 대신 '수량 필요' (12-c · 계산식은 그대로) · 유통기한 2칸(12-b) */
   const QN = "수량 필요", chs = (S.ref && S.ref.channels) || [], VTX = { ex: "V- 부가세 별도", inc: "V+ 부가세 포함", zero: "영세율", "": "V? 미지정" };
@@ -1862,18 +1865,293 @@ async function exportXlsx(ctx, items) {
         "통화": l.v.cur || "원", "견적 단가(부가세 칸대로)": l.v.price, "부가세": l.v.vat, "단가(V-, 원)": l.priced ? r2(l.m.unitV) : "", "개당 금액(V-)": l.priced ? (qn ? QN : r2(l.m.per)) : "", "바꾸면 완제품 원가 차이(V-)": l.priced && !l.on ? (qn ? QN : r2(l.dPer)) : "",
         "MOQ": l.v.moq, "리드타임": l.v.lead || "", "견적일·출처": l.v.qd || "", "유효기간": l.v.vu || "", "메모": l.v.memo || "" }));
     }); });
-  const wb = X.utils.book_new(), add = (name, data, w) => { const ws = X.utils.json_to_sheet(data); if (data.length) ws["!autofilter"] = { ref: ws["!ref"] }; ws["!cols"] = w.map((x) => ({ wch: x })); X.utils.book_append_sheet(wb, ws, name); };
-  add("완제품 원가 요약", sum, [12, 6, 18, 10, 12, 8, 14, 26, 14, 14, 30, 16, 8, 14, 10, 14, 12, 10, 10, 16, 14, 12, 20, 8, 16, 20, 20, 8, 10, 14, 12, 14, 8, 14, 9, 10, 14, 50]);
-  add("브랜드 합계", bt, [14, 8, 12, 30, 12]);
-  add("구성요소 전체", rows, [12, 6, 16, 10, 5, 10, 18, 18, 16, 8, 10, 6, 8, 6, 10, 7, 10, 10, 10, 12, 16, 9, 6]);
-  add("업체별 단가", vrows, seeNames ? [12, 16, 10, 16, 8, 16, 18, 16, 6, 6, 6, 10, 6, 10, 10, 14, 8, 10, 14, 12, 20] : [12, 16, 10, 16, 8, 16, 6, 6, 6, 10, 6, 10, 10, 14, 8, 10, 14, 12, 20]);
-  const name = `분해원가_${ymd().replace(/-/g, "")}${seeNames ? "" : "_가칭"}.xlsx`;
-  const blob = new Blob([X.write(wb, { bookType: "xlsx", type: "array" })], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+  /* 2026-12-07 송희님 14) 맨 앞 '고치기용' 시트(받아서 고친 뒤 [📥 엑셀 올리기]로 다시 올림) + 예전 4장은 그대로 뒤에
+     · 칸 색(흰 칸 = 고칠 수 있음 · 회색 = 올릴 때 무시)을 넣으려고 엑셀 파일을 직접 만듦(가격·마진 대시보드 상품 마스터 엑셀과 같은 방식) */
+  const sheets = [edSheet(ctx, items), ...[["완제품 원가 요약", sum, [12, 6, 18, 10, 12, 8, 14, 26, 14, 14, 30, 16, 8, 14, 10, 14, 12, 10, 10, 16, 14, 12, 20, 8, 16, 20, 20, 8, 10, 14, 12, 14, 8, 14, 9, 10, 14, 50]],
+    ["브랜드 합계", bt, [14, 8, 12, 30, 12]], ["구성요소 전체", rows, [12, 6, 16, 10, 5, 10, 18, 18, 16, 8, 10, 6, 8, 6, 10, 7, 10, 10, 10, 12, 16, 9, 6]],
+    ["업체별 단가", vrows, seeNames ? [12, 16, 10, 16, 8, 16, 18, 16, 6, 6, 6, 10, 6, 10, 10, 14, 8, 10, 14, 12, 20] : [12, 16, 10, 16, 8, 16, 6, 6, 6, 10, 6, 10, 10, 14, 8, 10, 14, 12, 20]]].map(([n, data, w]) => objSheet(n, data, w))];
+  const one = opt && opt.one, safe = (t) => String(t || "").replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 40);
+  const name = one ? `분해원가_${safe(one.item)}${one.spec ? "_" + safe(one.spec) : ""}_${ymd().replace(/-/g, "")}${seeNames ? "" : "_가칭"}.xlsx` : `분해원가_${ymd().replace(/-/g, "")}${seeNames ? "" : "_가칭"}.xlsx`;
+  const blob = xlBook(sheets);
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click();
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
   console.log(`[엑셀 받기] ${name} · 카드 ${sum.length}장 · 구성요소 ${rows.length}줄 · 업체 ${vrows.length}줄`);
 }
 const r2 = (v) => (v == null || !isFinite(v) ? "" : Math.round(v * 100) / 100);
+
+// ══ 엑셀 파일 직접 만들기 (칸 색 · 숨긴 칸 · 틀 고정 · 필터 · 고르기 목록) — 가격·마진 대시보드 xlsxBook 과 같은 방식(외부 도구 없음) ══
+const _crcT = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+const _crc = (b) => { let c = 0xffffffff; for (let i = 0; i < b.length; i++) c = _crcT[(c ^ b[i]) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+function _zipStore(files) {   // [{name, data:Uint8Array}] · 압축 없음
+  const enc = new TextEncoder(), parts = [], cen = []; let off = 0;
+  const u16 = (v) => [v & 255, (v >> 8) & 255], u32 = (v) => [v & 255, (v >> 8) & 255, (v >> 16) & 255, (v >>> 24) & 255];
+  files.forEach((f) => { const nm = enc.encode(f.name), crc = _crc(f.data), n = f.data.length;
+    const lh = new Uint8Array([...u32(0x04034b50), ...u16(20), ...u16(0x0800), ...u16(0), ...u16(0), ...u16(0), ...u32(crc), ...u32(n), ...u32(n), ...u16(nm.length), ...u16(0)]);
+    parts.push(lh, nm, f.data);
+    cen.push(new Uint8Array([...u32(0x02014b50), ...u16(20), ...u16(20), ...u16(0x0800), ...u16(0), ...u16(0), ...u16(0), ...u32(crc), ...u32(n), ...u32(n), ...u16(nm.length), ...u16(0), ...u16(0), ...u16(0), ...u16(0), ...u32(0), ...u32(off)]), nm);
+    off += lh.length + nm.length + n; });
+  let cl = 0; cen.forEach((c) => (cl += c.length));
+  const all = [...parts, ...cen, new Uint8Array([...u32(0x06054b50), ...u16(0), ...u16(0), ...u16(files.length), ...u16(files.length), ...u32(cl), ...u32(off), ...u16(0)])];
+  let tot = 0; all.forEach((a) => (tot += a.length)); const out = new Uint8Array(tot); let p = 0; all.forEach((a) => { out.set(a, p); p += a.length; }); return out;
+}
+const _xe = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" })[c]).replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, "");
+const _cn = (i) => { let s = ""; i++; while (i > 0) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = (i - m - 1) / 26; } return s; };
+// 칸 모양: 0 흰 칸(테두리) · 1 초록 머리 · 2 안내 글(굵게 초록) · 3 회색 칸 · 4 회색 머리 · 5 주황 머리(빼기) · 6 묶음 머리(연초록)
+const XS = { txt: 0, head: 1, note: 2, grey: 3, greyH: 4, delH: 5, grp: 6 };
+function xlBook(sheets) {   // sheets = [{name, rows:[[값 | {v, s}]], widths, hide:[열 번호], freeze:{r,c}, filterRow, merges:["A1:C1"], lists:[{c, from, to, items:[]}]}]
+  const enc = new TextEncoder(), E = (s) => enc.encode(s);
+  const sheetXml = (sh) => {
+    const rows = sh.rows, nc = Math.max(1, ...rows.map((r) => r.length));
+    const body = rows.map((row, ri) => `<row r="${ri + 1}">${row.map((cell, ci) => { const o = cell != null && typeof cell === "object" ? cell : { v: cell }, ref = _cn(ci) + (ri + 1), st = o.s ? ` s="${o.s}"` : "";
+      if (o.v == null || o.v === "") return o.s ? `<c r="${ref}"${st}/>` : "";
+      return typeof o.v === "number" && isFinite(o.v) ? `<c r="${ref}"${st}><v>${o.v}</v></c>` : `<c r="${ref}"${st} t="inlineStr"><is><t xml:space="preserve">${_xe(o.v)}</t></is></c>`; }).join("")}</row>`).join("");
+    const fr = sh.freeze, pane = fr ? `<sheetViews><sheetView workbookViewId="0"><pane${fr.c ? ` xSplit="${fr.c}"` : ""}${fr.r ? ` ySplit="${fr.r}"` : ""} topLeftCell="${_cn(fr.c || 0)}${(fr.r || 0) + 1}" activePane="${fr.r && fr.c ? "bottomRight" : fr.r ? "bottomLeft" : "topRight"}" state="frozen"/></sheetView></sheetViews>` : "";
+    const cols = (sh.widths || []).map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"${(sh.hide || []).includes(i) ? ' hidden="1"' : ""}/>`).join("");
+    const af = sh.filterRow != null && rows.length > sh.filterRow + 1 ? `<autoFilter ref="A${sh.filterRow + 1}:${_cn(nc - 1)}${rows.length}"/>` : "";
+    const mg = (sh.merges || []).length ? `<mergeCells count="${sh.merges.length}">${sh.merges.map((m) => `<mergeCell ref="${m}"/>`).join("")}</mergeCells>` : "";
+    const dv = (sh.lists || []).length ? `<dataValidations count="${sh.lists.length}">${sh.lists.map((l) => `<dataValidation type="list" allowBlank="1" showErrorMessage="0" sqref="${_cn(l.c)}${l.from}:${_cn(l.c)}${l.to}"><formula1>${_xe('"' + l.items.join(",") + '"')}</formula1></dataValidation>`).join("")}</dataValidations>` : "";
+    return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">${pane}${cols ? `<cols>${cols}</cols>` : ""}<sheetData>${body}</sheetData>${af}${mg}${dv}</worksheet>`;
+  };
+  const F = (rgb) => `<fill><patternFill patternType="solid"><fgColor rgb="${rgb}"/><bgColor indexed="64"/></patternFill></fill>`, B = '<border><left style="thin"><color rgb="FFD0D7D3"/></left><right style="thin"><color rgb="FFD0D7D3"/></right><top style="thin"><color rgb="FFD0D7D3"/></top><bottom style="thin"><color rgb="FFD0D7D3"/></bottom><diagonal/></border>';
+  const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+<fonts count="5"><font><sz val="10"/><name val="맑은 고딕"/></font><font><b/><sz val="10"/><color rgb="FFFFFFFF"/><name val="맑은 고딕"/></font><font><b/><sz val="11"/><color rgb="FF0B5C30"/><name val="맑은 고딕"/></font><font><sz val="10"/><color rgb="FF6B6B6B"/><name val="맑은 고딕"/></font><font><b/><sz val="10"/><color rgb="FF333333"/><name val="맑은 고딕"/></font></fonts>
+<fills count="7"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>${F("FF107C41")}${F("FFEDEDED")}${F("FFBFBFBF")}${F("FFF4B183")}${F("FFE2F0D9")}</fills>
+<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border>${B}</borders>
+<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
+<cellXfs count="7">
+<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment vertical="top"/></xf>
+<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
+<xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/>
+<xf numFmtId="0" fontId="3" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="top"/></xf>
+<xf numFmtId="0" fontId="4" fillId="4" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
+<xf numFmtId="0" fontId="4" fillId="5" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
+<xf numFmtId="0" fontId="4" fillId="6" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+</cellXfs></styleSheet>`;
+  const sh = sheets.map((s, i) => ({ ...s, name: String(s.name).slice(0, 31).replace(/[\\\/?*\[\]:]/g, ""), i: i + 1 }));
+  const flt = sh.filter((s) => s.filterRow != null && s.rows.length > s.filterRow + 1);
+  const files = [
+    { name: "[Content_Types].xml", data: E(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>${sh.map((s) => `<Override PartName="/xl/worksheets/sheet${s.i}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join("")}<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`) },
+    { name: "_rels/.rels", data: E(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`) },
+    { name: "xl/workbook.xml", data: E(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${sh.map((s) => `<sheet name="${_xe(s.name)}" sheetId="${s.i}" r:id="rId${s.i}"/>`).join("")}</sheets>${flt.length ? `<definedNames>${flt.map((s) => `<definedName name="_xlnm._FilterDatabase" localSheetId="${s.i - 1}" hidden="1">'${_xe(s.name.replace(/'/g, "''"))}'!$A$${s.filterRow + 1}:$${_cn(Math.max(1, ...s.rows.map((r) => r.length)) - 1)}$${s.rows.length}</definedName>`).join("")}</definedNames>` : ""}</workbook>`) },
+    { name: "xl/_rels/workbook.xml.rels", data: E(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sh.map((s) => `<Relationship Id="rId${s.i}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${s.i}.xml"/>`).join("")}<Relationship Id="rId${sh.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`) },
+    { name: "xl/styles.xml", data: E(styles) },
+    ...sh.map((s) => ({ name: `xl/worksheets/sheet${s.i}.xml`, data: E(sheetXml(s)) }))];
+  return new Blob([_zipStore(files)], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+}
+// 예전 4장(요약·브랜드 합계·구성요소 전체·업체별 단가) = 내용 그대로 · 머리 초록 · 필터
+function objSheet(name, data, widths) {
+  const head = []; data.forEach((o) => Object.keys(o).forEach((k) => { if (!head.includes(k)) head.push(k); }));
+  return { name, widths, filterRow: 0, freeze: { r: 1 }, rows: [head.map((h) => ({ v: h, s: XS.head })), ...data.map((o) => head.map((h) => ({ v: o[h] == null ? "" : o[h], s: XS.txt })))] };
+}
+
+// ══ 고치기용 시트 (2026-12-07 송희님 14) "분해원가에서 엑셀로 내가 다운로드받거나 수정가능하게") ══
+//  원가 줄 × 업체 = 한 행 · 흰 칸 = 고칠 수 있음 · 회색 = 계산·열쇠(올릴 때 무시) · 숨긴 열쇠(카드 id·줄 id·업체 vid) + 숨긴 '원래 값'(받을 때 값 → 고친 칸만 골라냄)
+//  올리기 = [📥 엑셀 올리기] 가 이 시트를 알아봄 → 바뀐 칸만 '전 → 후' 미리보기 → [반영] = saveCard(이력·뺀 것 그대로) · 행을 지워도 안 빠짐(빼기 = '빼기' 칸 O)
+const ED_COLS = [
+  ["brand", "브랜드", "card", 12], ["item", "품목", "card", 22], ["spec", "규격", "card", 9], ["round", "차수", "card", 6], ["qty", "생산 수량", "card", 9],
+  ["kind", "구분", "row", 11], ["name", "구성요소", "row", 16], ["use", "무엇에 쓰는지", "row", 16], ["inMfg", "제조 단가 포함?", "row", 9], ["per", "개당/1회", "row", 8], ["usage", "사용량", "row", 8], ["st", "상태", "row", 9],
+  ["letter", "업체(A/B/C)", "vend", 8], ["on", "적용(★)", "vend", 7], ["vname", "업체 이름", "vend", 16], ["price", "견적 단가", "vend", 10], ["cur", "통화", "vend", 7], ["fx", "환율", "vend", 8],
+  ["vat", "부가세(V+/V-/V?)", "vend", 9], ["moq", "MOQ", "vend", 8], ["lead", "리드타임", "vend", 8], ["qd", "견적일·출처", "vend", 14], ["vu", "유효기간", "vend", 11], ["memo", "메모", "vend", 18],
+  ["del", "빼기(O)", "del", 7],
+  ["unitV", "단가(V-, 원)", "calc", 10], ["perAmt", "개당 금액(V-)", "calc", 10], ["unit", "완제품 원가(V-)", "calc", 11],
+  ["cid", "카드 id", "key", 12], ["rid", "줄 id", "key", 12], ["vid", "업체 vid", "key", 6], ["snap", "원래 값 (고치지 마세요)", "key", 30],
+].map(([k, lb, g, w]) => ({ k, lb, g, w }));
+const ED_SNAP = ["brand", "item", "spec", "round", "qty", "kind", "name", "use", "inMfg", "per", "usage", "st", "on", "vname", "price", "cur", "fx", "vat", "moq", "lead", "qd", "vu", "memo"];
+const ED_LB = Object.fromEntries(ED_COLS.map((d) => [d.k, d.lb.replace(/\(.*?\)/g, "").trim()]));
+const EDV = (v) => (v == null ? "" : typeof v === "number" ? (isFinite(v) ? String(+v.toPrecision(12)) : "") : String(v).trim());
+const edSame = (a, b) => { const x = EDV(a), y = EDV(b); if (x === y) return true; const na = C.num(x), nb = C.num(y); return na != null && nb != null && /^[\d,.\s₩원%-]+$/.test(x) && /^[\d,.\s₩원%-]+$/.test(y) && Math.abs(na - nb) <= 1e-9 * Math.max(1, Math.abs(na)); };
+const edNum = (v) => (v === "" || v == null ? "" : typeof v === "number" ? v : C.num(v) != null && /^[\d,.\s₩원-]+$/.test(String(v)) ? C.num(v) : v);
+// 한 행 값 (받기·비교에 같은 값) — c = 저장된 카드 · r = 줄 · v = 업체 · nm = namesInit 결과
+function edVals(c, r, v, nm, seeNames) {
+  const o = { brand: c.brand || "", item: c.item || "", spec: c.spec || "", round: c.round || "", qty: c.qty ?? "" };
+  if (!r) return { ...o, kind: "", name: "", use: "", inMfg: "", per: "", usage: "", st: "", on: "", vname: "", price: "", cur: "", fx: "", vat: "", moq: "", lead: "", qd: "", vu: "", memo: "" };
+  return { ...o, kind: r.kind || "", name: r.name || "", use: r.use || "", inMfg: r.inMfg || "", per: r.per || "", usage: r.usage ?? "", st: r.st || "",
+    on: v.vid === C.selOf(r) ? "★" : "", vname: seeNames ? ((nm.vsup || {})[r.id] || {})[v.vid] || "" : v.alias || "",
+    price: v.price ?? "", cur: v.cur || "", fx: v.cur ? ((c.fx || {})[v.cur] ?? "") : "", vat: v.vat || "", moq: v.moq ?? "", lead: v.lead ?? "", qd: v.qd || "", vu: v.vu || "", memo: v.memo || "" };
+}
+function edSheet(ctx, items) {
+  const { S, seeNames } = ctx, at = new Date(), stamp = `${ymd(at)} ${String(at.getHours()).padStart(2, "0")}:${String(at.getMinutes()).padStart(2, "0")}`;
+  const L = items.slice().sort((a, b) => (a.c.brand || "~").localeCompare(b.c.brand || "~") || (a.c.item || "").localeCompare(b.c.item || "") || C.roundNo(a.c.round) - C.roundNo(b.c.round));
+  const ix = Object.fromEntries(ED_COLS.map((d, i) => [d.k, i])), N_ED = new Set(["price", "vat", "cur", "moq", "lead", "qd", "vu"]);   // 노션 견적에서 온 칸 = 노션에서 고침(회색)
+  const note = `분해원가 고치기용 · 받은 때 ${stamp} · 업체 이름 = ${seeNames ? "실제 이름" : "가칭(올릴 때 업체 이름은 무시)"} — 흰 칸만 고쳐 [📥 엑셀 올리기]로 올려요 · 회색 칸(계산·열쇠)은 고쳐도 무시 · 새 줄·새 업체 = 맨 아래에 브랜드·품목·규격·구성요소·업체·견적 단가를 적어요 · 빼려면 '빼기' 칸에 O (행을 지워도 안 빠져요) · 나라별(수출) 줄은 화면에서`;
+  const grp = [["기본 정보 (카드)", "card"], ["구성요소 (줄)", "row"], ["업체 견적", "vend"], ["빼기", "del"], ["계산 · 올릴 때 무시", "calc"], ["열쇠 (숨김 · 고치지 마세요)", "key"]];
+  const rowsOut = [[{ v: note, s: XS.note }], ED_COLS.map(() => ({ v: "", s: XS.grp })), ED_COLS.map((d) => ({ v: d.lb, s: d.g === "calc" || d.g === "key" ? XS.greyH : d.g === "del" ? XS.delH : XS.head }))];
+  const merges = [];
+  grp.forEach(([lb, g]) => { const cs = ED_COLS.map((d, i) => (d.g === g ? i : -1)).filter((i) => i >= 0); if (!cs.length) return; rowsOut[1][cs[0]] = { v: lb, s: g === "calc" || g === "key" ? XS.greyH : g === "del" ? XS.delH : XS.grp }; if (cs.length > 1) merges.push(`${_cn(cs[0])}2:${_cn(cs[cs.length - 1])}2`); });
+  L.forEach((i) => { const c = i.c, nm = seeNames ? namesInit(S.names[c.id], c.rows) : { vsup: {} }, qn = C.qtyNeed(c), unit = qn ? "수량 필요" : r2(i.x.unit);
+    const line = (r, v) => { const vals = edVals(c, r, v, nm, seeNames), m = r ? C.rowCalc(C.withVendor(r, v), c.qty, c.fx) : null, k = r ? C.vendorsOf(r).indexOf(v) : -1;
+      const cells = ED_COLS.map((d) => {
+        if (d.g === "key") return { v: d.k === "cid" ? c.id : d.k === "rid" ? (r ? r.id : "") : d.k === "vid" ? (r ? v.vid : "") : JSON.stringify([c.updatedAt || "", ...ED_SNAP.map((f) => EDV(vals[f]))]), s: XS.grey };
+        if (d.g === "calc") return { v: !r ? "" : d.k === "unitV" ? r2(m.unitV) : d.k === "perAmt" ? (qn ? "수량 필요" : r2(m.per)) : unit, s: XS.grey };
+        if (d.k === "del") return { v: "", s: XS.txt };
+        if (d.k === "letter") return { v: r ? vLabel(v, k) : "", s: r ? XS.grey : XS.txt };   // 있는 업체 글자는 못 바꿈(새 줄만)
+        const locked = r && isNotion(v) && N_ED.has(d.k);
+        const val = vals[d.k]; return { v: ["qty", "usage", "price", "fx", "moq"].includes(d.k) ? edNum(val) : val === "" ? "" : typeof val === "number" ? val : String(val), s: locked ? XS.grey : XS.txt };
+      });
+      rowsOut.push(cells); };
+    const rs = (c.rows || []).filter((r) => !C.rowEmpty(r));
+    if (!rs.length) line(null, null); else rs.forEach((r) => C.vendorsOf(r).forEach((v) => line(r, v)));
+  });
+  for (let k = 0; k < 30; k++) rowsOut.push(ED_COLS.map((d) => ({ v: "", s: d.g === "calc" || d.g === "key" ? XS.grey : XS.txt })));   // 새 줄 자리 (흰 칸 30줄)
+  const n = rowsOut.length, list = (k, items2) => ({ c: ix[k], from: 4, to: Math.max(n, 4) + 200, items: items2 });
+  return { name: "고치기용", rows: rowsOut, widths: ED_COLS.map((d) => d.w), hide: ED_COLS.map((d, i) => (d.g === "key" ? i : -1)).filter((i) => i >= 0), freeze: { r: 3, c: 2 }, filterRow: 2, merges,
+    lists: [list("kind", C.KINDS), list("inMfg", ["별도", "포함"]), list("per", ["개당", "1회"]), list("st", C.ROW_ST), list("on", ["★"]), list("cur", ["USD", "CNY", "JPY", "EUR"]), list("vat", ["V-", "V+", "V?"]), list("del", ["O"])] };
+}
+
+// ── 고치기용 시트 읽기 → 카드별 고칠 것 (저장 전 · 미리 보기용) ──
+function edParse(aoa) {
+  const hr = (aoa || []).slice(0, 10).findIndex((r) => (r || []).some((x) => hnorm(x) === "줄id") && (r || []).some((x) => hnorm(x) === "업체vid"));
+  if (hr < 0) return null;
+  const col = {}; (aoa[hr] || []).forEach((h, c) => { const d = ED_COLS.find((x) => hnorm(x.lb) === hnorm(h)); if (d && !(d.k in col)) col[d.k] = c; });
+  const miss = ["cid", "rid", "vid", "item", "name", "price"].filter((k) => !(k in col)).map((k) => ED_LB[k]);
+  const note = aoa.slice(0, hr).map((r) => (r || []).join(" ")).join(" "), alias = /업체 이름\s*=\s*가칭/.test(note);
+  const lines = [];
+  for (let i = hr + 1; i < aoa.length; i++) { const r = aoa[i] || [], g = {}; ED_COLS.forEach((d) => { g[d.k] = d.k in col ? r[col[d.k]] : undefined; });
+    if (ED_COLS.every((d) => d.g === "calc" || EDV(g[d.k]) === "")) continue;
+    let sn = null; try { const a = JSON.parse(EDV(g.snap)); if (Array.isArray(a) && a.length === ED_SNAP.length + 1) sn = { u: a[0], v: Object.fromEntries(ED_SNAP.map((f, j) => [f, a[j + 1]])) }; } catch (e) {}
+    ["qd", "vu"].forEach((k) => { if (typeof g[k] === "number" && g[k] > 20000 && g[k] < 80000) g[k] = C.parseDate(g[k]); });   // 엑셀이 날짜로 바꾼 칸
+    lines.push({ n: i + 1, g, sn }); }
+  return { lines, alias, miss, hr };
+}
+const DEL_OK = /^(o|ㅇ|○|◯|●|v|✓|✔|y|yes|빼기|뺌)$/i;
+const CUR_OF = (v) => { const s = EDV(v).toUpperCase(); if (!s || s === "원" || s === "KRW") return ""; return ["USD", "CNY", "JPY", "EUR"].includes(s) ? s : null; };
+function edPlan(S, P) {
+  const all = S.cards || [], live = all.filter((c) => !c.deleted), byId = new Map(all.map((c) => [c.id, c]));
+  const plans = new Map(), warns = [];
+  const W = (n, t) => warns.push({ n, t });
+  const keyOf = (x) => [nz(C.normBrand(x.brand)), nz(x.item), nz(x.spec)].join("|");
+  const planOf = (c) => { if (!plans.has(c.id)) { const pn = (S.names || {})[c.id] || {};
+      plans.set(c.id, { id: c.id, prev: c, pn, d: toEdit(c), nm: namesInit(pn, allRows(c)), ch: [], set: {}, claimed: new Set(), stars: {}, dels: [], lines: 0, stale: false, aliasW: false }); }
+    return plans.get(c.id); };
+  P.lines.forEach((L) => {
+    const g = L.g, cid = EDV(g.cid);
+    let c = null;
+    if (cid) { c = byId.get(cid); if (!c) { W(L.n, "열쇠의 카드를 못 찾았어요 · 건너뜀"); return; } if (c.deleted) { W(L.n, `휴지통에 있는 카드(${c.item}) · 건너뜀`); return; } }
+    else {
+      if (!EDV(g.item)) { W(L.n, "품목이 비어 있어요 · 건너뜀"); return; }
+      const want = keyOf({ brand: EDV(g.brand), item: EDV(g.item), spec: EDV(g.spec) });
+      let m = live.filter((x) => keyOf(x) === want || (plans.has(x.id) && keyOf(plans.get(x.id).d) === want));
+      if (m.length > 1 && EDV(g.round)) m = m.filter((x) => C.roundNo(x.round) === C.roundNo(g.round));
+      if (m.length !== 1) { W(L.n, m.length ? "같은 브랜드·품목·규격 카드가 여러 장이에요 — 차수를 넣어 주세요 · 건너뜀" : `'${EDV(g.brand)} ${EDV(g.item)} ${EDV(g.spec)}' 카드가 없어요 (새 품목은 화면 [＋ 새 품목]) · 건너뜀`); return; }
+      c = m[0];
+    }
+    const p = planOf(c), d = p.d, prevRows = new Map((c.rows || []).map((r) => [r.id, r])); p.lines++;
+    if (L.sn && String(L.sn.u || "") !== String(c.updatedAt || "")) p.stale = true;
+    const nmB = (c.id && namesInit(p.pn, c.rows)) || { vsup: {} };
+    // 3방향 비교: 엑셀 값 = 원래 값(받을 때) → 안 고침 · 엑셀 값 = 지금 값 → 이미 그 값 · 그 밖 = 고침 (원래 값 ≠ 지금 값 = 받은 뒤 다른 곳에서도 바뀜)
+    //  원래 값이 없는 행(열쇠 없는 새 행 · 숨긴 칸을 지운 파일) = 빈 칸은 '안 고침'으로 봄(지우지 않음)
+    const tri = (k, cur) => { const f = g[k]; if (f === undefined || (!L.sn && EDV(f) === "")) return null; const o = L.sn ? L.sn.v[k] : cur; if (edSame(f, o) || edSame(f, cur)) return null; return { val: EDV(f), cf: !!L.sn && !edSame(o, cur) }; };
+    const rec = (where, k, b, a, cf, extra) => p.ch.push({ n: L.n, where, f: ED_LB[k] || k, b: EDV(b), a: EDV(a), cf: !!cf, ...(extra || {}) });
+    const bad = (k, v, why) => W(L.n, `${ED_LB[k]} '${EDV(v)}' — ${why} · 그 칸만 건너뜀`);
+    // ① 카드 칸 (여러 행에 같은 값 · 먼저 고친 행 값) — 열쇠 있는 행만 (열쇠 없는 새 행의 브랜드·품목·규격·차수는 카드 찾기용)
+    const cv0 = edVals(c, null, null, {}, true);
+    if (cid) ["brand", "item", "spec", "round", "qty"].forEach((k) => { const t = tri(k, cv0[k]); if (!t) return;
+      if (k === "qty" && t.val !== "" && C.num(t.val) == null) return bad(k, t.val, "숫자가 아니에요");
+      if (k === "item" && !t.val) return bad(k, t.val, "품목은 비울 수 없어요");
+      if (k in p.set) { if (!edSame(p.set[k], t.val)) W(L.n, `${ED_LB[k]}이(가) 행마다 달라요 — 먼저 나온 '${p.set[k]}'로`); return; }
+      p.set[k] = t.val; d[k] = t.val; rec("카드", k, cv0[k], t.val, t.cf); });
+    // ② 줄 찾기: 열쇠 → 같은 구성요소 이름 → 새 줄
+    const rid = EDV(g.rid), vid0 = EDV(g.vid), nameF = EDV(g.name), kindF = EDV(g.kind);
+    // 받은 뒤 빠진 줄·업체(다른 곳에서 뺌) = 건너뜀 — 예전 파일이 뺀 것을 몰래 되살리지 않게 (되살리기 = 카드 화면 '이력·뺀 것')
+    if (rid && !prevRows.has(rid)) { W(L.n, "받은 뒤 빠진 구성요소 줄이에요 · 건너뜀 (되살리려면 카드 화면 '이력·뺀 것')"); return; }
+    let row = rid ? d.rows.find((r) => r.id === rid) : null, isNewRow = false;
+    const r0 = row ? prevRows.get(row.id) : null;
+    if (row && vid0 && !C.vendorsOf(r0).some((x) => x.vid === vid0)) { W(L.n, `받은 뒤 빠진 업체(${vid0})예요 · 건너뜀 (되살리려면 카드 화면 '이력·뺀 것')`); return; }
+    if (row && vid0 && p.claimed.has(rid + "|" + vid0)) row = null;   // 같은 열쇠 행을 복사해 붙인 것 → 새 업체(또는 새 줄)
+    const isPh = !rid && !!cid && !nameF && !kindF && EDV(g.price) === "" && !EDV(g.vname);   // 줄 없는 카드 자리(안 채움)
+    if (isPh) return;
+    if (!row) {
+      if (!nameF && !kindF) { W(L.n, "구성요소가 비어 있어요 · 건너뜀"); return; }
+      row = d.rows.find((r) => nz(r.name) === nz(nameF) && (!kindF || !r.kind || nz(C.kindOf(kindF)) === nz(r.kind)) && String(r.name || "").trim());
+      if (!row) { isNewRow = true;
+        row = newRow({ kind: C.kindOf(kindF), name: nameF, use: EDV(g.use), inMfg: C.inMfgOf(g.inMfg) || "별도", per: C.perOf(g.per) || "개당", usage: EDV(g.usage) || "1", st: C.ROW_ST.includes(EDV(g.st)) ? EDV(g.st) : "", vendors: [] });
+        if (d.rows.length === 1 && C.rowEmpty(C.syncRow(d.rows[0]))) d.rows = []; d.rows.push(row);
+        p.ch.push({ n: L.n, where: nameF || kindF, f: "새 줄", b: "", a: [row.kind, row.name].filter(Boolean).join(" · "), kind: "new" }); }
+    }
+    const rl = row.name || row.kind || "구성요소";
+    // ③ 줄 칸 (있는 줄만 · 새 줄은 위에서 넣음)
+    if (r0 && row.id === rid && !isNewRow) {
+      const rv = edVals(c, r0, C.vendorsOf(r0)[0], nmB, true);
+      ["kind", "name", "use", "inMfg", "per", "usage", "st"].forEach((k) => { const t = tri(k, rv[k]); if (!t) return; const sk = row.id + "|" + k;
+        let val = t.val;
+        if (k === "kind" && val) val = C.kindOf(val);
+        if (k === "inMfg") { val = C.inMfgOf(val); if (!val) return bad(k, t.val, "'포함' 또는 '별도'만"); }
+        if (k === "per") { val = C.perOf(val); if (!val) return bad(k, t.val, "'개당' 또는 '1회'만"); }
+        if (k === "usage" && val !== "" && C.num(val) == null) return bad(k, t.val, "숫자가 아니에요");
+        if (k === "st" && val && !C.ROW_ST.includes(val)) return bad(k, t.val, "확정 · 임시 · 확인 필요 · 빈칸만");
+        if (k === "name" && !val && !row.kind) return bad(k, t.val, "구성요소와 구분을 둘 다 비울 수는 없어요");
+        if (sk in p.set) { if (!edSame(p.set[sk], val)) W(L.n, `${rl} ${ED_LB[k]}이(가) 업체 행마다 달라요 — 먼저 나온 '${p.set[sk]}'로`); return; }
+        p.set[sk] = val; row[k] = val; rec(rl, k, rv[k], val, t.cf); });
+    }
+    // ④ 업체: 열쇠(아직 안 쓴 것) → 그 업체 · 아니면 새 업체
+    let v = !isNewRow && vid0 && r0 && row.id === rid ? row.vendors.find((x) => x.vid === vid0) : null;
+    if (v && p.claimed.has(row.id + "|" + v.vid)) v = null;
+    const delF = EDV(g.del);
+    if (delF && !DEL_OK.test(delF)) W(L.n, `빼기 칸 '${delF}' — 빼려면 O 만 · 이 행은 빼지 않음`);
+    const wantDel = DEL_OK.test(delF);
+    if (v) {
+      p.claimed.add(row.id + "|" + v.vid);
+      const pv = C.vendorsOf(r0).find((x) => x.vid === v.vid) || v, vv = edVals(c, r0, pv, nmB, true), vl = `${rl} · ${v.vid}`;
+      const lockN = isNotion(v) ? N_LOCK : new Set();
+      ["price", "cur", "vat", "moq", "lead", "qd", "vu", "memo"].forEach((k) => { const t = tri(k, vv[k]); if (!t) return;
+        if (lockN.has(k)) { p.ch.push({ n: L.n, where: vl, f: ED_LB[k], b: EDV(vv[k]), a: t.val, skip: "노션 견적 — 노션에서 고쳐요" }); return; }
+        let val = t.val;
+        if (["price", "moq"].includes(k) && val !== "" && C.num(val) == null) return bad(k, t.val, "숫자가 아니에요");
+        if (k === "cur") { val = CUR_OF(val); if (val == null) return bad(k, t.val, "원(빈칸) · USD · CNY · JPY · EUR 만"); }
+        if (k === "vat") { val = C.vatOf(val); }
+        if (k === "vu" && val) val = C.parseDate(val) || val;
+        v[k] = val; rec(vl, k, vv[k], val, t.cf); });
+      // 업체 이름 (실제 이름 · 가칭 파일이면 무시)
+      const tn = tri("vname", vv.vname);
+      if (tn) { if (P.alias) { if (!p.aliasW) { p.aliasW = true; W(L.n, "가칭으로 받은 파일이라 업체 이름 칸은 무시해요"); } }
+        else { p.nm.vsup[row.id] = { ...(p.nm.vsup[row.id] || {}), [v.vid]: tn.val }; rec(vl, "vname", vv.vname, tn.val, tn.cf); } }
+      // ★ 적용 (모아 두었다 마지막에)
+      (p.stars[row.id] = p.stars[row.id] || []).push({ vid: v.vid, star: !!EDV(g.on), orig: L.sn ? !!EDV(L.sn.v.on) : v.vid === C.selOf(r0), n: L.n });
+      if (wantDel) p.dels.push({ rid: row.id, vid: v.vid, n: L.n });
+    } else {
+      if (wantDel) { W(L.n, "새 행에 빼기 O — 무시"); }
+      const price = EDV(g.price), nameV = EDV(g.vname);
+      if (!isNewRow && price === "" && !nameV) { W(L.n, "새 업체인데 견적 단가·업체 이름이 비어 있어요 · 건너뜀"); return; }
+      if (price !== "" && C.num(price) == null) { W(L.n, `견적 단가 '${price}' — 숫자가 아니에요 · 건너뜀`); if (isNewRow && !row.vendors.length) { d.rows = d.rows.filter((r) => r !== row); p.ch = p.ch.filter((x) => !(x.kind === "new" && x.n === L.n)); } return; }
+      let letter = (EDV(g.letter).toUpperCase().match(/^[A-Z]/) || [])[0];
+      if (!letter || row.vendors.some((x) => x.vid === letter)) letter = C.nextVid(row.vendors);
+      const cur = CUR_OF(g.cur), a = row.vendors[0];
+      if (cur == null) W(L.n, `통화 '${EDV(g.cur)}' — 원(빈칸)으로`);
+      const nv = { ...newVendor(letter), price, vat: C.vatOf(g.vat) || (a && a.vat) || "V-", cur: cur || "", moq: EDV(g.moq), lead: EDV(g.lead), qd: EDV(g.qd), vu: C.parseDate(g.vu) || EDV(g.vu), memo: EDV(g.memo) };
+      row.vendors.push(nv); p.claimed.add(row.id + "|" + letter);
+      if (!row.vendors.some((x) => x.vid === row.sel) || row.vendors.length === 1) row.sel = letter;
+      if (nameV && !P.alias) p.nm.vsup[row.id] = { ...(p.nm.vsup[row.id] || {}), [letter]: nameV };
+      p.ch.push({ n: L.n, where: rl, f: "새 업체", b: "", a: `${letter}${nameV && !P.alias ? " " + nameV : ""} · ${price === "" ? "단가 없음" : price + (nv.cur ? " " + nv.cur : "원")} ${nv.vat}`, kind: "new" });
+      if (EDV(g.on) && !isNewRow) (p.stars[row.id] = p.stars[row.id] || []).push({ vid: letter, star: true, orig: false, n: L.n });
+      else if (EDV(g.on) && isNewRow) row.sel = letter;
+    }
+    // 환율 (카드 · 통화마다)
+    const curF = CUR_OF(g.cur);
+    if (curF && g.fx !== undefined) { const t = tri("fx", (c.fx || {})[curF] ?? ""); const sk = "fx|" + curF;
+      if (t) { if (t.val !== "" && !(C.num(t.val) > 0)) bad("fx", t.val, "0보다 큰 숫자만");
+        else if (sk in p.set) { if (!edSame(p.set[sk], t.val)) W(L.n, `${curF} 환율이 행마다 달라요 — 먼저 나온 '${p.set[sk]}'로`); }
+        else { p.set[sk] = t.val; d.fx = { ...(d.fx || {}), [curF]: t.val }; rec("카드", "fx", (c.fx || {})[curF] ?? "", t.val, t.cf, { f: `환율 ${curF}` }); } } }
+  });
+  // ★ 적용 업체 · 빼기
+  plans.forEach((p) => { const d = p.d;
+    Object.entries(p.stars).forEach(([rid, list]) => { const row = d.rows.find((r) => r.id === rid); if (!row) return;
+      const added = list.filter((x) => x.star && !x.orig);   // 새로 ★ 붙인 업체 (★ 만 지운 것 = 그대로)
+      if (added.length > 1) { W(added[1].n, `${row.name || "구성요소"}: ★가 여러 개 — 적용 업체 그대로`); return; }
+      const pick = added[0];
+      if (pick && pick.vid !== row.sel) { p.ch.push({ n: pick.n, where: row.name || row.kind || "구성요소", f: "적용 업체", b: row.sel, a: pick.vid }); row.sel = pick.vid; } });
+    const byRow = {}; p.dels.forEach((x) => { (byRow[x.rid] = byRow[x.rid] || []).push(x); });
+    Object.entries(byRow).forEach(([rid, xs]) => { const row = d.rows.find((r) => r.id === rid); if (!row) return; const out = new Set(xs.map((x) => x.vid)), rl = row.name || row.kind || "구성요소";
+      if (row.vendors.every((v) => out.has(v.vid))) { d.rows = d.rows.filter((r) => r !== row); p.ch.push({ n: xs[0].n, where: rl, f: "줄 빼기", b: `업체 ${row.vendors.length}곳`, a: "→ 뺀 것(되살리기 가능)", kind: "del" }); return; }
+      row.vendors.filter((v) => out.has(v.vid)).forEach((v) => p.ch.push({ n: xs.find((x) => x.vid === v.vid).n, where: rl, f: "업체 빼기", b: v.vid, a: `→ 뺀 것(되살리기 가능)${isNotion(v) ? " · 노션 견적은 다음 동기화 때 다시 들어와요" : ""}`, kind: "del" }));
+      const keep = row.vendors.filter((v) => !out.has(v.vid)); if (!keep.some((v) => v.vid === row.sel)) { p.ch.push({ n: xs[0].n, where: rl, f: "적용 업체", b: row.sel, a: keep[0].vid, note: "적용 업체를 빼서" }); row.sel = keep[0].vid; } row.vendors = keep; });
+    if (!d.rows.length) d.rows = [newRow()];
+    const after = fromEdit(d), x0 = C.cardCalc(p.prev), x1 = C.cardCalc(after);
+    p.unit0 = C.qtyNeed(p.prev) ? null : x0.unit; p.unit1 = C.qtyNeed(after) ? null : x1.unit;
+    p.real = p.ch.filter((x) => !x.skip).length;
+  });
+  const list = [...plans.values()];
+  return { plans: list, warns, nLines: P.lines.length, changed: list.filter((p) => p.real), same: list.filter((p) => !p.real) };
+}
 
 // ══ 일정 (2026-11-25 송희님): 업체를 바꾸면 리드타임이 바뀌고 발주상차 가능일이 바로 다시 계산 ══
 const WD = ["일", "월", "화", "수", "목", "금", "토"];
@@ -2149,10 +2427,10 @@ function T3Tab({ X, setX, ro, cc }) {
     <p class="foot">완료·해당 없음 ${done} / ${l.length} · 기본 항목은 이름만 넣어 뒀어요(나라별 법 규정은 넣지 않음)</p></div>`;
 }
 // ── 상세 화면 틀 (같은 틀 안 · 가격정책표 도구줄·탭 모양) ──
-function Frame({ title, meta, tabs, tab, setTab, right, close, rawClose, children, bar, label }) {
+function Frame({ title, meta, tabs, tab, setTab, right, close, rawClose, children, bar, label, lead }) {
   useBackClose(true, rawClose || close);
   return html`<div class="sheet" role="dialog" aria-label=${label || title}>
-    <div class="dhead"><div class="r1"><button type="button" class="tbtn" onClick=${close}>← 목록</button><div class="tt">${title}</div><div class="meta">${meta || ""}</div><span class="sp"></span>${right || ""}</div>
+    <div class="dhead"><div class="r1"><button type="button" class="tbtn" onClick=${close}>← 목록</button>${lead || ""}<div class="tt">${title}</div><div class="meta">${meta || ""}</div><span class="sp"></span>${right || ""}</div>
       ${tabs ? html`<div class="pstabs"><div class="tabbar" role="tablist">${tabs.map(([k, l, n]) => html`<button key=${k} type="button" role="tab" aria-selected=${tab === k} class=${tab === k ? "on" : ""} onClick=${() => setTab(k)}><span>${l}</span>${n != null && n !== "" ? html`<b>${n}</b>` : ""}</button>`)}</div></div>` : ""}
     </div>
     <div class="dbody">${children}</div>
@@ -2335,7 +2613,11 @@ function CardSheet({ id, ctx, onClose, onSaved }) {
       <button type="button" class="tbtn primary" style=${{ height: 32, padding: "0 18px" }} disabled=${busy || (!dirty && !!card)} onClick=${save}>${busy ? "저장 중…" : card ? "저장" : "만들기"}</button>
     </div></div>` : "";
   const meta = html`<${ImgSlot} src=${d.img} orig=${d.imgOrig} onSet=${(v, o) => setD((x) => ({ ...x, img: v, imgOrig: o || "" }))} ro=${ro} size=${36} title="완제품 사진" /><span>${live.brand || "브랜드 —"} · ${live.round || "차수 —"} · ${C.methodName(live.method) || "생산 방식 미정"}${live.origin ? " · " + live.origin : ""}</span>${stTag2(cst)}${live.need ? html`<span class="tag need">분해 필요</span>` : ""}${C.qtyNeed(live) ? html`<span class="tag chk" title="생산 수량이 비어 개당 금액이 모두 0이에요">수량 필요 · 생산 수량을 넣으면 원가가 계산돼요</span>` : ""}${ro ? html`<span class="tag off">보기 전용</span>` : ""}${card && card.updatedAt ? html`<span>마지막 ${who(card.updatedBy)} ${whenTxt(card.updatedAt)}</span>` : ""}`;
-  return html`<${Frame} title=${title} meta=${meta} close=${close} rawClose=${onClose} bar=${bar} tab=${tab} setTab=${setTab}
+  // 이 카드만 엑셀 (2026-12-07 송희님 14) — 저장된 값으로 · 같은 '고치기용' 양식 → 고쳐서 목록 [📥 엑셀 올리기]
+  const oneXl = () => { const it = (ctx.items || []).find((i) => i.c.id === (card && card.id)); if (!it) { setToast("저장된 카드가 아직 없어요"); return; }
+    exportXlsx(ctx, [it], { one: it.c }).then(() => setToast(isM && dirty ? "엑셀을 받았어요 · 저장 안 한 내용은 빠져 있어요" : "엑셀을 받았어요")).catch((e) => { console.error("[엑셀 받기] 실패", e); setToast("엑셀 못 받았어요: " + (e.message || e)); }); };
+  const lead = card ? html`<button type="button" class="tbtn onexl" onClick=${oneXl} title="이 카드만 엑셀로 받기 — 흰 칸을 고쳐 목록의 [📥 엑셀 올리기]로 다시 올려요">📤 이 카드 엑셀</button>` : "";
+  return html`<${Frame} title=${title} meta=${meta} close=${close} rawClose=${onClose} bar=${bar} tab=${tab} setTab=${setTab} lead=${lead}
       tabs=${[["cost", "원가 계산"], ["cmp", "업체 비교", multiN || null], ...(cc ? [["t3", "3팀 진행 상황", X ? (X.t3 || []).filter((t) => t.st !== "완료" && t.st !== "해당 없음").length || null : null]] : []), ["sched", cc ? "일정 (1팀)" : "일정", sx && sx.ready ? "상차 " + (+sx.ready.slice(5, 7)) + "/" + (+sx.ready.slice(8, 10)) : null], ["hist", "이력·뺀 것", binOpen.length || (card && card.history ? card.history.length : 0)]]}
       right=${isM && card ? html`<button type="button" class="tbtn red" onClick=${del}>휴지통</button>` : ""}>
     ${tab !== "hist" && html`<${CountryBar} d0=${d0} cc=${cc} setCc=${(v) => { setCc(v); if (!v && tab === "t3") setTab("cost"); }} setD0=${setD0} ro=${ro} domUnit=${domUnit} unit=${x.unit} sx=${sx} />`}
@@ -2733,7 +3015,9 @@ async function readLinesFile(f) {
   if (/\.csv$/i.test(f.name) || /csv/.test(f.type)) wb = X.read((await f.text()).replace(/^﻿/, ""), { type: "string", raw: true });
   else wb = X.read(await f.arrayBuffer(), { type: "array", cellDates: true });
   let last = { ops: [], err: "줄 목록 시트를 못 찾았어요" };
-  for (const n of wb.SheetNames) { const r = sheetOps(X.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: true, defval: "" })); if (!r.err) return r; last = r; }
+  for (const n of wb.SheetNames) { const aoa = X.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: true, defval: "" });
+    if (edParse(aoa)) { last = { ops: [], err: "분해원가에서 받은 '고치기용' 엑셀이에요 — 목록의 [📥 엑셀 올리기]로 올려 주세요" }; continue; }   // 2026-12-07 · 칸 이름이 비슷해 잘못 읽지 않게
+    const r = sheetOps(aoa); if (!r.err) return r; last = r; }
   return last;
 }
 const RES_TXT = { added: ["tag ok", "추가"], updated: ["tag diff", "바뀜"], unchanged: ["tag off", "그대로"], unmatched: ["tag tmp", "연결 필요"], error: ["tag chk", "오류"], ignored: ["tag off", "무시"] };
@@ -2898,15 +3182,48 @@ function SeedSheet({ ctx, onClose }) {
   <//>`;
 }
 
+// ── 고치기용 미리 보기: 카드마다 바뀐 칸 '전 → 후' + 완제품 원가 전 → 후 ──
+function EdPreview({ ed, busy, done, on, tog, save }) {
+  const nCh = ed.changed.reduce((a, p) => a + p.real, 0), [allW, setAllW] = useState(false);
+  const cell = (v) => (v === "" ? html`<span class="dim">(빈칸)</span>` : v);
+  const unitTxt = (v) => (v == null ? "수량 필요" : W(v));
+  return html`<${React.Fragment}>
+    <div class="pl-line"><span>바뀐 카드 <b class="big">${ed.changed.length}장</b></span><i>·</i><span>바뀐 칸 <b>${nCh}</b></span><i>·</i><span class="dim">그대로 ${ed.same.length}장 · 읽은 행 ${ed.nLines}${ed.warns.length ? ` · 건너뜀 ${ed.warns.length}` : ""}</span><span style=${{ flex: 1 }}></span>
+      ${ed.changed.length > 0 && html`<button type="button" class="tbtn primary" disabled=${busy || !on} onClick=${save}>${busy ? `반영 중… ${done}/${on}` : `${on}장 반영`}</button>`}</div>
+    ${!ed.changed.length && html`<div class="empty">바뀐 칸이 없어요${ed.same.length ? ` (카드 ${ed.same.length}장 그대로)` : ""} — 저장할 것이 없어요.</div>`}
+    ${ed.warns.length > 0 && html`<div class="warn" style=${{ margin: "0 18px 8px", borderRadius: 6 }}><b>건너뛴 행·칸 ${ed.warns.length}개</b> — 아래만 빼고 반영돼요
+      <ul style=${{ margin: "4px 0 0", paddingLeft: 18 }}>${(allW ? ed.warns : ed.warns.slice(0, 8)).map((w, k) => html`<li key=${k}>${w.n}행: ${w.t}</li>`)}</ul>
+      ${ed.warns.length > 8 && !allW ? html`<button type="button" class="lnk" onClick=${() => setAllW(true)}>나머지 ${ed.warns.length - 8}개 더 보기</button>` : ""}</div>`}
+    ${ed.changed.map((p) => { const c = p.prev, d = p.d, du = p.unit0 != null && p.unit1 != null ? p.unit1 - p.unit0 : null;
+      return html`<div class="panel" key=${p.id}><div class="ph edph"><label class="edck"><input type="checkbox" checked=${p.on} onChange=${() => tog(p.id)} aria-label="반영할지" />
+          <b>${d.brand || c.brand || "브랜드 —"} · ${d.item || c.item} ${d.spec || ""}</b><span class="dim"> · ${d.round || c.round || "차수 —"}</span></label>
+        <span class="rt">완제품 원가 (V-) ${unitTxt(p.unit0)} → <b>${unitTxt(p.unit1)}</b>${du != null ? html` <span class=${sgnCls(du)}>${sgn(du)}</span>` : ""}</span></div>
+        ${p.stale && html`<div class="note" style=${{ padding: "6px 18px 0", color: "var(--gd)" }}>받은 뒤 이 카드가 다른 곳에서 바뀌었어요 — 엑셀에서 고친 칸만 반영돼요(나머지는 지금 값 그대로)</div>`}
+        <div class="pb flush"><div class="gridwrap"><table class="grid edtbl" style=${{ minWidth: 560 }}><thead><tr><th class="num">행</th><th>어디</th><th>칸</th><th>전</th><th>후</th><th>비고</th></tr></thead>
+        <tbody>${p.ch.map((x, k) => html`<tr key=${k} class=${x.skip ? "edskip" : x.kind === "new" ? "ednew" : x.kind === "del" ? "eddel" : ""}><td class="num dim edn">${x.n}</td><td class="edw">${x.where}</td><td class="nw edf">${x.f}</td><td class="edb">${cell(x.b)}</td><td class="eda"><b>${cell(x.a)}</b></td>
+          <td class=${"edr" + (x.skip || x.cf || x.note || x.kind ? " has" : "")} style=${{ fontSize: 11.5, color: "var(--ink2)" }}>${x.skip ? html`<span class="tag">안 바꿈</span> ${x.skip}` : x.cf ? html`<span class="tag chk">받은 뒤 바뀜</span> 지금 값 → 엑셀 값` : x.note || (x.kind === "new" ? html`<span class="tag ok">추가</span>` : x.kind === "del" ? html`<span class="tag tmp">빼기</span>` : "")}</td></tr>`)}</tbody></table></div></div></div>`; })}
+    <p class="foot">· 바뀐 칸만 저장돼요(이력에 '엑셀 올리기(고치기용)' · 바뀌기 전 카드는 이력 보관함 → [이 변경 전으로] 되돌리기) · 뺀 줄·업체는 '이력·뺀 것' 탭에서 [되살리기]
+      <br />· 엑셀에서 행을 지운 것은 빼지 않아요 — 빼려면 '빼기' 칸에 O · 회색 칸(계산·열쇠)·노션 견적 칸은 바꾸지 않아요 · 새 품목(카드)은 화면 [＋ 새 품목]으로</p>
+  <//>`;
+}
 // ── 엑셀 올리기 (v7 · 품목별 시트 1장) ──
 function ImportSheet({ ctx, onClose }) {
   const { S, user, refList, setToast } = ctx;
   const [st, setSt] = useState({ file: "", items: [], busy: false, err: "", done: 0 });
   const keyOf = (c) => [nz(C.normBrand(c.brand)), nz(c.item), nz(c.spec), C.roundNo(c.round)].join("|");
   const read = async (f) => {
-    if (!f) return; setSt((s) => ({ ...s, busy: true, err: "", items: [] }));
+    if (!f) return; setSt((s) => ({ ...s, busy: true, err: "", items: [], ed: null }));
     try {
       const X = await loadXLSX(), wb = X.read(await f.arrayBuffer(), { type: "array" });
+      // ① 분해원가에서 받은 엑셀('고치기용' 시트 · 2026-12-07 송희님 14) → 바뀐 칸만
+      for (const name of [...wb.SheetNames].sort((a, b) => (b === "고치기용") - (a === "고치기용"))) {
+        const P = edParse(X.utils.sheet_to_json(wb.Sheets[name], { header: 1, raw: true, defval: "" })); if (!P) continue;
+        if (P.miss.length) { setSt({ file: f.name, items: [], busy: false, err: `'${name}' 시트에 꼭 있어야 하는 칸이 없어요: ${P.miss.join(" · ")} — 받은 파일의 칸 이름을 그대로 두세요`, done: 0 }); return; }
+        const ed = edPlan(S, P); ed.changed.forEach((p) => { p.on = true; });
+        console.log(`[엑셀 올리기·고치기용] ${f.name} › ${name} · 행 ${ed.nLines} · 바뀐 카드 ${ed.changed.length} · 그대로 ${ed.same.length} · 건너뜀 ${ed.warns.length}`);
+        setSt({ file: f.name, sheet: name, items: [], ed, busy: false, err: "", done: 0 }); return;
+      }
+      // ② 표준 원가계산기 v7 (품목별 시트 1장 = 카드 1장)
       const cards = (S.cards || []).filter((c) => !c.deleted), items = [];
       wb.SheetNames.forEach((name) => {
         if (C.sheetSkip(name)) return;
@@ -2946,13 +3263,33 @@ function ImportSheet({ ctx, onClose }) {
     } catch (e) { console.error("[엑셀 올리기] 저장 실패", e); setSt((s) => ({ ...s, busy: false, err: `${n}장 저장 뒤 멈췄어요: ${e.code || e.message}` })); }
   };
   const tog = (k) => setSt((s) => ({ ...s, items: s.items.map((x, j) => (j === k ? { ...x, on: !x.on } : x)) }));
-  return html`<${Frame} title="📥 엑셀 올리기 (표준 원가계산기 v7)" close=${onClose} meta=${html`<span>품목별 시트 1장 = 카드 1장 · '완제품 원가 요약'·'판매가'·'목록'·'양식(새 품목)' 시트는 건너뛰어요</span>`}>
+  // 고치기용 반영 — 카드마다 saveCard(이력 보관함·뺀 것 그대로) · 미리 보기 뒤 다른 곳에서 바뀐 카드는 건너뜀(다시 올리기)
+  const saveEd = async () => {
+    const todo = st.ed.changed.filter((p) => p.on); if (!todo.length) return;
+    setSt((s) => ({ ...s, busy: true, done: 0 }));
+    const ctxS = { user, amap: { ...(S.alias || {}) }, mfgList: S.mfgList, allCards: S.cards, allNames: S.names, onFileErr: (m) => setToast(m) };
+    let n = 0, saved = 0; const stale = [];
+    try {
+      for (const p of todo) {
+        const cur = ((ctx.getS ? ctx.getS() : S).cards || []).find((c) => c.id === p.id);
+        if (!cur || String(cur.updatedAt || "") !== String(p.prev.updatedAt || "")) stale.push(p.prev.item);
+        else { const r = await saveCard(ctxS, { id: p.id, prev: p.prev, prevNames: p.pn, d: p.d, nm: p.nm, why: `엑셀 올리기(고치기용) · ${st.file}` }); if (!r.same) saved++; }
+        n++; setSt((s) => ({ ...s, done: n }));
+      }
+      console.log(`[엑셀 올리기·고치기용] 반영 ${saved}장 · 미리 보기 뒤 바뀌어 건너뜀 ${stale.length}장`);
+      setToast(`엑셀 반영 · 카드 ${saved}장 저장 · 이력에 남았어요${stale.length ? ` · ${stale.length}장은 미리 보기 뒤 바뀌어 건너뜀(다시 올려 주세요)` : ""}`); onClose();
+    } catch (e) { console.error("[엑셀 올리기·고치기용] 저장 실패", e); setSt((s) => ({ ...s, busy: false, err: `${saved}장 저장 뒤 멈췄어요: ${e.code || e.message}` })); }
+  };
+  const togEd = (id) => setSt((s) => ({ ...s, ed: { ...s.ed, changed: s.ed.changed.map((p) => (p.id === id ? { ...p, on: !p.on } : p)) } }));
+  const ed = st.ed, edOn = ed ? ed.changed.filter((p) => p.on).length : 0;
+  return html`<${Frame} title="📥 엑셀 올리기" close=${onClose} meta=${html`<span>① 분해원가에서 받은 엑셀('고치기용' 시트) → 바뀐 칸만 · ② 표준 원가계산기 v7 → 품목별 시트 1장 = 카드 1장</span>`}>
     <div class="panel"><div class="pb"><label class="dropz">
       <input type="file" accept=".xlsx,.xlsm,.xls" style=${{ display: "none" }} onChange=${(e) => read(e.target.files && e.target.files[0])} />
-      <b style=${{ color: "var(--gd)" }}>엑셀 파일 고르기</b><div class="note">${st.file ? `고른 파일: ${st.file}` : "A5~B11 기본 정보 · D5~E10 범위·유효기간·향료 · 12행 머리글 · 13~32행 구성요소"}</div></label>
+      <b style=${{ color: "var(--gd)" }}>엑셀 파일 고르기</b><div class="note">${st.file ? `고른 파일: ${st.file}${st.sheet ? ` › '${st.sheet}' 시트` : ""}` : html`분해원가 [📤 엑셀 받기]·[📤 이 카드 엑셀]로 받아 고친 파일 · 또는 표준 원가계산기 v7`}</div></label>
       ${st.busy && !st.items.length && html`<div class="ld">읽는 중…</div>`}
       ${st.err && html`<div class="err" style=${{ borderRadius: 6, marginTop: 8 }}>${st.err}</div>`}
     </div></div>
+    ${ed && html`<${EdPreview} ed=${ed} busy=${st.busy} done=${st.done} on=${edOn} tog=${togEd} save=${saveEd} />`}
     ${st.items.length > 0 && html`<${React.Fragment}>
       <div class="pl-line"><span>미리 보기 <b class="big">${st.items.length}장</b></span><i>·</i><span class="dim">저장 전 확인 · 엑셀이 계산해 둔 값과 화면 계산을 줄마다 대조</span><span style=${{ flex: 1 }}></span>
         <button type="button" class="tbtn primary" disabled=${st.busy || !st.items.some((i) => i.on)} onClick=${save}>${st.busy ? `저장 중… ${st.done}/${st.items.filter((i) => i.on).length}` : `${st.items.filter((i) => i.on).length}장 저장`}</button></div>

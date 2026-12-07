@@ -1,5 +1,6 @@
 // 분해원가 '발주 차수' 시험 (가짜 숫자) — 2026-12-07 송희님 17 "1.가"
-// 차수 3개(1차 확정 · 2차 확정 · 3차 예상) → 차수마다 완제품 원가 · 지금 대비 · 마진율·마진액 · 마케팅비 여력
+// 차수 3개(1차 확정 · 2차 확정 · 3차 예상) → 차수마다 완제품 원가 · 지금 대비 · 추천 판매가(판매가 3단계 가운데 30%) · 마진율
+// (2026-12-07 정정: 마케팅비 여력·목표 이익률은 화면·엑셀에서 뺌 · poMargin 함수·저장된 tgt 는 그대로라 아래 시험도 그대로)
 // 지금 카드 원가 줄·수량·환율은 안 바뀜 · 저장(poMerge) = 고친 칸만 · 다른 곳에서 먼저 바뀐 칸은 안 덮음 · 지우기 없음(숨김)
 // 사용: node po_test.js [pourstore-cost.html]
 const fs = require("fs"), vm = require("vm"), path = require("path"), assert = require("assert");
@@ -48,6 +49,19 @@ ok("목표 이익률 빈칸 = 여력 안 냄(마진은 냄) · 판매가 없음 
 ok("부가세 별도 채널(V-) = 판매가 그대로 · 카드 판매가 화면(marginCalc)과 같은 값", () => {
   const m = C.poMargin({ ...SALE, vat: "ex" }, 2535, 10), m0 = C.marginCalc({ price: 12900, fee: 0.108, logi: 3000, cost: 2535, vat: "ex" }); near(m.amt, m0.amt); near(m.net, 12900); near(m.room, m0.amt - 1290); });
 
+console.log("■ 추천 판매가 (판매가 3단계 40%·30%·20% · 가운데 30% = 추천 · 2026-12-07 정정)");
+ok("3단계 = 카드 '판매가' 화면과 같은 식(salePrice) · 단계마다 그 가격의 마진율 ≥ 목표", () => {
+  const a = C.recPrices(2535, SALE); assert.equal(a.length, 3); assert.deepEqual(a.map((x) => x.m), [0.4, 0.3, 0.2]);
+  a.forEach((x) => { assert.equal(x.price, C.salePrice({ cost: 2535, logi: 3000, margin: x.m, fee: 0.108 }).price); assert.ok(x.rate >= x.m - 1e-9, x.m + " " + x.rate); assert.equal(x.price % 100, 0); });
+  assert.ok(a[0].price > a[1].price && a[1].price > a[2].price); assert.equal(C.REC_STEP, 1); assert.equal(C.recOf(2535, SALE).price, a[1].price); });
+ok("부가세 별도 채널(V-) = 1.1 안 나눔 · (원가 + 배송비) ÷ (1 − 마진 − 수수료) → 100원 올림", () => {
+  const a = C.recPrices(2535, { ...SALE, vat: "ex" }); a.forEach((x) => { assert.equal(x.price, Math.ceil((2535 + 3000) / (1 - x.m - 0.108) / 100) * 100); assert.ok(x.rate >= x.m - 1e-9); assert.equal(x.vat, "ex"); }); });
+ok("판매가·채널이 없어도 계산(기본 = 부가세 포함 · 수수료 0 · 배송비 0) · 원가 없음/0 = 없음 · 너무 높은 수수료 = 그 단계 빈칸", () => {
+  const a = C.recPrices(1000, null); assert.equal(a[1].price, C.salePrice({ cost: 1000, logi: 0, margin: 0.3, fee: 0 }).price);
+  assert.equal(C.recPrices(null, SALE), null); assert.equal(C.recPrices(0, SALE), null); assert.equal(C.recOf("", SALE), null);
+  const h = C.recPrices(1000, { fee: 0.7, vat: "inc" }); assert.equal(h[0].price, null); assert.equal(h[0].rate, null); });
+ok("추천 판매가 계산은 카드 판매가·원가를 안 바꿈", () => { const c = card(), before = J(c); C.recPrices(C.classSums(c).unit, c.sale); PO.forEach((p) => C.recOf(C.poCalc(c, p).unit, SALE)); assert.equal(J(c), before); });
+
 console.log("■ 지금 카드는 안 바뀜");
 ok("poCalc·poMargin 뒤에도 카드 원가 줄·생산 수량·환율·판매가 그대로", () => { const c = card(), before = J(c); PO.forEach((p) => C.poMargin(SALE, C.poCalc(c, p).unit, 20)); assert.equal(J(c), before); });
 
@@ -78,14 +92,20 @@ ok("카드마다 차수 1행씩 + '새 차수 자리' 1행 · 열쇠(카드 id �
   assert.equal(rows.length, 4); assert.equal(rows[0][K("cid")].v, "t1"); assert.equal(rows[1][K("pid")].v, "p2"); assert.equal(rows[3][K("pid")].v, "");
   const sn = JSON.parse(rows[1][K("snap")].v); assert.equal(sn.length, C.PO_SNAP.length); assert.equal(sn[C.PO_SNAP.indexOf("tgt")], 20); assert.equal(sn[C.PO_SNAP.indexOf("st")], "확정");
   rows.forEach((r) => assert.equal(r.length, C.PO_XL.length)); });
-ok("계산 칸: 2차 완제품 원가 2,535 · 지금 기준 2,563 · 마진율·여력 · 3차 부자재 '빼기'", () => {
+ok("계산 칸: 2차 완제품 원가 2,535 · 지금 기준 2,563 · 3차 부자재 '빼기' · 마케팅비 여력·목표 이익률 칸 없음(2026-12-07 정정)", () => {
   const rows = C.poXlRows([{ c: card(), doc: { list: PO, tgt: 20 } }], { sale: () => SALE }), K = (k) => C.PO_XL.findIndex((d) => d[0] === k);
   near(rows[1][K("unit")].v, 2535); near(rows[1][K("base")].v, 2563); near(rows[1][K("diff")].v, -28); assert.equal(rows[2][K("sub")].v, "빼기");
-  const m = C.poMargin(SALE, 2535, 20); assert.equal(rows[1][K("amt")].v, Math.round(m.amt)); assert.equal(rows[1][K("room")].v, Math.round(m.room)); assert.ok(/%$/.test(rows[1][K("rate")].v)); });
-ok("판매가 없으면 마진 칸 빈칸 · 목표 이익률 빈칸이면 여력 = '목표 이익률 필요'", () => {
+  ["tgt", "room", "amt", "sale", "rate"].forEach((k) => assert.equal(K(k), -1, k + " 칸이 남아 있음"));
+  assert.ok(!C.PO_XL.some((d) => /여력|목표 이익률|마케팅/.test(d[1]))); });
+ok("추천 판매가 칸 = 판매가 3단계 가운데(30%) · 카드 채널 수수료·배송비·부가세 · 옆에 마진율", () => {
+  const rows = C.poXlRows([{ c: card(), doc: { list: PO, tgt: 20 } }], { sale: () => SALE }), K = (k) => C.PO_XL.findIndex((d) => d[0] === k);
+  const want = C.salePrice({ cost: 2535, logi: 3000, margin: 0.3, fee: 0.108 }).price; assert.equal(rows[1][K("rec")].v, want);
+  const mc = C.marginCalc({ price: want, fee: 0.108, logi: 3000, cost: 2535, vat: "inc" }); assert.equal(rows[1][K("recRate")].v, Math.round(mc.rate * 10000) / 100 + "%");
+  assert.ok(mc.rate >= 0.3 - 1e-9 && mc.rate < 0.31); assert.equal(C.PO_XL[K("rec")][2], "calc"); assert.equal(C.PO_XL[K("recRate")][2], "calc"); });
+ok("판매가 칸이 비어도 추천 판매가는 나옴(새 입력 칸 없음) · 원가가 없으면 빈칸", () => {
   const K = (k) => C.PO_XL.findIndex((d) => d[0] === k);
-  const a = C.poXlRows([{ c: card(), doc: { list: PO } }], { sale: () => null }); assert.equal(a[0][K("amt")].v, ""); assert.equal(a[0][K("sale")].v, "");
-  const b = C.poXlRows([{ c: card(), doc: { list: PO } }], { sale: () => SALE }); assert.equal(b[0][K("room")].v, "목표 이익률 필요"); });
+  const a = C.poXlRows([{ c: card(), doc: { list: PO } }], { sale: () => ({ ...SALE, price: "" }) }); assert.ok(a[1][K("rec")].v > 2535);
+  const b = C.poXlRows([{ c: card(), doc: { list: [{ id: "x", name: "9차", price: "", qty: 10 }] } }], { sale: () => SALE }); assert.equal(b[0][K("rec")].v, ""); assert.equal(b[0][K("recRate")].v, ""); });
 ok("엑셀 행은 카드를 안 바꿈 (원가 줄·수량·환율 그대로)", () => { const c = card(), before = J(c); C.poXlRows([{ c, doc: { list: PO, tgt: 20 } }], { sale: () => SALE }); assert.equal(J(c), before); });
 
 console.log(`\n발주 차수 시험 ${n}개 통과`);

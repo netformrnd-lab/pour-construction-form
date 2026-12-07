@@ -4292,9 +4292,9 @@ table.pm-lot td.cs-t{white-space:pre-wrap;min-width:240px;max-width:520px}table.
   //   = 지금 카드의 상품원가·물류·1회 자리에 그 차수 값을 끼움(완제품 매입이면 상품원가 줄만 바뀌는 셈) · 지금 카드 원가 줄·완제품 원가·가격정책표 값은 안 바꿈
   //  마진 = 카드 '판매가를 넣으면 마진' 칸(판매가·채널 부가세·수수료·물류비) 그대로 marginCalc · 마케팅비 여력 = 마진액 − 부가세 뺀 판매가 × 목표 이익률
   const PO_ST = [["done", "확정"], ["plan", "예상"]];
-  const PO_F = ["name", "st", "sup", "date", "qty", "price", "cur", "fx", "logi", "once", "incSub", "memo", "qr", "ev", "hidden"];
+  const PO_F = ["name", "st", "sup", "terms", "qi", "date", "qty", "price", "cur", "fx", "logi", "once", "incSub", "memo", "qr", "ev", "hidden"];
   const PO_NUM = ["qty", "price", "fx", "logi", "once"];
-  const PO_LB = { name: "차수", st: "상태", sup: "공급사", date: "발주일", qty: "발주수량", price: "매입단가", cur: "통화", fx: "환율", logi: "개당 물류비", once: "1회 비용 총액", incSub: "부자재 포함", memo: "메모", qr: "견적·발주 차수 글", ev: "근거 경로", hidden: "숨김" };
+  const PO_LB = { name: "차수", st: "상태", sup: "공급사", terms: "거래조건", qi: "품질 이슈", date: "발주일", qty: "발주수량", price: "매입단가", cur: "통화", fx: "환율", logi: "개당 물류비", once: "1회 비용 총액", incSub: "부자재 포함", memo: "메모", qr: "견적·발주 차수 글", ev: "근거 경로", hidden: "숨김" };
   const poStOf = (v) => { const s = String(v ?? "").trim(); if (!s) return ""; if (/^(done|확정|실제)/i.test(s)) return "done"; if (/^(plan|예상|계획|예정)/i.test(s)) return "plan"; return null; };
   const poIncOf = (v) => !(v === false || v === 0 || /^(x|n|no|false|빼기|뺌|미포함|불포함|아니오?)$/i.test(String(v ?? "").trim()));
   const poCurOf = (v) => { const s = String(v ?? "").trim().toUpperCase(); return !s || s === "원" || s === "KRW" || s === "₩" ? "" : s; };
@@ -4305,7 +4305,7 @@ table.pm-lot td.cs-t{white-space:pre-wrap;min-width:240px;max-width:520px}table.
     if (k === "st") return poStOf(v) || "plan";
     if (k === "cur") return poCurOf(v);
     if (k === "date") return parseDate(v) || String(v ?? "").trim();
-    return String(v ?? "").trim();
+    return String(v ?? "").replace(/\r\n?/g, "\n").trim();
   }
   function poNorm(p) { const o = p || {}, out = {}; PO_F.forEach((k) => { out[k] = poVal(k, o[k]); }); if (!out.cur) out.fx = ""; return out; }
   const poEq = (a, b) => (typeof a === "number" && typeof b === "number" ? Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(a)) : String(a) === String(b));
@@ -4325,7 +4325,7 @@ table.pm-lot td.cs-t{white-space:pre-wrap;min-width:240px;max-width:520px}table.
     const unit = need.length ? null : buy + sub + logi + oncePer;
     return { P, buy, fx: fx > 0 ? fx : null, fxSrc: !P.cur ? "krw" : P.fx !== "" ? "po" : fxC > 0 ? "card" : "none", sub, subFrom, logi, once, oncePer, unit, need, base, baseQn: cq, diff: unit == null || cq ? null : unit - base.unit };
   }
-  const PO_NEED = { price: "매입단가 필요", fx: "환율 필요", qty: "발주수량 필요(1회 비용 나누기)", subqty: "수량 필요(카드 생산 수량이 비어 부자재를 못 셈)" };
+  const PO_NEED = { price: "단가 미입력", fx: "환율 필요", qty: "발주수량 필요(1회 비용 나누기)", subqty: "수량 필요(카드 생산 수량이 비어 부자재를 못 셈)" };
   // 판매가 → 마진 · 마케팅비 여력 — s = {price, fee(0~1), logi(개당 물류비 · 배송비), vat(채널 부가세 기준)} · tgt = 목표 이익률(%)
   //  여력 = 부가세 뺀 판매가 − 원가 − 수수료 − 배송비 − 목표 이익(부가세 뺀 판매가 × 목표 이익률) = 마진액 − 목표 이익 · 빈 목표 = 여력 안 냄
   function poMargin(s, unit, tgt) {
@@ -4446,14 +4446,14 @@ table.pm-lot td.cs-t{white-space:pre-wrap;min-width:240px;max-width:520px}table.
   //  g: card(카드 찾기용) · po(차수 칸) · tgt(목표 이익률 · 카드마다 같은 값) · del(숨김 O) · calc(계산) · key(숨긴 열쇠 · 원래 값)
   const PO_XL = [
     ["brand", "브랜드", "card", 12], ["item", "품목", "card", 20], ["spec", "규격", "card", 9], ["round", "카드 차수", "card", 7],
-    ["name", "발주 차수", "po", 8], ["st", "상태(확정/예상)", "po", 9], ["sup", "공급사", "po", 16], ["date", "발주일", "po", 11], ["qty", "발주수량(MOQ)", "po", 10], ["price", "매입단가(V-·통화대로)", "po", 11], ["cur", "통화", "po", 7],
+    ["name", "발주 차수", "po", 8], ["st", "상태(확정/예상)", "po", 9], ["sup", "공급사", "po", 16], ["terms", "거래조건", "po", 13], ["qi", "품질 이슈", "po", 28], ["date", "발주일", "po", 11], ["qty", "발주수량(MOQ)", "po", 10], ["price", "매입단가(V-·통화대로)", "po", 11], ["cur", "통화", "po", 7],
     ["fx", "환율(비면 카드 환율)", "po", 10], ["logi", "개당 물류비(원·V-)", "po", 11], ["once", "1회 비용 총액(원·V-)", "po", 12], ["incSub", "지금 카드 부자재 포함(O/X)", "po", 10],
     ["memo", "메모", "po", 22], ["qr", "견적·발주 차수 글", "po", 24], ["ev", "근거 경로(| 구분)", "po", 30], ["hidden", "숨김(O)", "del", 7],
     ["buy", "매입(원·V-)", "calc", 10], ["sub", "부자재(V-)", "calc", 9], ["oncePer", "1회 개당(V-)", "calc", 9], ["unit", "완제품 원가(V-)", "calc", 11], ["base", "지금 기준 원가(V-)", "calc", 11], ["diff", "지금 대비", "calc", 9],
     ["rec", "추천 판매가(목표 마진 " + Math.round(SALE_MARGINS[REC_STEP] * 100) + "%·채널 기준)", "calc", 13], ["recRate", "마진율(추천가)", "calc", 8], ["evF", "근거 파일", "calc", 24],
     ["cid", "카드 id", "key", 12], ["pid", "차수 id", "key", 12], ["snap", "원래 값 (고치지 마세요)", "key", 30] ];
-  const PO_SNAP = ["name", "st", "date", "qty", "price", "cur", "fx", "logi", "once", "incSub", "memo", "qr", "ev", "hidden", "tgt", "sup"];   // sup = 공급사 (2026-12-08 22 · 맨 끝 = 예전 파일 '원래 값'도 그대로 읽힘)
-  function poXlVals(p) { const n = poNorm(p); return { name: n.name, st: n.st === "done" ? "확정" : "예상", sup: n.sup, date: n.date, qty: n.qty, price: n.price, cur: n.cur, fx: n.fx, logi: n.logi, once: n.once, incSub: n.incSub ? "O" : "X", memo: n.memo, qr: n.qr, ev: n.ev, hidden: n.hidden ? "O" : "" }; }
+  const PO_SNAP = ["name", "st", "date", "qty", "price", "cur", "fx", "logi", "once", "incSub", "memo", "qr", "ev", "hidden", "tgt", "sup", "terms", "qi"];   // sup = 공급사 · terms = 거래조건 · qi = 품질 이슈 (2026-12-08 22 · 맨 끝 = 예전 파일 '원래 값'도 그대로 읽힘 · 없는 칸 = 빈칸)
+  function poXlVals(p) { const n = poNorm(p); return { name: n.name, st: n.st === "done" ? "확정" : "예상", sup: n.sup, terms: n.terms, qi: n.qi, date: n.date, qty: n.qty, price: n.price, cur: n.cur, fx: n.fx, logi: n.logi, once: n.once, incSub: n.incSub ? "O" : "X", memo: n.memo, qr: n.qr, ev: n.ev, hidden: n.hidden ? "O" : "" }; }
   // list = [{c: 카드, doc: cost-names/_po-{카드}}] (보여 줄 순서) · o = {sale(c) → {price, fee, logi, vat} | null, roots(근거 기준 폴더)} → 행 = [{v, g, u?}]
   function poXlRows(list, o) {
     const O = o || {}, out = [], R2 = (v) => (v == null || !isFinite(v) ? "" : Math.round(v * 100) / 100), R0 = (v) => (v == null || !isFinite(v) ? "" : Math.round(v));
@@ -17668,8 +17668,8 @@ async function pmExportBook(){
       const note=`분해원가 발주 차수 · 받은 때 ${dTxt} · 대외비(마스터) — 흰 칸만 고쳐 분해원가 › [📥 엑셀 올리기]로 올려요 · 차수 1개 = 1행 · 카드마다 맨 아래 빈 행(새 차수 자리)에 적으면 새 차수 · 맨 아래 빈 30행 = 브랜드·품목·규격(+카드 차수)로 카드를 찾아 새 차수 · 숨기려면 '숨김' 칸에 O (행을 지워도 안 빠져요) · 회색 칸(찾기용·계산·열쇠)은 고쳐도 무시 · 지금 카드 원가 줄·가격정책표 값은 안 바뀌어요`;
       s9=[[{v:note,s:4}], POXL.map(([,lb,g])=>({v:lb,s:gH(g)}))];
       PCC.poXlRows(L.map(c=>({c, doc:(PMS.po||{})[c.id]||null})), {sale:saleOf, roots:PCC.evRoots(PMS.files)})
-        .forEach(row=>s9.push(row.map(x=>({v:x.v, ...(x.u?{u:x.u}:{}), s:(x.g==='po'||x.g==='tgt'||x.g==='del')?0:x.u?10:11}))));
-      for(let k=0;k<30;k++) s9.push(POXL.map(([,,g])=>({v:'',s:(g==='calc'||g==='key')?11:0})));
+        .forEach(row=>s9.push(row.map((x,j)=>({v:x.v, ...(x.u?{u:x.u}:{}), s:(x.g==='po'||x.g==='tgt'||x.g==='del')?(POXL[j][0]==='qi'?7:0):x.u?10:11}))));   // 7 = 흰 칸 줄바꿈 (품질 이슈 여러 줄 · 2026-12-08 22)
+      for(let k=0;k<30;k++) s9.push(POXL.map(([kk,,g])=>({v:'',s:(g==='calc'||g==='key')?11:kk==='qi'?7:0})));
       console.log(`[상품 마스터] 엑셀 ⑨ 발주 차수 카드 ${L.length}장 · 차수 ${Object.values(PMS.po||{}).reduce((a,d)=>a+((d&&d.list)||[]).length,0)}개`); }
     s3.slice(1).forEach(row=>row.forEach(c=>{ if(c.s===4) c.s=9; else if(c.s===10) c.s=14; }));   // ③ = 한 줄 (줄바꿈 없는 노란 칸·링크 · 2026-12-08 21)
     const W2=cols.map(c=>c[2]);

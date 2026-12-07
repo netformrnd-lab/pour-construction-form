@@ -110,7 +110,7 @@ ok("엑셀 행은 카드를 안 바꿈 (원가 줄·수량·환율 그대로)", 
 
 console.log("■ 공급사 칸 (2026-12-08 송희님 22 B — 차수마다 어느 업체에서 샀는지)");
 ok("PO_XL 에서 '공급사' = '상태' 바로 다음 · 흰 칸(po) · 원래 값 맨 끝 sup", () => { const K = (k) => C.PO_XL.findIndex((d) => d[0] === k);
-  assert.equal(K("sup"), K("st") + 1); assert.equal(C.PO_XL[K("sup")][1], "공급사"); assert.equal(C.PO_XL[K("sup")][2], "po"); assert.equal(C.PO_SNAP[C.PO_SNAP.length - 1], "sup"); assert.ok(C.PO_F.includes("sup")); });
+  assert.equal(K("sup"), K("st") + 1); assert.equal(C.PO_XL[K("sup")][1], "공급사"); assert.equal(C.PO_XL[K("sup")][2], "po"); assert.deepEqual(C.PO_SNAP.slice(-3), ["sup", "terms", "qi"]); assert.ok(C.PO_F.includes("sup")); });
 ok("기본 = 빈칸 · 엑셀 행·원래 값에 공급사 그대로", () => { const K = (k) => C.PO_XL.findIndex((d) => d[0] === k);
   assert.equal(C.poNorm({}).sup, ""); const rows = C.poXlRows([{ c: card(), doc: { list: [{ ...PO[0], sup: "가짜공장A" }, PO[1]] } }], { sale: () => SALE });
   assert.equal(rows[0][K("sup")].v, "가짜공장A"); assert.equal(rows[1][K("sup")].v, ""); assert.equal(JSON.parse(rows[0][K("snap")].v)[C.PO_SNAP.indexOf("sup")], "가짜공장A"); });
@@ -119,5 +119,28 @@ ok("공급사 바꾸기 = 전 값 이력 · 먼저 바뀐 공급사는 안 덮�
   near(C.poCalc(card(), p).unit, before);
   const r2 = C.poMerge(r.doc, [{ id: "n1", set: { sup: { from: "", to: "가짜공장B" } } }], null, META()); assert.equal(r2.doc.list[0].sup, "가짜공장A"); assert.equal(r2.skip.length, 1); });
 ok("공급사만 넣은 차수도 빈 차수가 아님 · 칸 이름 '공급사'", () => { assert.equal(C.PO_LB.sup, "공급사"); const p = C.poNorm({ sup: "가짜공장A" }); assert.equal(p.sup, "가짜공장A"); });
+
+ok("거래조건 = '공급사' 바로 다음 흰 칸 · 자유 글 그대로 · 기본 빈칸 · 원가 계산엔 안 씀 (2026-12-08 22 추가)", () => { const K = (k) => C.PO_XL.findIndex((d) => d[0] === k);
+  assert.equal(K("terms"), K("sup") + 1); assert.equal(C.PO_XL[K("terms")][1], "거래조건"); assert.equal(C.PO_XL[K("terms")][2], "po"); assert.equal(C.PO_LB.terms, "거래조건");
+  assert.equal(C.poNorm({}).terms, ""); assert.equal(C.poNorm({ terms: " EXW (가짜 표기 CIF) " }).terms, "EXW (가짜 표기 CIF)");
+  const a = C.poCalc(card(), PO[1]).unit, b = C.poCalc(card(), { ...PO[1], terms: "DAP" }).unit; near(a, b);
+  const rows = C.poXlRows([{ c: card(), doc: { list: [{ ...PO[0], sup: "가짜공장A", terms: "FOB" }] } }], { sale: () => SALE });
+  assert.equal(rows[0][K("terms")].v, "FOB"); assert.equal(JSON.parse(rows[0][K("snap")].v)[C.PO_SNAP.indexOf("terms")], "FOB"); });
+ok("거래조건 바꾸기 = 전 값 이력 · 먼저 바뀐 값은 안 덮음", () => { const d = add3().doc;
+  const r = C.poMerge(d, [{ id: "n2", set: { terms: { from: "", to: "CIF" } } }], null, META()); const p = r.doc.list[1]; assert.equal(p.terms, "CIF"); assert.equal(p.hist[0].from.terms, "");
+  const r2 = C.poMerge(r.doc, [{ id: "n2", set: { terms: { from: "", to: "EXW" } } }], null, META()); assert.equal(r2.doc.list[1].terms, "CIF"); assert.equal(r2.skip.length, 1); });
+
+ok("품질 이슈 = 거래조건 다음 흰 칸 · 여러 줄 그대로 · 기본 빈칸 · 원가 계산엔 안 씀 · 이력", () => { const K = (k) => C.PO_XL.findIndex((d) => d[0] === k);
+  assert.equal(K("qi"), K("terms") + 1); assert.equal(C.PO_XL[K("qi")][1], "품질 이슈"); assert.equal(C.PO_XL[K("qi")][2], "po"); assert.equal(C.PO_LB.qi, "품질 이슈"); assert.equal(C.poNorm({}).qi, "");
+  const t = "2차분 점도 높음\n교환 30개 (가짜)"; assert.equal(C.poNorm({ qi: t }).qi, t);
+  near(C.poCalc(card(), { ...PO[1], qi: t }).unit, C.poCalc(card(), PO[1]).unit);
+  const rows = C.poXlRows([{ c: card(), doc: { list: [{ ...PO[0], qi: t }] } }], { sale: () => SALE }); assert.equal(rows[0][K("qi")].v, t); assert.equal(JSON.parse(rows[0][K("snap")].v)[C.PO_SNAP.indexOf("qi")], t);
+  const d = add3().doc, r = C.poMerge(d, [{ id: "n1", set: { qi: { from: "", to: t } } }], null, META()); assert.equal(r.doc.list[0].qi, t); assert.equal(r.doc.list[0].hist[0].from.qi, ""); });
+ok("매입단가 모르는 차수(예: 2025 구매대행분)도 저장 · 완제품 원가 = '단가 미입력' (0원 아님)", () => { const K = (k) => C.PO_XL.findIndex((d) => d[0] === k);
+  const p = { id: "x9", name: "2025 구매대행분", st: "done", qty: 500, price: "", sup: "가짜대행사", terms: "DAP" }, r = C.poCalc(card(), p);
+  assert.equal(r.unit, null); assert.equal(r.buy, null); assert.deepEqual(Array.from(r.need), ["price"]); assert.equal(C.PO_NEED.price, "단가 미입력"); assert.equal(r.diff, null);
+  const rows = C.poXlRows([{ c: card(), doc: { list: [p] } }], { sale: () => SALE }); assert.equal(rows[0][K("unit")].v, "단가 미입력"); assert.equal(rows[0][K("rec")].v, ""); assert.equal(rows[0][K("buy")].v, "");
+  const m = C.poMerge({ card: "t1" }, [{ set: { name: { from: "", to: p.name }, st: { from: "", to: "done" }, qty: { from: "", to: 500 }, sup: { from: "", to: p.sup }, terms: { from: "", to: "DAP" } } }], null, META());
+  assert.equal(m.doc.list.length, 1); assert.equal(m.doc.list[0].price ?? "", ""); assert.equal(m.doc.list[0].name, "2025 구매대행분"); });
 
 console.log(`\n발주 차수 시험 ${n}개 통과`);

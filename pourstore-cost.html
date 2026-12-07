@@ -142,6 +142,16 @@ table.grid.lst{font-size:14px}.grid.lst .pname{font-size:15.5px}.grid.lst .pspec
 .hv{font-size:28px;font-weight:800;letter-spacing:-.5px;font-variant-numeric:tabular-nums;margin:2px 0;color:var(--ink)}.hv.red{color:var(--red)}.hv.qneed{font-size:22px}
 .hs{font-size:13px;color:var(--ink2);line-height:1.45}
 .ckapply{font-size:14px;margin:0 2px 12px}
+/* 매입 방식 한 줄 (2026-12-07 18+ · 가장 눈에 띄게) · 줄 꼬리표·포함 칩은 덜 강조 */
+.buyline{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1.35fr) auto minmax(0,.8fr);align-items:start;gap:0 14px;background:var(--gdeep);color:#fff;border-radius:16px;padding:14px 20px;margin:0 0 12px;font-size:16px;line-height:1.35}
+.bl-i{min-width:0}.bl-l{font-weight:600;color:#BFE3CB;margin-right:8px}.buyline b{font-size:24px;font-weight:800;letter-spacing:-.4px;font-variant-numeric:tabular-nums}
+.bl-p{display:block;font-size:14.5px;color:#E3F1E8;margin-top:2px}.bl-op{font-size:24px;font-weight:300;color:#8FC6A3;line-height:1.3}
+.blchk{font-size:14px;margin:-4px 2px 12px;color:#8A4B00}.blchk b{color:#8A4B00}
+.bw{display:inline-block;margin-left:8px;font-size:12px;font-weight:700;padding:0 8px;line-height:21px;border-radius:11px;vertical-align:2px;white-space:nowrap;background:#F1F2F5;color:#5A6572}
+.bw-inc{background:#E3F1E8;color:var(--gd)}.bw-chk{background:#FFF1DC;color:#8A4B00}.bw-main{background:#fff;color:var(--gdeep);box-shadow:inset 0 0 0 1px #8FC6A3}
+.incs{display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center;margin:6px 0 0 40px;font-size:13px;color:var(--ink2)}
+.inc-c{background:#F3FAF5;border:1px solid var(--gline);color:var(--gd);border-radius:11px;padding:0 9px;line-height:22px;font-weight:600}.inc-c.norow{border-style:dashed}
+.ckamt.inc{font-size:15px;color:var(--gd)}.incin{margin-top:4px}
 .potag{display:inline-block;font-size:11px;font-weight:600;color:var(--ink2);background:#F1F2F5;border-radius:6px;padding:0 5px;line-height:17px;vertical-align:1px}
 .ckph{display:flex;align-items:center;gap:8px;margin:4px 2px 8px;font-size:16px}.ckph .sp{flex:1}.ckph .tbtn{height:40px;font-size:15px;padding:0 16px;border-radius:10px}
 .cklist{display:flex;flex-direction:column;gap:8px}
@@ -165,7 +175,8 @@ table.grid.lst{font-size:14px}.grid.lst .pname{font-size:15.5px}.grid.lst .pspec
 @media(max-width:700px){
   .ckv{padding:10px 10px 20px}.ckhead{padding:14px}.ckno{min-width:48px;height:48px;font-size:22px;border-radius:12px}.ckfn{font-size:17px}.bigbtn{width:100%}
   .hero{grid-template-columns:1fr 1fr;gap:8px}.hero .hn:first-child{grid-column:1/-1}.hn{padding:12px 14px}.hv{font-size:24px}.hero .hn:first-child .hv{font-size:30px}
-  .ckr2,.ckr3{margin-left:0}.ckr3 .ckbtn{flex:1 1 0;padding:0 8px}.ckwho{flex-basis:100%}
+  .ckr2,.ckr3,.incs{margin-left:0}.ckr3 .ckbtn{flex:1 1 0;padding:0 8px}.ckwho{flex-basis:100%}
+  .buyline{grid-template-columns:1fr;gap:8px;padding:12px 16px}.bl-op{display:none}.buyline b{font-size:21px}.bl-i+.bl-op+.bl-i::before{content:"+";color:#8FC6A3;font-size:20px;font-weight:300;margin-right:6px}
   .ckname{font-size:16.5px}.subtabs{padding:0 12px 8px}.editbar{padding:8px 12px 0}
   .dhead .meta .mlast{display:none}   /* 폰: 머리 줄이기 (마지막 고친 사람·때 = 더보기 › 이력) */
 }
@@ -446,7 +457,7 @@ table.vt{border-collapse:separate;border-spacing:0;font-size:12px;background:#ff
     return "V?";
   };
   const perOf = (v) => { const s = String(v ?? ""); return /1\s*회/.test(s) ? "1회" : /개당/.test(s) ? "개당" : ""; };
-  const inMfgOf = (v) => { const s = String(v ?? "").trim(); return /^포함/.test(s) ? "포함" : /^별도/.test(s) ? "별도" : ""; };
+  const inMfgOf = (v) => { const s = String(v ?? "").trim(); return /^포함|^본품\s*단가에\s*포함/.test(s) ? "포함" : /^(별도|따로)/.test(s) ? "별도" : ""; };   // '따로 매입' · '본품 단가에 포함' 글자도 (2026-12-07 18+ · '본품'만 = 빈칸)
   const kindOf = (v) => {
     const s = String(v ?? "").trim(); if (!s) return "";
     if (KINDS.includes(s)) return s;
@@ -585,6 +596,28 @@ table.vt{border-collapse:separate;border-spacing:0;font-size:12px;background:#ff
   const CLS_NAME = { p: "상품원가", s: "부자재원가", l: "물류·통관·1회" };
   function clsOf(r) { const k = (r && r.kind) || "기타"; if (CLS_P.includes(k)) return "p"; if (CLS_S.includes(k)) return "s"; if (k === "기타" && /완제품/.test(String((r && r.name) || ""))) return "p"; return "l"; }
   function classSums(c, x0) { const x = x0 || cardCalc(c), o = { p: 0, s: 0, l: 0 }; ((c && c.rows) || []).forEach((r, i) => { if (rowEmpty(r)) return; o[clsOf(r)] += (x.rows[i] && x.rows[i].per) || 0; }); return { p: o.p, s: o.s, l: o.l, unit: x.unit }; }
+  // ── 매입 방식 · 포함된 것 (2026-12-07 송희님 18+ "롤러페인트는 마스킹테이프·설명서·단상자를 쪼개서 단가 받았나, 합쳐진 거로 받아서 매입했나? 표시 필요 · 씰맥스프로는 각각") ──
+  //  매입 방식 = 줄 inMfg 그대로(새 값 없음): '별도' = 따로 매입 · '포함' = 본품 단가에 포함(개당 0원 — 계산은 예전 그대로) · 빈칸 = 확인 필요
+  //  본품 줄 = OEM 단가(ODM 단가)·내용물·충전·완제품 매입 → includes = 본품 값에 같이 들어 있는 것(글자 목록 · 따로 줄이 없어도 됨 · 지우기 없음 = 카드 이력)
+  //  한 줄 요약 buySplit = 지금 3분류 합 그대로(본품 = 상품원가 · 따로 산 것 = 부자재 · 물류·1회) — 숫자를 새로 계산하지 않고 나눠 보여 주기만 · 괄호 = 포함된 것 / 따로 산 것 이름
+  const BUY_LB = { sep: "따로 매입", inc: "본품 단가에 포함", chk: "확인 필요", main: "본품" };
+  const buyWay = (r) => { const s = inMfgOf(r && r.inMfg); return s === "포함" ? "inc" : s === "별도" ? "sep" : "chk"; };
+  const MAIN_KINDS = ["OEM 단가", "내용물·충전"];
+  const isMain = (r) => !!r && (MAIN_KINDS.includes(r.kind) || ((r.kind === "기타" || !r.kind) && /완제품/.test(String(r.name || ""))));
+  const incList = (v) => { const out = []; (Array.isArray(v) ? v : String(v ?? "").split(/[,，·、;\n]+/)).forEach((t) => { const s = String(t ?? "").trim(); if (s && !out.includes(s)) out.push(s); }); return out; };
+  const includesOf = (r) => incList(r && r.includes);
+  function buySplit(c, x0) {
+    const x = x0 || cardCalc(c), k = classSums(c, x), inc = [], sep = [], chk = [], add = (a, n) => { if (n && !a.includes(n)) a.push(n); };
+    ((c && c.rows) || []).forEach((r) => {
+      if (rowEmpty(r)) return;
+      const nm = String(r.name || r.kind || "").trim();
+      if (isMain(r)) { includesOf(r).forEach((n) => add(inc, n)); return; }
+      const w = buyWay(r);
+      if (w === "inc") add(inc, nm);
+      else { if (clsOf(r) === "s") add(sep, nm); if (w === "chk") add(chk, nm); }
+    });
+    return { main: k.p, sep: k.s, logi: k.l, unit: k.unit, inc, sepNames: sep, chk };
+  }
   // ── 함께 들어온 묶음 (2026-12-07 송희님 15) — 한 번에 들여온 여러 품목(예: 롤러페인트·미끄럼방지페인트·유리블러)의 물류·통관·1회 비용을 품목마다 나눔 ──
   //  몫 = 나눈 기준 값(수량·무게·금액) ÷ 합 · 직접 = 넣은 % · 이 품목 몫 금액 = 묶음 총액 × 몫 · 개당 = 몫 금액 ÷ 이 품목 수량
   //  (묶음 통화 그대로 → 원화는 카드 환율) · 묶음 = cost-names/_bundles(마스터·경영 열람) · 카드 업체 = bid(묶음 id) + bq(숫자만: 총액·통화·기준·몫·수량·품목 수)
@@ -628,7 +661,7 @@ table.vt{border-collapse:separate;border-spacing:0;font-size:12px;background:#ff
       const comp = r.name || r.kind || "구성요소", who = n.name || v.alias || "", qr = String(n.qr || "").trim();
       const pr = num(v.price), cur = v.cur || "", rate = cur ? num((c.fx || {})[cur]) : null;
       const pTxt = pr == null ? "단가 없음" : `${nfmt(pr, 4)}${cur ? " " + cur + (rate > 0 ? `(×${nfmt(rate)}원)` : "(환율 없음)") : "원"}${v.vat === "V+" ? " ÷1.1" : ""}`;
-      const calc = r.inMfg === "포함" ? "제조 단가에 포함 = 개당 0원"
+      const calc = r.inMfg === "포함" ? "본품 단가에 포함 = 개당 0원"
         : r.per === "1회" ? `${pTxt} × ${nfmt(z(r.usage))}회 ÷ 생산 ${nfmt(q, 0)}개 = 개당 ${nfmt(m.per)}원`
         : `${pTxt} × ${nfmt(z(r.usage), 4)} = 개당 ${nfmt(m.per)}원`;
       const bun = v.bid ? bundleTxt(o.bun ? o.bun(v.bid) : null, o.id, v.bq) : "";
@@ -801,7 +834,7 @@ table.vt{border-collapse:separate;border-spacing:0;font-size:12px;background:#ff
     ["fragName", /향료\s*이름/, [6, 4]], ["fragRatio", /함유율/, [7, 4]], ["fragBatch", /배합량/, [8, 6]], ["fragDirect", /직접/, [8, 9]], ["fragNeed", /필요량/, [9, 4]],
   ];
   const COLS = [
-    ["no", /^(번호|No\.?|#)$/i, 0], ["kind", /^구분/, 1], ["name", /구성\s*요소/, 2], ["use", /무엇/, 3], ["sup", /공급처/, 4], ["inMfg", /제조\s*단가/, 5],
+    ["no", /^(번호|No\.?|#)$/i, 0], ["kind", /^구분/, 1], ["name", /구성\s*요소/, 2], ["use", /무엇/, 3], ["sup", /공급처/, 4], ["inMfg", /제조\s*단가|매입\s*방식/, 5],
     ["price", /견적\s*단가/, 6], ["vat", /부가세/, 7], ["unitV", /단가\s*\(\s*V/, 8], ["per", /개당\s*\/\s*1\s*회/, 9], ["usage", /사용량|횟수/, 10],
     ["moq", /MOQ|구매/i, 11], ["perAmt", /개당\s*금액/, 12], ["left", /남는\s*비용/, 13], ["src", /출처/, 14],
   ];
@@ -881,7 +914,7 @@ table.vt{border-collapse:separate;border-spacing:0;font-size:12px;background:#ff
 
   // 바뀐 것 한 줄 (이력용 — 실제 업체 이름은 넣지 않음, 가칭만)
   const F_LB = { brand: "브랜드", round: "차수", item: "품목", spec: "규격", method: "생산 방식", origin: "국내·수입", scope: "완제품 범위", qty: "생산 수량", validUntil: "견적 유효기간", include: "합계 포함", prodKey: "가격정책표 연결", need: "분해 필요", mfgAlias: "완제품 제조사", shelfD: "표시 유통/사용기간(개월)", shelfR: "실 유통기한(개월)", shelfMemo: "유통기한 메모/근거" };
-  const R_LB = { kind: "구분", name: "구성요소", use: "쓰임", supAlias: "공급처", inMfg: "제조 단가 포함", price: "견적 단가", cur: "통화", vat: "부가세", per: "개당/1회", usage: "사용량", moq: "MOQ", src: "출처", st: "상태" };
+  const R_LB = { kind: "구분", name: "구성요소", use: "쓰임", supAlias: "공급처", inMfg: "매입 방식", includes: "포함된 것", price: "견적 단가", cur: "통화", vat: "부가세", per: "개당/1회", usage: "사용량", moq: "MOQ", src: "출처", st: "상태" };
   const V_LB = { alias: "이름", price: "단가", vat: "부가세", cur: "통화", moq: "MOQ", lead: "리드타임", ship: "해상·통관", qd: "견적일", vu: "유효기간", memo: "메모" };
   const show = (v) => (v === true ? "포함" : v === false ? "제외" : v === "" || v == null ? "빈칸" : typeof v === "number" ? v.toLocaleString("ko-KR") : String(v));
   function diffCard(a, b) {
@@ -902,7 +935,8 @@ table.vt{border-collapse:separate;border-spacing:0;font-size:12px;background:#ff
       if (!o) { out.push(`줄 추가: ${nm}`); return; }
       // 업체: 적용 바뀜 · 추가·뺌 · 업체 값 (적용 업체가 그대로면 그 업체 단가 등은 줄 값으로 남김 · 적용이 바뀌면 줄 값 대신 '적용 업체 A→B')
       const va = vendorsOf(o), vb = vendorsOf(r), sa = selOf(o), sb = selOf(r), MIR = ["supAlias", "price", "vat", "cur", "moq", "src"];
-      Object.keys(R_LB).forEach((k) => { if (sa !== sb && MIR.includes(k)) return; if (String(o[k] ?? "") !== String(r[k] ?? "")) out.push(`${nm} ${R_LB[k]} ${show(o[k])}→${show(r[k])}`); });
+      const shR = (k, v) => (k === "inMfg" ? BUY_LB[buyWay({ inMfg: v })] : k === "includes" ? (incList(v).join("·") || "빈칸") : show(v));   // 매입 방식·포함된 것 = 글자로 (2026-12-07 18+)
+      Object.keys(R_LB).forEach((k) => { if (sa !== sb && MIR.includes(k)) return; const a1 = k === "includes" ? incList(o[k]).join("·") : String(o[k] ?? ""), b1 = k === "includes" ? incList(r[k]).join("·") : String(r[k] ?? ""); if (a1 !== b1) out.push(`${nm} ${R_LB[k]} ${shR(k, o[k])}→${shR(k, r[k])}`); });
       if (sa !== sb) out.push(`${nm} 적용 업체 ${sa}→${sb}`);
       vb.forEach((v) => { const p = va.find((x) => x.vid === v.vid); if (!p) { out.push(`${nm} 업체 ${v.vid} 추가`); return; }
         Object.keys(V_LB).forEach((k) => { if (sa === sb && v.vid === sb && ["alias", "price", "vat", "cur", "moq", "qd"].includes(k)) return; if (k === "lead" && leadDays(p[k]) != null && leadDays(p[k]) === leadDays(v[k])) return;   /* '2주' → 10 처럼 같은 영업일로 바뀐 것만은 이력에 안 적음 */
@@ -1200,7 +1234,7 @@ table.vt{border-collapse:separate;border-spacing:0;font-size:12px;background:#ff
     EXPORT_CC, INCOTERMS, EXP_STEP_TPL, T3_TPL, exportOf, exportRows, exportCard, exportMargin,
     HOLIDAYS_KR, CERT_OPTS, STEP_TPL, SCHED_DEF, PROD_KINDS, NONMAT_KINDS, leadDays, bdCal, schedSteps, schedule, swapDays,
     VF, vRole, nextVid, vendorsOf, selOf, withVendor, syncRow, vendorPriced, vendorCompare, cheapestCard, cardStatus, validFirst, templateRows,
-    parseDate, days, validity, roundNo, summaryOf, CLS_P, CLS_S, CLS_NAME, clsOf, classSums, SPLITS, splitName, bundleSplit, bundleTxt, costBasis, nfmt, PC_ROOT_DEF, MFG_ROOT_DEF, isWebP, pathName, pathIsDir, pathList, evidOf, evRoots, evidItems, cardEvid, evidTxt, evidUrl, evidLink, pcRootOf, mfgRootOf, pcPath, fileUri, pathHref, pickForProduct, badgeOf, aliasNext, logiCalc, salePrice, marginCalc, REC_STEP, recPrices, recOf, parseV7, compareXl, sheetSkip, diffCard, seedCard, seedId,
+    parseDate, days, validity, roundNo, summaryOf, CLS_P, CLS_S, CLS_NAME, clsOf, classSums, BUY_LB, buyWay, MAIN_KINDS, isMain, incList, includesOf, buySplit, SPLITS, splitName, bundleSplit, bundleTxt, costBasis, nfmt, PC_ROOT_DEF, MFG_ROOT_DEF, isWebP, pathName, pathIsDir, pathList, evidOf, evRoots, evidItems, cardEvid, evidTxt, evidUrl, evidLink, pcRootOf, mfgRootOf, pcPath, fileUri, pathHref, pickForProduct, badgeOf, aliasNext, logiCalc, salePrice, marginCalc, REC_STEP, recPrices, recOf, parseV7, compareXl, sheetSkip, diffCard, seedCard, seedId,
     VAT_BASIS, vatName, vatNet, vatMargin, PO_ST, PO_F, PO_NUM, PO_LB, PO_NEED, poStOf, poIncOf, poCurOf, poVal, poNorm, poEq, poSort, poCalc, poMargin, poEvid, poMerge, PO_XL, PO_SNAP, poXlVals, poXlRows };
 })(typeof window !== "undefined" ? window : globalThis);
 </script>
@@ -1342,7 +1376,8 @@ const pctStr = (f) => { const n = C.num(f); return n == null ? "" : String(+(n *
 const fromPct = (s) => { const n = C.num(s); return n == null ? "" : +(n / 100).toPrecision(12); };
 function rowToEdit(r) {
     const vs = C.vendorsOf(r).map((v) => ({ ...newVendor(v.vid), ...pickN(v), vid: v.vid, alias: v.alias || "", price: str(v.price), vat: v.vat || "", cur: v.cur || "", moq: str(v.moq), lead: str(v.lead), ship: str(v.ship), qd: str(v.qd), vu: str(v.vu), memo: str(v.memo), img: v.img || "", imgOrig: (v.img && v.imgOrig) || "", ...(v.bid ? { bid: v.bid, bq: clone(v.bq || null) } : {}) }));   // bid = 함께 들어온 묶음 (2026-12-07 15)
-    return { id: r.id || uid(), kind: r.kind || "", name: str(r.name), use: str(r.use), inMfg: r.inMfg || "", per: r.per || "", usage: str(r.usage), st: r.st || "", img: r.img || "", imgOrig: (r.img && r.imgOrig) || "", sel: C.selOf({ ...r, vendors: vs }), vendors: vs };
+    return { id: r.id || uid(), kind: r.kind || "", name: str(r.name), use: str(r.use), inMfg: r.inMfg || "", per: r.per || "", usage: str(r.usage), st: r.st || "", img: r.img || "", imgOrig: (r.img && r.imgOrig) || "", sel: C.selOf({ ...r, vendors: vs }), vendors: vs,
+      ...(r.includes != null ? { includes: C.includesOf(r).join(" · ") } : {}) };   // 포함된 것 (2026-12-07 18+ · 본품 줄 · 편집 = 글자 'a · b')
 }
 const schedToEdit = (sc) => (sc && Array.isArray(sc.steps) ? { po: str(sc.po), steps: sc.steps.map((st) => ({ ...st, after: [...(st.after || [])], days: str(st.days), start: str(st.start), started: !!st.started })) } : null);
 function toEdit(c) {
@@ -1365,6 +1400,7 @@ function toEdit(c) {
   return d;
 }
 const rowFromEdit = (r) => { const N = (v) => { const n = C.num(v); return n == null ? "" : n; }, T = (v) => String(v ?? "").trim(); return ((r) => C.syncRow({ id: r.id, kind: r.kind || "", name: T(r.name), use: T(r.use), inMfg: r.inMfg || "", per: r.per || "", usage: N(r.usage), st: r.st || "", sel: r.sel, ...(r.img ? { img: r.img, ...(origOk(r.imgOrig) ? { imgOrig: r.imgOrig } : {}) } : {}),
+      ...(r.includes != null ? { includes: C.includesOf(r) } : {}),   // 포함된 것 (2026-12-07 18+) — 한 번 넣은 줄은 비워도 [] 로 남음(이력 '포함된 것 a→빈칸') · 계산엔 안 씀
       vendors: r.vendors.map((v) => ({ ...pickN(v), vid: v.vid, alias: v.alias || "", price: N(v.price), vat: v.vat || "", cur: v.cur || "", moq: N(v.moq), lead: C.leadDays(v.lead) ?? T(v.lead), ship: N(v.ship), qd: T(v.qd), vu: C.parseDate(v.vu) || T(v.vu), memo: T(v.memo), ...(v.img ? { img: v.img, ...(origOk(v.imgOrig) ? { imgOrig: v.imgOrig } : {}) } : {}), ...(v.bid ? { bid: v.bid, ...(v.bq ? { bq: plain(v.bq) } : {}) } : {}) })) }))(r); };
 const schedFromEdit = (sc) => { const T = (v) => String(v ?? "").trim(); return sc ? { po: C.parseDate(sc.po) || "", steps: (sc.steps || []).map((st) => ({ id: st.id, name: T(st.name), days: C.num(st.days) == null ? 0 : Math.max(0, Math.round(C.num(st.days))), after: [...(st.after || [])], gate: !!st.gate, pkg: st.pkg || "", use: st.use !== false, started: !!st.started, start: st.started ? C.parseDate(st.start) || "" : "", ...(st.opt != null ? { opt: st.opt } : {}), ...(st.byV === false ? { byV: false } : {}), ...(st.chk ? { chk: true } : {}) })) } : null; };
 function exportsFromEdit(d) {
@@ -2336,7 +2372,7 @@ async function exportXlsx(ctx, items, opt) {
     (i.c.rows || []).forEach((r, k) => { const m = i.x.rows[k], vn = (v) => (seeNames ? (nm.vsup[r.id] || {})[v.vid] || v.alias || "" : v.alias || "");
       const sv = C.vendorsOf(r).find((v) => v.vid === C.selOf(r));
       rows.push({ "브랜드": i.c.brand, "차수": i.c.round, "품목": i.c.item, "규격": i.c.spec, "번호": k + 1, "구분": r.kind, "구성 요소": r.name, "무엇에 쓰는지": r.use,
-        "공급처(적용 업체)": `${C.selOf(r)} · ${vn(sv)}`, "제조 단가에 포함?": r.inMfg, "견적 단가(부가세 칸대로)": r.price, "통화": r.cur || "원", "환율": r.cur ? (i.c.fx || {})[r.cur] ?? "" : "", "부가세": r.vat, "단가(V-, 원)": r2(m.unitV),
+        "공급처(적용 업체)": `${C.selOf(r)} · ${vn(sv)}`, "매입 방식": C.BUY_LB[C.buyWay(r)], "포함된 것": C.includesOf(r).join(" · "), "견적 단가(부가세 칸대로)": r.price, "통화": r.cur || "원", "환율": r.cur ? (i.c.fx || {})[r.cur] ?? "" : "", "부가세": r.vat, "단가(V-, 원)": r2(m.unitV),
         "개당/1회": r.per, "개당 사용량·1회 횟수": r.usage, "구매·MOQ 수량": r.moq, "개당 금액(V-)": qn ? QN : r2(m.per), "첫 생산 남는 비용(V-)": r2(m.left), "출처·견적일": r.src, "상태": m.st, "업체 수": C.vendorsOf(r).length,
         ...(seeNames && sv ? (() => { const it = evItemsOf(S, i.c, r, sv, nm), u = C.evidLink(it), pc = C.pcPath(roots.pc, evFolderOf(S, i.c, nm));   // 근거 (2026-12-07 16 · 마스터·경영 열람만)
           const ck = ckState((S.ck || {})[i.c.id], r);   // 대조 (2026-12-07 18)
@@ -2447,14 +2483,16 @@ function objSheet(name, data, widths) {
 //  올리기 = [📥 엑셀 올리기] 가 이 시트를 알아봄 → 바뀐 칸만 '전 → 후' 미리보기 → [반영] = saveCard(이력·뺀 것 그대로) · 행을 지워도 안 빠짐(빼기 = '빼기' 칸 O)
 const ED_COLS = [
   ["brand", "브랜드", "card", 12], ["item", "품목", "card", 22], ["spec", "규격", "card", 9], ["round", "차수", "card", 6], ["qty", "생산 수량", "card", 9],
-  ["kind", "구분", "row", 11], ["name", "구성요소", "row", 16], ["use", "무엇에 쓰는지", "row", 16], ["inMfg", "제조 단가 포함?", "row", 9], ["per", "개당/1회", "row", 8], ["usage", "사용량", "row", 8], ["st", "상태", "row", 9],
+  ["kind", "구분", "row", 11], ["name", "구성요소", "row", 16], ["use", "무엇에 쓰는지", "row", 16], ["inMfg", "매입 방식", "row", 14, ["제조 단가 포함?"]], ["incl", "포함된 것", "row", 18], ["per", "개당/1회", "row", 8], ["usage", "사용량", "row", 8], ["st", "상태", "row", 9],
   ["letter", "업체(A/B/C)", "vend", 8], ["on", "적용(★)", "vend", 7], ["vname", "업체 이름", "vend", 16], ["vqr", "견적·발주 차수", "vend", 22], ["price", "견적 단가", "vend", 10], ["cur", "통화", "vend", 7], ["fx", "환율", "vend", 8],
   ["vat", "부가세(V+/V-/V?)", "vend", 9], ["moq", "MOQ", "vend", 8], ["lead", "리드타임", "vend", 8], ["qd", "견적일·출처", "vend", 14], ["vu", "유효기간", "vend", 11], ["memo", "메모", "vend", 18],
   ["del", "빼기(O)", "del", 7],
   ["unitV", "단가(V-, 원)", "calc", 10], ["perAmt", "개당 금액(V-)", "calc", 10], ["unit", "완제품 원가(V-)", "calc", 11], ["bun", "함께 들어온 묶음", "calc", 36], ["evF", "근거 파일", "calc", 26], ["evP", "근거 폴더(PC)", "calc", 34],
   ["cid", "카드 id", "key", 12], ["rid", "줄 id", "key", 12], ["vid", "업체 vid", "key", 6], ["snap", "원래 값 (고치지 마세요)", "key", 30],
-].map(([k, lb, g, w]) => ({ k, lb, g, w }));
-const ED_SNAP = ["brand", "item", "spec", "round", "qty", "kind", "name", "use", "inMfg", "per", "usage", "st", "on", "vname", "price", "cur", "fx", "vat", "moq", "lead", "qd", "vu", "memo", "vqr"];   // vqr = 견적·발주 차수 (2026-12-07 15 · 맨 끝에 붙임 → 그 전에 받은 파일도 읽힘)
+].map(([k, lb, g, w, alt]) => ({ k, lb, g, w, alt: alt || [] }));   // alt = 예전 파일의 칸 이름 (2026-12-07 18+ '제조 단가 포함?' → '매입 방식')
+const ED_SNAP = ["brand", "item", "spec", "round", "qty", "kind", "name", "use", "inMfg", "per", "usage", "st", "on", "vname", "price", "cur", "fx", "vat", "moq", "lead", "qd", "vu", "memo", "vqr", "incl"];   // incl = 포함된 것 (2026-12-07 18+ · 맨 끝)
+// 매입 방식·포함된 것 비교용 글자 (2026-12-07 18+) — 예전 파일 '별도'·'포함' = '따로 매입'·'본품 단가에 포함' · 빈칸 = '확인 필요' · 모르는 글자는 그대로(→ 건너뜀 안내) · 포함된 것 = 'a · b'
+const ED_NZ = { inMfg: (v) => { const t = EDV(v); if (t === "" || /^확인/.test(t)) return C.BUY_LB.chk; const m = C.inMfgOf(t); return m ? C.BUY_LB[C.buyWay({ inMfg: m })] : t; }, incl: (v) => C.incList(EDV(v)).join(" · ") };   // vqr = 견적·발주 차수 (2026-12-07 15 · 맨 끝에 붙임 → 그 전에 받은 파일도 읽힘)
 const ED_LB = Object.fromEntries(ED_COLS.map((d) => [d.k, d.lb.replace(/\(.*?\)/g, "").trim()]));
 const EDV = (v) => (v == null ? "" : typeof v === "number" ? (isFinite(v) ? String(+v.toPrecision(12)) : "") : String(v).trim());
 const edSame = (a, b) => { const x = EDV(a), y = EDV(b); if (x === y) return true; const na = C.num(x), nb = C.num(y); return na != null && nb != null && /^[\d,.\s₩원%-]+$/.test(x) && /^[\d,.\s₩원%-]+$/.test(y) && Math.abs(na - nb) <= 1e-9 * Math.max(1, Math.abs(na)); };
@@ -2462,8 +2500,8 @@ const edNum = (v) => (v === "" || v == null ? "" : typeof v === "number" ? v : C
 // 한 행 값 (받기·비교에 같은 값) — c = 저장된 카드 · r = 줄 · v = 업체 · nm = namesInit 결과
 function edVals(c, r, v, nm, seeNames) {
   const o = { brand: c.brand || "", item: c.item || "", spec: c.spec || "", round: c.round || "", qty: c.qty ?? "" };
-  if (!r) return { ...o, kind: "", name: "", use: "", inMfg: "", per: "", usage: "", st: "", on: "", vname: "", vqr: "", price: "", cur: "", fx: "", vat: "", moq: "", lead: "", qd: "", vu: "", memo: "" };
-  return { ...o, kind: r.kind || "", name: r.name || "", use: r.use || "", inMfg: r.inMfg || "", per: r.per || "", usage: r.usage ?? "", st: r.st || "",
+  if (!r) return { ...o, kind: "", name: "", use: "", inMfg: "", incl: "", per: "", usage: "", st: "", on: "", vname: "", vqr: "", price: "", cur: "", fx: "", vat: "", moq: "", lead: "", qd: "", vu: "", memo: "" };
+  return { ...o, kind: r.kind || "", name: r.name || "", use: r.use || "", inMfg: C.BUY_LB[C.buyWay(r)], incl: C.includesOf(r).join(" · "), per: r.per || "", usage: r.usage ?? "", st: r.st || "",
     on: v.vid === C.selOf(r) ? "★" : "", vname: seeNames ? ((nm.vsup || {})[r.id] || {})[v.vid] || "" : v.alias || "", vqr: seeNames ? ((nm.vqr || {})[r.id] || {})[v.vid] || "" : "",
     price: v.price ?? "", cur: v.cur || "", fx: v.cur ? ((c.fx || {})[v.cur] ?? "") : "", vat: v.vat || "", moq: v.moq ?? "", lead: v.lead ?? "", qd: v.qd || "", vu: v.vu || "", memo: v.memo || "" };
 }
@@ -2498,7 +2536,7 @@ function edSheet(ctx, items) {
   for (let k = 0; k < 30; k++) rowsOut.push(ED_COLS.map((d) => ({ v: "", s: d.g === "calc" || d.g === "key" ? XS.grey : XS.txt })));   // 새 줄 자리 (흰 칸 30줄)
   const n = rowsOut.length, list = (k, items2) => ({ c: ix[k], from: 4, to: Math.max(n, 4) + 200, items: items2 });
   return { name: "고치기용", rows: rowsOut, widths: ED_COLS.map((d) => d.w), hide: ED_COLS.map((d, i) => (d.g === "key" ? i : -1)).filter((i) => i >= 0), freeze: { r: 3, c: 2 }, filterRow: 2, merges,
-    lists: [list("kind", C.KINDS), list("inMfg", ["별도", "포함"]), list("per", ["개당", "1회"]), list("st", C.ROW_ST), list("on", ["★"]), list("cur", ["USD", "CNY", "JPY", "EUR"]), list("vat", ["V-", "V+", "V?"]), list("del", ["O"])] };
+    lists: [list("kind", C.KINDS), list("inMfg", [C.BUY_LB.sep, C.BUY_LB.inc, C.BUY_LB.chk]), list("per", ["개당", "1회"]), list("st", C.ROW_ST), list("on", ["★"]), list("cur", ["USD", "CNY", "JPY", "EUR"]), list("vat", ["V-", "V+", "V?"]), list("del", ["O"])] };
 }
 
 // ══ 엑셀 '발주 차수' 시트 (2026-12-07 송희님 17 "팀장이 엑셀로 값을 채워 올릴 예정") — 받기 = 마스터·경영 열람 · 올리기 = 마스터 ══
@@ -2611,7 +2649,7 @@ const W0 = (v) => W(v, 0);
 function edParse(aoa) {
   const hr = (aoa || []).slice(0, 10).findIndex((r) => (r || []).some((x) => hnorm(x) === "줄id") && (r || []).some((x) => hnorm(x) === "업체vid"));
   if (hr < 0) return null;
-  const col = {}; (aoa[hr] || []).forEach((h, c) => { const d = ED_COLS.find((x) => hnorm(x.lb) === hnorm(h)); if (d && !(d.k in col)) col[d.k] = c; });
+  const col = {}; (aoa[hr] || []).forEach((h, c) => { const d = ED_COLS.find((x) => hnorm(x.lb) === hnorm(h)) || ED_COLS.find((x) => x.alt.some((a) => hnorm(a) === hnorm(h))); if (d && !(d.k in col)) col[d.k] = c; });
   const miss = ["cid", "rid", "vid", "item", "name", "price"].filter((k) => !(k in col)).map((k) => ED_LB[k]);
   const note = aoa.slice(0, hr).map((r) => (r || []).join(" ")).join(" "), alias = /업체 이름\s*=\s*가칭/.test(note);
   const lines = [];
@@ -2649,7 +2687,7 @@ function edPlan(S, P) {
     const nmB = (c.id && namesInit(p.pn, c.rows)) || { vsup: {} };
     // 3방향 비교: 엑셀 값 = 원래 값(받을 때) → 안 고침 · 엑셀 값 = 지금 값 → 이미 그 값 · 그 밖 = 고침 (원래 값 ≠ 지금 값 = 받은 뒤 다른 곳에서도 바뀜)
     //  원래 값이 없는 행(열쇠 없는 새 행 · 숨긴 칸을 지운 파일) = 빈 칸은 '안 고침'으로 봄(지우지 않음)
-    const tri = (k, cur) => { const f = g[k]; if (f === undefined || (!L.sn && EDV(f) === "")) return null; const o = L.sn ? L.sn.v[k] : cur; if (edSame(f, o) || edSame(f, cur)) return null; return { val: EDV(f), cf: !!L.sn && !edSame(o, cur) }; };
+    const tri = (k, cur) => { let f = g[k]; if (f === undefined || (!L.sn && EDV(f) === "")) return null; let o = L.sn ? L.sn.v[k] : cur; const nzF = ED_NZ[k]; if (nzF) { f = nzF(f); o = o === undefined ? o : nzF(o); cur = nzF(cur); } if (edSame(f, o) || edSame(f, cur)) return null; return { val: EDV(f), cf: !!L.sn && !edSame(o, cur) }; };
     const rec = (where, k, b, a, cf, extra) => p.ch.push({ n: L.n, where, f: ED_LB[k] || k, b: EDV(b), a: EDV(a), cf: !!cf, ...(extra || {}) });
     const bad = (k, v, why) => W(L.n, `${ED_LB[k]} '${EDV(v)}' — ${why} · 그 칸만 건너뜀`);
     // ① 카드 칸 (여러 행에 같은 값 · 먼저 고친 행 값) — 열쇠 있는 행만 (열쇠 없는 새 행의 브랜드·품목·규격·차수는 카드 찾기용)
@@ -2673,7 +2711,7 @@ function edPlan(S, P) {
       if (!nameF && !kindF) { W(L.n, "구성요소가 비어 있어요 · 건너뜀"); return; }
       row = d.rows.find((r) => nz(r.name) === nz(nameF) && (!kindF || !r.kind || nz(C.kindOf(kindF)) === nz(r.kind)) && String(r.name || "").trim());
       if (!row) { isNewRow = true;
-        row = newRow({ kind: C.kindOf(kindF), name: nameF, use: EDV(g.use), inMfg: C.inMfgOf(g.inMfg) || "별도", per: C.perOf(g.per) || "개당", usage: EDV(g.usage) || "1", st: C.ROW_ST.includes(EDV(g.st)) ? EDV(g.st) : "", vendors: [] });
+        row = newRow({ kind: C.kindOf(kindF), name: nameF, use: EDV(g.use), inMfg: /^확인/.test(EDV(g.inMfg)) ? "" : C.inMfgOf(g.inMfg) || "별도", ...(EDV(g.incl) ? { includes: C.incList(EDV(g.incl)).join(" · ") } : {}), per: C.perOf(g.per) || "개당", usage: EDV(g.usage) || "1", st: C.ROW_ST.includes(EDV(g.st)) ? EDV(g.st) : "", vendors: [] });
         if (d.rows.length === 1 && C.rowEmpty(C.syncRow(d.rows[0]))) d.rows = []; d.rows.push(row);
         p.ch.push({ n: L.n, where: nameF || kindF, f: "새 줄", b: "", a: [row.kind, row.name].filter(Boolean).join(" · "), kind: "new" }); }
     }
@@ -2681,16 +2719,16 @@ function edPlan(S, P) {
     // ③ 줄 칸 (있는 줄만 · 새 줄은 위에서 넣음)
     if (r0 && row.id === rid && !isNewRow) {
       const rv = edVals(c, r0, C.vendorsOf(r0)[0], nmB, true);
-      ["kind", "name", "use", "inMfg", "per", "usage", "st"].forEach((k) => { const t = tri(k, rv[k]); if (!t) return; const sk = row.id + "|" + k;
+      ["kind", "name", "use", "inMfg", "incl", "per", "usage", "st"].forEach((k) => { const t = tri(k, rv[k]); if (!t) return; const sk = row.id + "|" + k;
         let val = t.val;
         if (k === "kind" && val) val = C.kindOf(val);
-        if (k === "inMfg") { val = C.inMfgOf(val); if (!val) return bad(k, t.val, "'포함' 또는 '별도'만"); }
+        if (k === "inMfg") { if (val === C.BUY_LB.chk) val = ""; else { val = C.inMfgOf(val); if (!val) return bad(k, t.val, "'따로 매입' · '본품 단가에 포함' · 빈칸(확인 필요)만"); } }
         if (k === "per") { val = C.perOf(val); if (!val) return bad(k, t.val, "'개당' 또는 '1회'만"); }
         if (k === "usage" && val !== "" && C.num(val) == null) return bad(k, t.val, "숫자가 아니에요");
         if (k === "st" && val && !C.ROW_ST.includes(val)) return bad(k, t.val, "확정 · 임시 · 확인 필요 · 빈칸만");
         if (k === "name" && !val && !row.kind) return bad(k, t.val, "구성요소와 구분을 둘 다 비울 수는 없어요");
         if (sk in p.set) { if (!edSame(p.set[sk], val)) W(L.n, `${rl} ${ED_LB[k]}이(가) 업체 행마다 달라요 — 먼저 나온 '${p.set[sk]}'로`); return; }
-        p.set[sk] = val; row[k] = val; rec(rl, k, rv[k], val, t.cf); });
+        p.set[sk] = val; row[k === "incl" ? "includes" : k] = val; rec(rl, k, rv[k], k === "inMfg" ? C.BUY_LB[C.buyWay({ inMfg: val })] : val, t.cf); });   // 포함된 것 = 줄 includes (2026-12-07 18+)
     }
     // ④ 업체: 열쇠(아직 안 쓴 것) → 그 업체 · 아니면 새 업체
     let v = !isNewRow && vid0 && r0 && row.id === rid ? row.vendors.find((x) => x.vid === vid0) : null;
@@ -3195,9 +3233,12 @@ function CardSheet({ id, ctx, onClose, onSaved }) {
   const val = C.validity(live.validUntil, ctx.today), cst = C.cardStatus(live);
   const inp = (v, on, o = {}) => html`<input class=${"in" + (o.num ? " num" : "") + (ro || o.lock ? " ro" : "")} value=${v ?? ""} onInput=${(e) => on(e.target.value)} disabled=${ro || !!o.lock} placeholder=${ro || o.lock ? "" : o.ph || ""} inputmode=${o.num ? "decimal" : undefined} list=${o.list} type=${o.type || "text"} aria-label=${o.al || o.ph || ""} title=${o.lock ? o.lockT || (ctx.showN ? "노션에서 온 값 — 노션에서 고쳐요" : "가져온 견적 값이라 잠가 뒀어요 (여기서 바꾸면 다음 가져오기 때 다시 덮여요)") : undefined} />`;
   const sel = (v, on, opts, o = {}) => html`<select class=${"in" + (ro || o.lock ? " ro" : "")} value=${v ?? ""} onChange=${(e) => on(e.target.value)} disabled=${ro || !!o.lock} aria-label=${o.al || ""}>${(opts.some((p) => p[0] === (v ?? "")) ? opts : [[v ?? "", v ? v : "(빈칸)"], ...opts]).map(([a, b]) => html`<option key=${a} value=${a}>${b}</option>`)}</select>`;
-  const KIND_OPTS = [["", "구분 고르기"], ...C.KINDS.map((k) => [k, k])], IN_OPTS = [["별도", "별도"], ["포함", "포함"]], PER_OPTS = [["개당", "개당"], ["1회", "1회"]], VAT_OPTS = C.VATS, ST_OPTS = [["", "자동(확정)"], ["확정", "확정"], ["임시", "임시"], ["확인 필요", "확인 필요"]];
+  const KIND_OPTS = [["", "구분 고르기"], ...C.KINDS.map((k) => [k, k])], IN_OPTS = [["별도", "따로 매입"], ["포함", "본품 단가에 포함"], ["", "확인 필요"]], PER_OPTS = [["개당", "개당"], ["1회", "1회"]], VAT_OPTS = C.VATS, ST_OPTS = [["", "자동(확정)"], ["확정", "확정"], ["임시", "임시"], ["확인 필요", "확인 필요"]];
   const CUR_OPTS = C.CURS.map(([k]) => [k, k || "원"]);
   const stTag = (st) => html`<span class=${"tag " + (st === "확정" ? "ok" : st === "임시" ? "tmp" : "chk")}>${st}</span>`;
+  // 포함된 것 (2026-12-07 송희님 18+) — 본품 줄만 · 글자 'a · b' · 계산엔 안 씀 · 따로 줄이 없어도 됨
+  const incIn = (r, i, full) => (!C.isMain(r) ? "" : html`<div class=${full ? "" : "incin"} title="본품 단가에 같이 들어 있는 것 — 예: 라벨 · 단상자 · 설명서">${inp(r.includes ?? "", (v) => setR(i, "includes", v), { ph: ro ? "" : "포함된 것: 라벨 · 단상자", al: "포함된 것" })}</div>`);
+  const isMainSel = (r) => C.isMain(r) && r.inMfg !== "포함";   // 본품 줄은 매입 방식 대신 '본품' (예전에 '포함'으로 둔 본품 줄은 고르기 그대로)
   const hint1 = (r) => (!ro && r.kind === "1회 비용" && !String(r.use || "").trim() ? html`<div class="hint">무엇에 쓰는지에 대상(박스·통·파우치) 이름을 넣어 주세요</div>` : "");
   const rcalc = (r) => C.rowCalc(C.syncRow(r), d.qty, live.fx);
   // 업체 칸 하나 (노션 업체면 노션 칸 잠금)
@@ -3311,6 +3352,10 @@ function CardSheet({ id, ctx, onClose, onSaved }) {
   // 추천 판매가 (2026-12-07 송희님 정정 — 마케팅비 여력 대신) = 판매가 3단계 가운데(목표 마진 30%) · 카드 판매 기준(채널 수수료·배송비·부가세) · 새 입력 칸 없음
   const hrec = qn0 ? null : C.recPrices(x.unit, { fee: fromPct(sl.feePct), logi: sl.logi, vat: sVat }), hr1 = hrec && hrec[C.REC_STEP], VLB = { ex: "V-", inc: "V+", zero: "영세율" }, hroom = null;
   const ckView = () => { const k = C.classSums(live, x), rowsN = d.rows.filter((r) => !C.rowEmpty(C.syncRow(r))).length;
+    /* 매입 방식 한 줄 (2026-12-07 송희님 18+ "쪼개서 단가 받았나, 합쳐진 거로 받았나 — 표시 필요" · "UX 가 확 와닿지 않는다" → 큰 숫자 바로 아래 가장 눈에 띄게)
+       본품 ○원 (포함된 것) + 따로 산 것 ○원 (이름) + 물류·1회 ○원 = 지금 3분류 합 그대로 나눠 보여 주기만 */
+    const bs = C.buySplit(live, x), nmJ = (a) => (a.length > 6 ? a.slice(0, 6).join("·") + ` 외 ${a.length - 6}` : a.join("·"));
+    const mainI = d.rows.findIndex((r) => !C.rowEmpty(C.syncRow(r)) && C.isMain(r)), rowNames = new Set(d.rows.map((r) => String(r.name || r.kind || "").trim()));
     return html`<div class="ckv">
       ${seeNames && card && html`<div class="ckhead">
         <div class="ckfold">${fno ? html`<span class="ckno" title="근거 폴더 번호 (00_원가대조표)">${fno}</span>` : ""}
@@ -3319,22 +3364,32 @@ function CardSheet({ id, ctx, onClose, onSaved }) {
         <div class="ckprog"><span>대조 <b>${ckc.ok}</b> / ${ckc.n}줄${ckc.stale ? html` · <span class="dim">값 바뀜 ${ckc.stale}</span>` : ""}${ckc.n && ckc.ok >= ckc.n ? html` · <b class="ckdone">다 했어요</b>` : ""}</span><div class="pbar"><i style=${{ width: (ckc.n ? Math.round((ckc.ok / ckc.n) * 100) : 0) + "%" }}></i></div></div>
       </div>`}
       <div class="hero">
-        <div class="hn"><div class="hl">완제품 원가 <span>(V-)</span></div><div class=${"hv" + (qn0 ? " qneed" : "")}>${qn0 ? "수량 필요" : W(x.unit, 0)}</div><div class="hs">${qn0 ? "생산 수량을 넣으면 계산돼요" : `상품 ${W(k.p, 0)} + 부자재 ${W(k.s, 0)} + 물류·1회 ${W(k.l, 0)}`}</div></div>
+        <div class="hn"><div class="hl">완제품 원가 <span>(V-)</span></div><div class=${"hv" + (qn0 ? " qneed" : "")}>${qn0 ? "수량 필요" : W(x.unit, 0)}</div><div class="hs">${qn0 ? "생산 수량을 넣으면 계산돼요" : "1개당 · 아래에 나눠 봐요"}</div></div>
         <div class="hn"><div class="hl">추천 판매가 <span>(${VLB[sVat] || "V?"})</span></div><div class="hv">${hr1 && hr1.price != null ? W(hr1.price, 0) : "—"}</div><div class="hs">${hr1 && hr1.price != null ? html`목표 마진 ${Math.round(hr1.m * 100)}% · ${chO ? chO.name || sl.chName || "채널" : "직접 입력"} · 수수료 ${pctTxt(fromPct(sl.feePct) || 0)}<br />${hrec.filter((y, i) => i !== C.REC_STEP).map((y) => `${Math.round(y.m * 100)}% ${y.price == null ? "—" : W(y.price, 0)}`).join(" · ")}` : qn0 ? "수량 필요" : "계산 안 됨 (수수료 확인)"}</div></div>
         <div class="hn"><div class="hl">마진율</div><div class=${"hv" + (hm && hm.rate < 0 ? " red" : "")}>${hm ? pctTxt(hm.rate) : "—"}</div><div class="hs">${hm ? `지금 판매가 ${W(C.num(sl.price), 0)} (${VLB[sVat] || "V?"}) · 마진 ${W(hm.amt, 0)}` : qn0 ? "수량 필요" : html`판매가를 넣으면 나와요${isM ? html` <button type="button" class="lnk" onClick=${() => setEditM(true)}>넣기</button>` : ""}`}</div></div>
         ${false && html`<div class="hn"><div class="hl">마케팅비 여력</div><div class=${"hv" + (hroom && hroom.room != null && hroom.room < 0 ? " red" : "")}>${hroom && hroom.room != null ? W(hroom.room, 0) : "—"}</div><div class="hs">${hroom && hroom.room != null ? `개당 · 목표 이익률 ${hroom.tgt}% 남기고` : !hm ? "마진이 나와야 계산돼요" : seeNames && card ? html`목표 이익률을 넣으면 나와요 <button type="button" class="lnk" onClick=${() => setTab("po")}>넣기</button>` : ""}</div></div>`}
       </div>
+      <div class="buyline" role="group" aria-label="1개 원가 나눠 보기">
+        <div class="bl-i"><span class="bl-l">본품</span><b>${qn0 ? "수량 필요" : W(bs.main, 0)}</b>${bs.inc.length ? html`<span class="bl-p">(${nmJ(bs.inc)} 포함)</span>` : ""}</div>
+        <span class="bl-op" aria-hidden="true">+</span>
+        <div class="bl-i"><span class="bl-l">따로 산 것</span><b>${qn0 ? "수량 필요" : W(bs.sep, 0)}</b>${bs.sepNames.length ? html`<span class="bl-p">(${nmJ(bs.sepNames)})</span>` : ""}</div>
+        <span class="bl-op" aria-hidden="true">+</span>
+        <div class="bl-i"><span class="bl-l">물류·1회</span><b>${qn0 ? "수량 필요" : W(bs.logi, 0)}</b></div>
+      </div>
+      ${bs.chk.length ? html`<div class="blchk">매입 방식 <b>확인 필요</b> — ${nmJ(bs.chk)} <span class="dim">(따로 샀는지 본품 단가에 들어 있는지 아직 몰라요${isM ? " · [줄 고치기]에서 골라요" : ""})</span></div>` : ""}
       ${card && live.prodKey && html`<div class="ckapply"><${ApplyButton} ctx=${ctx} card=${card} live=${live} x=${x} prod=${prod} pt=${pt} dirty=${dirty} /></div>`}
       ${dirty && isM && html`<div class="ckapply"><b style=${{ color: "var(--red)" }}>저장 안 한 고침이 있어요</b> — 아래 [저장]을 눌러요</div>`}
       <div class="ckph"><span>원가 줄 <b>${rowsN}</b>개 <span class="dim">· 번호 = 원가대조표 '줄'</span></span><span class="sp"></span><button type="button" class="tbtn" onClick=${() => setEditM(true)}>${isM ? "줄 고치기" : "자세히 보기"}</button></div>
       <div class="cklist">${d.rows.map((r, i) => { if (C.rowEmpty(C.syncRow(r))) return "";
         const m = rcalc(r), a = av(r), sr = card ? (card.rows || []).find((y) => y.id === r.id) : null, cs = sr ? ckState(ckDoc, sr) : { st: "no", k: null }, it = evList(r, a), nF = it.filter((y) => y.t === "path" || y.t === "file" || y.t === "orig").length, kk = r.id + "|" + a.vid;
         const fxv = a.cur ? C.num((live.fx || {})[a.cur]) : null, u = C.num(r.usage), pn = C.num(a.price);
-        const pr = pn == null ? "단가 없음" : `${fmt(pn, 4)}${a.cur ? " " + a.cur : "원"}${a.cur ? (fxv ? ` × ${won(fxv)}원` : " · 환율 없음") : ""}`;
-        const how = [pr, r.per === "1회" ? `1회 비용${u != null && u !== 1 ? " " + fmt(u, 4) + "번" : ""} ÷ ${qn0 ? "수량" : won(x.qty) + "개"}` : u != null && u !== 1 ? `× 사용량 ${fmt(u, 4)}` : "", r.inMfg === "포함" ? "제조 단가에 포함" : "", a.vat && a.vat !== "V-" ? a.vat : ""].filter(Boolean).join(" · ");
+        const pr = pn == null ? (C.buyWay(r) === "inc" && !C.isMain(r) ? "" : "단가 없음") : `${fmt(pn, 4)}${a.cur ? " " + a.cur : "원"}${a.cur ? (fxv ? ` × ${won(fxv)}원` : " · 환율 없음") : ""}`;
+        const how = [pr, r.per === "1회" ? `1회 비용${u != null && u !== 1 ? " " + fmt(u, 4) + "번" : ""} ÷ ${qn0 ? "수량" : won(x.qty) + "개"}` : u != null && u !== 1 ? `× 사용량 ${fmt(u, 4)}` : "", a.vat && a.vat !== "V-" ? a.vat : ""].filter(Boolean).join(" · ");
+        const main = C.isMain(r), bw = main ? "main" : C.buyWay(r), incs = main ? (i === mainI ? bs.inc : C.includesOf(r)) : [];   /* 매입 방식 (2026-12-07 18+) */
         return html`<div key=${r.id} class=${"ckrow ck-" + cs.st}>
-          <div class="ckr1"><span class="ckidx">${i + 1}</span><div class="ckname"><b>${r.name || r.kind || "(이름 없음)"}</b>${r.kind && r.kind !== r.name ? html`<span class="ckkind">${r.kind}</span>` : ""}</div>
-            <div class="ckamt">${qn0 ? "수량 필요" : W(m.per, 0)}<small>개당 (V-)</small></div></div>
+          <div class="ckr1"><span class="ckidx">${i + 1}</span><div class="ckname"><b>${r.name || r.kind || "(이름 없음)"}</b>${r.kind && r.kind !== r.name ? html`<span class="ckkind">${r.kind}</span>` : ""}<span class=${"bw bw-" + bw} title=${bw === "main" ? "본품 — 아래 '포함'은 본품 단가에 같이 들어 있는 것" : bw === "chk" ? "따로 샀는지 본품 단가에 들어 있는지 아직 몰라요" : "매입 방식"}>${C.BUY_LB[bw]}</span></div>
+            ${bw === "inc" ? html`<div class="ckamt inc">본품에 포함<small>따로 안 더해요</small></div>` : html`<div class="ckamt">${qn0 ? "수량 필요" : W(m.per, 0)}<small>개당 (V-)</small></div>`}</div>
+          ${main ? html`<div class="incs"><span>포함</span>${incs.length ? incs.map((t) => html`<span key=${t} class=${"inc-c" + (rowNames.has(t) ? "" : " norow")} title=${rowNames.has(t) ? "본품 단가에 들어 있음" : "본품 단가에 들어 있음 · 따로 줄 없음"}>${t}</span>`) : html`<span class="dim">${isM ? "아직 안 적음 · [줄 고치기]에서 '포함된 것'" : "아직 안 적음"}</span>`}</div>` : ""}
           <div class="ckr2"><span class="ckvn">${a.vid} ${vName(r, a) || "업체 없음"}</span><span>${how}</span>${m.st !== "확정" ? html`<span class=${m.st === "확인 필요" ? "tag chk" : "tag tmp"}>${m.st}</span>` : ""}${r.vendors.length > 1 ? html`<span class="dim">견적 ${r.vendors.length}곳</span>` : ""}</div>
           ${seeNames && card ? html`<div class="ckr3">
             ${it.length ? html`<button type="button" class="ckbtn" onClick=${() => setEvOpen(kk)}>근거 보기${nF ? ` (${nF})` : ""}</button>` : html`<span class="ckbtn none">근거 없음</span>`}
@@ -3410,7 +3465,7 @@ function CardSheet({ id, ctx, onClose, onSaved }) {
         <div class="pb flush">
         ${!d.method && !ro && html`<div class="note" style=${{ padding: "6px 10px 0" }}>기본 정보에서 생산 방식을 고르면 그 방식의 기본 줄(예: 자체생산 = 원료·용기·캡·라벨·단상자·공임·간접비)이 들어가요.</div>`}
         ${wide ? html`<div class="gridwrap"><table class="grid ed"><thead><tr>
-            <th>번호</th><th>사진</th><th style=${{ width: 110 }}>구분</th><th style=${{ minWidth: 140 }}>구성 요소</th><th style=${{ minWidth: 120 }}>무엇에 쓰는지</th><th style=${{ minWidth: 200 }}>업체 (적용)${seeNames ? "" : " · 가칭"}</th><th style=${{ width: 70 }}>제조 단가 포함?</th>
+            <th>번호</th><th>사진</th><th style=${{ width: 110 }}>구분</th><th style=${{ minWidth: 140 }}>구성 요소</th><th style=${{ minWidth: 120 }}>무엇에 쓰는지</th><th style=${{ minWidth: 200 }}>업체 (적용)${seeNames ? "" : " · 가칭"}</th><th style=${{ width: 132 }} title="따로 매입 = 이 줄 단가를 따로 받음 · 본품 단가에 포함 = 본품 값에 들어 있어 개당 0원 · 본품 줄은 아래 '포함된 것'에 적어요">매입 방식</th>
             <th style=${{ width: 106 }} title="부가세는 옆 칸(V+ 포함 / V- 별도)대로">견적 단가 (부가세 칸대로)</th><th style=${{ width: 86 }}>부가세</th><th class="num">단가(V-, 원)</th><th style=${{ width: 66 }}>개당/1회</th><th style=${{ width: 70 }}>사용량·횟수</th><th style=${{ width: 82 }}>구매·MOQ</th>
             <th class="num">개당 금액 (V-)</th><th class="num">첫 생산 남는 비용 (V-)</th><th style=${{ minWidth: 110 }}>견적일·출처</th><th style=${{ width: 96 }}>상태</th>${!ro && html`<th></th>`}</tr></thead>
           <tbody>${d.rows.map((r, i) => { const m = rcalc(r), a = av(r); return html`<${React.Fragment} key=${r.id}><tr class=${(openV[r.id] || openV[baseRid(r.id)]) ? "vopen" : ""}>
@@ -3420,7 +3475,7 @@ function CardSheet({ id, ctx, onClose, onSaved }) {
             <td>${inp(r.name, (v) => setR(i, "name", v), { ph: "예: 용기", al: "구성 요소" })}</td>
             <td>${inp(r.use, (v) => setR(i, "use", v), { ph: r.kind === "1회 비용" ? "대상 박스·통·파우치" : "쓰임", al: "무엇에 쓰는지" })}${hint1(r)}</td>
             <td><div class="vcell">${vbtn(r)}${nameIn(r, i, a)}</div>${isNotion(a) || a.ndel || a.bid ? html`<div class="sub">${nTags(r, a)}</div>` : ""}</td>
-            <td>${sel(r.inMfg, (v) => setR(i, "inMfg", v), IN_OPTS, { al: "제조 단가에 포함" })}</td>
+            <td>${isMainSel(r) ? html`<div class="calc" title="본품 줄">본품</div>` : sel(r.inMfg, (v) => setR(i, "inMfg", v), IN_OPTS, { al: "매입 방식" })}${incIn(r, i)}</td>
             <td>${priceIn(r, i)}</td>
             <td>${vin(i, a, "vat")}</td>
             <td class="c">${fmt(m.unitV)}</td>
@@ -3443,7 +3498,7 @@ function CardSheet({ id, ctx, onClose, onSaved }) {
               <div class="fld"><label>부가세</label>${vin(i, a, "vat")}</div>
               <div class="fld"><label>개당/1회</label>${sel(r.per, (v) => setR(i, "per", v), PER_OPTS, { al: "개당/1회", lock: !!a.bid })}</div>
               <div class="fld"><label>${r.per === "1회" ? "1회 횟수" : "개당 사용량"}</label>${inp(r.usage, (v) => setR(i, "usage", v), { num: true, ph: "1", al: "사용량", lock: !!a.bid, lockT: "묶음으로 나눈 줄 = 개당 · 사용량 1" })}</div>
-              <div class="fld"><label>제조 단가에 포함?</label>${sel(r.inMfg, (v) => setR(i, "inMfg", v), IN_OPTS, { al: "제조 단가에 포함" })}</div>
+              <div class=${"fld" + (C.isMain(r) ? " w2" : "")}><label>${C.isMain(r) ? "포함된 것 (본품 단가에 같이 들어 있는 것)" : "매입 방식"}</label>${C.isMain(r) ? html`${isMainSel(r) ? "" : sel(r.inMfg, (v) => setR(i, "inMfg", v), IN_OPTS, { al: "매입 방식" })}${incIn(r, i, true)}` : sel(r.inMfg, (v) => setR(i, "inMfg", v), IN_OPTS, { al: "매입 방식" })}</div>
               <div class="fld"><label>구매·MOQ 수량</label>${vin(i, a, "moq", { num: true, al: "MOQ" })}</div>
               <div class="fld"><label>견적일·출처</label>${vin(i, a, "qd", { ph: "견적서 날짜", al: "출처" })}${evidBtn(r, a)}</div>
               <div class="fld"><label>상태</label>${ro ? html`<div class="calc">${stTag(m.st)}</div>` : sel(r.st, (v) => setR(i, "st", v), ST_OPTS, { al: "상태" })}</div>
@@ -3453,7 +3508,7 @@ function CardSheet({ id, ctx, onClose, onSaved }) {
           </div>`; })}</div>`}
         ${!ro && html`<div style=${{ padding: 10 }}><button type="button" class="tbtn" onClick=${addRow}>＋ 줄 추가</button></div>`}
         </div></div>
-      <p class="foot">· 1회 비용(동판·목형·운임·관세 등)은 '1회'를 고르고 횟수를 넣어요 → 생산 수량으로 나눠요 · '제조 단가에 포함'이면 개당 금액 0 (첫 생산 남는 비용은 계산)
+      <p class="foot">· 1회 비용(동판·목형·운임·관세 등)은 '1회'를 고르고 횟수를 넣어요 → 생산 수량으로 나눠요 · 매입 방식 '본품 단가에 포함'이면 개당 금액 0 (첫 생산 남는 비용은 계산) · 본품 줄의 '포함된 것' = 본품 값에 같이 들어 있는 것(따로 줄이 없어도 돼요 · 계산엔 안 씀)
         <br />· 견적일·출처나 단가를 비우면 '임시', 부가세가 V?거나 환율이 없으면 '확인 필요' · 외화 단가 = 견적 단가 × 위 환율(원)${showN ? html` · <span class="tag nt">노션</span> 칸은 노션에서 고쳐요(적용 업체·사용량은 여기서)` : " · 회색으로 잠긴 칸 = 가져온 견적 값(적용 업체·사용량은 여기서)"}</p>
       <details class="panel"><summary class="ph">더 보기 · 첫 생산 원가 · 근거 확인 · 수량 바꿔 보기</summary><div class="pb">
         <div class="kline" style=${{ fontSize: 12.5, gap: 10 }}><span>첫 생산 원가 (V-) <b>${W(x.first)}</b></span><i>·</i><span>첫 생산 금액 (V-) <b>${W(x.firstAmt, 0)}</b></span><i>·</i><span>생산 수량 <b>${C.qtyNeed(live) ? "수량 필요" : won(x.qty) + "개"}</b></span><i>·</i><span>근거 확인 <b>${x.n ? Math.round(x.okRatio * 100) + "%" : "—"}</b> (${x.ok}/${x.n}줄)</span></div>

@@ -3633,7 +3633,7 @@ table.pm-lot td.cs-t{white-space:pre-wrap;min-width:240px;max-width:520px}table.
     return "V?";
   };
   const perOf = (v) => { const s = String(v ?? ""); return /1\s*회/.test(s) ? "1회" : /개당/.test(s) ? "개당" : ""; };
-  const inMfgOf = (v) => { const s = String(v ?? "").trim(); return /^포함/.test(s) ? "포함" : /^별도/.test(s) ? "별도" : ""; };
+  const inMfgOf = (v) => { const s = String(v ?? "").trim(); return /^포함|^본품\s*단가에\s*포함/.test(s) ? "포함" : /^(별도|따로)/.test(s) ? "별도" : ""; };   // '따로 매입' · '본품 단가에 포함' 글자도 (2026-12-07 18+ · '본품'만 = 빈칸)
   const kindOf = (v) => {
     const s = String(v ?? "").trim(); if (!s) return "";
     if (KINDS.includes(s)) return s;
@@ -3772,6 +3772,28 @@ table.pm-lot td.cs-t{white-space:pre-wrap;min-width:240px;max-width:520px}table.
   const CLS_NAME = { p: "상품원가", s: "부자재원가", l: "물류·통관·1회" };
   function clsOf(r) { const k = (r && r.kind) || "기타"; if (CLS_P.includes(k)) return "p"; if (CLS_S.includes(k)) return "s"; if (k === "기타" && /완제품/.test(String((r && r.name) || ""))) return "p"; return "l"; }
   function classSums(c, x0) { const x = x0 || cardCalc(c), o = { p: 0, s: 0, l: 0 }; ((c && c.rows) || []).forEach((r, i) => { if (rowEmpty(r)) return; o[clsOf(r)] += (x.rows[i] && x.rows[i].per) || 0; }); return { p: o.p, s: o.s, l: o.l, unit: x.unit }; }
+  // ── 매입 방식 · 포함된 것 (2026-12-07 송희님 18+ "롤러페인트는 마스킹테이프·설명서·단상자를 쪼개서 단가 받았나, 합쳐진 거로 받아서 매입했나? 표시 필요 · 씰맥스프로는 각각") ──
+  //  매입 방식 = 줄 inMfg 그대로(새 값 없음): '별도' = 따로 매입 · '포함' = 본품 단가에 포함(개당 0원 — 계산은 예전 그대로) · 빈칸 = 확인 필요
+  //  본품 줄 = OEM 단가(ODM 단가)·내용물·충전·완제품 매입 → includes = 본품 값에 같이 들어 있는 것(글자 목록 · 따로 줄이 없어도 됨 · 지우기 없음 = 카드 이력)
+  //  한 줄 요약 buySplit = 지금 3분류 합 그대로(본품 = 상품원가 · 따로 산 것 = 부자재 · 물류·1회) — 숫자를 새로 계산하지 않고 나눠 보여 주기만 · 괄호 = 포함된 것 / 따로 산 것 이름
+  const BUY_LB = { sep: "따로 매입", inc: "본품 단가에 포함", chk: "확인 필요", main: "본품" };
+  const buyWay = (r) => { const s = inMfgOf(r && r.inMfg); return s === "포함" ? "inc" : s === "별도" ? "sep" : "chk"; };
+  const MAIN_KINDS = ["OEM 단가", "내용물·충전"];
+  const isMain = (r) => !!r && (MAIN_KINDS.includes(r.kind) || ((r.kind === "기타" || !r.kind) && /완제품/.test(String(r.name || ""))));
+  const incList = (v) => { const out = []; (Array.isArray(v) ? v : String(v ?? "").split(/[,，·、;\n]+/)).forEach((t) => { const s = String(t ?? "").trim(); if (s && !out.includes(s)) out.push(s); }); return out; };
+  const includesOf = (r) => incList(r && r.includes);
+  function buySplit(c, x0) {
+    const x = x0 || cardCalc(c), k = classSums(c, x), inc = [], sep = [], chk = [], add = (a, n) => { if (n && !a.includes(n)) a.push(n); };
+    ((c && c.rows) || []).forEach((r) => {
+      if (rowEmpty(r)) return;
+      const nm = String(r.name || r.kind || "").trim();
+      if (isMain(r)) { includesOf(r).forEach((n) => add(inc, n)); return; }
+      const w = buyWay(r);
+      if (w === "inc") add(inc, nm);
+      else { if (clsOf(r) === "s") add(sep, nm); if (w === "chk") add(chk, nm); }
+    });
+    return { main: k.p, sep: k.s, logi: k.l, unit: k.unit, inc, sepNames: sep, chk };
+  }
   // ── 함께 들어온 묶음 (2026-12-07 송희님 15) — 한 번에 들여온 여러 품목(예: 롤러페인트·미끄럼방지페인트·유리블러)의 물류·통관·1회 비용을 품목마다 나눔 ──
   //  몫 = 나눈 기준 값(수량·무게·금액) ÷ 합 · 직접 = 넣은 % · 이 품목 몫 금액 = 묶음 총액 × 몫 · 개당 = 몫 금액 ÷ 이 품목 수량
   //  (묶음 통화 그대로 → 원화는 카드 환율) · 묶음 = cost-names/_bundles(마스터·경영 열람) · 카드 업체 = bid(묶음 id) + bq(숫자만: 총액·통화·기준·몫·수량·품목 수)
@@ -3815,7 +3837,7 @@ table.pm-lot td.cs-t{white-space:pre-wrap;min-width:240px;max-width:520px}table.
       const comp = r.name || r.kind || "구성요소", who = n.name || v.alias || "", qr = String(n.qr || "").trim();
       const pr = num(v.price), cur = v.cur || "", rate = cur ? num((c.fx || {})[cur]) : null;
       const pTxt = pr == null ? "단가 없음" : `${nfmt(pr, 4)}${cur ? " " + cur + (rate > 0 ? `(×${nfmt(rate)}원)` : "(환율 없음)") : "원"}${v.vat === "V+" ? " ÷1.1" : ""}`;
-      const calc = r.inMfg === "포함" ? "제조 단가에 포함 = 개당 0원"
+      const calc = r.inMfg === "포함" ? "본품 단가에 포함 = 개당 0원"
         : r.per === "1회" ? `${pTxt} × ${nfmt(z(r.usage))}회 ÷ 생산 ${nfmt(q, 0)}개 = 개당 ${nfmt(m.per)}원`
         : `${pTxt} × ${nfmt(z(r.usage), 4)} = 개당 ${nfmt(m.per)}원`;
       const bun = v.bid ? bundleTxt(o.bun ? o.bun(v.bid) : null, o.id, v.bq) : "";
@@ -3988,7 +4010,7 @@ table.pm-lot td.cs-t{white-space:pre-wrap;min-width:240px;max-width:520px}table.
     ["fragName", /향료\s*이름/, [6, 4]], ["fragRatio", /함유율/, [7, 4]], ["fragBatch", /배합량/, [8, 6]], ["fragDirect", /직접/, [8, 9]], ["fragNeed", /필요량/, [9, 4]],
   ];
   const COLS = [
-    ["no", /^(번호|No\.?|#)$/i, 0], ["kind", /^구분/, 1], ["name", /구성\s*요소/, 2], ["use", /무엇/, 3], ["sup", /공급처/, 4], ["inMfg", /제조\s*단가/, 5],
+    ["no", /^(번호|No\.?|#)$/i, 0], ["kind", /^구분/, 1], ["name", /구성\s*요소/, 2], ["use", /무엇/, 3], ["sup", /공급처/, 4], ["inMfg", /제조\s*단가|매입\s*방식/, 5],
     ["price", /견적\s*단가/, 6], ["vat", /부가세/, 7], ["unitV", /단가\s*\(\s*V/, 8], ["per", /개당\s*\/\s*1\s*회/, 9], ["usage", /사용량|횟수/, 10],
     ["moq", /MOQ|구매/i, 11], ["perAmt", /개당\s*금액/, 12], ["left", /남는\s*비용/, 13], ["src", /출처/, 14],
   ];
@@ -4068,7 +4090,7 @@ table.pm-lot td.cs-t{white-space:pre-wrap;min-width:240px;max-width:520px}table.
 
   // 바뀐 것 한 줄 (이력용 — 실제 업체 이름은 넣지 않음, 가칭만)
   const F_LB = { brand: "브랜드", round: "차수", item: "품목", spec: "규격", method: "생산 방식", origin: "국내·수입", scope: "완제품 범위", qty: "생산 수량", validUntil: "견적 유효기간", include: "합계 포함", prodKey: "가격정책표 연결", need: "분해 필요", mfgAlias: "완제품 제조사", shelfD: "표시 유통/사용기간(개월)", shelfR: "실 유통기한(개월)", shelfMemo: "유통기한 메모/근거" };
-  const R_LB = { kind: "구분", name: "구성요소", use: "쓰임", supAlias: "공급처", inMfg: "제조 단가 포함", price: "견적 단가", cur: "통화", vat: "부가세", per: "개당/1회", usage: "사용량", moq: "MOQ", src: "출처", st: "상태" };
+  const R_LB = { kind: "구분", name: "구성요소", use: "쓰임", supAlias: "공급처", inMfg: "매입 방식", includes: "포함된 것", price: "견적 단가", cur: "통화", vat: "부가세", per: "개당/1회", usage: "사용량", moq: "MOQ", src: "출처", st: "상태" };
   const V_LB = { alias: "이름", price: "단가", vat: "부가세", cur: "통화", moq: "MOQ", lead: "리드타임", ship: "해상·통관", qd: "견적일", vu: "유효기간", memo: "메모" };
   const show = (v) => (v === true ? "포함" : v === false ? "제외" : v === "" || v == null ? "빈칸" : typeof v === "number" ? v.toLocaleString("ko-KR") : String(v));
   function diffCard(a, b) {
@@ -4089,7 +4111,8 @@ table.pm-lot td.cs-t{white-space:pre-wrap;min-width:240px;max-width:520px}table.
       if (!o) { out.push(`줄 추가: ${nm}`); return; }
       // 업체: 적용 바뀜 · 추가·뺌 · 업체 값 (적용 업체가 그대로면 그 업체 단가 등은 줄 값으로 남김 · 적용이 바뀌면 줄 값 대신 '적용 업체 A→B')
       const va = vendorsOf(o), vb = vendorsOf(r), sa = selOf(o), sb = selOf(r), MIR = ["supAlias", "price", "vat", "cur", "moq", "src"];
-      Object.keys(R_LB).forEach((k) => { if (sa !== sb && MIR.includes(k)) return; if (String(o[k] ?? "") !== String(r[k] ?? "")) out.push(`${nm} ${R_LB[k]} ${show(o[k])}→${show(r[k])}`); });
+      const shR = (k, v) => (k === "inMfg" ? BUY_LB[buyWay({ inMfg: v })] : k === "includes" ? (incList(v).join("·") || "빈칸") : show(v));   // 매입 방식·포함된 것 = 글자로 (2026-12-07 18+)
+      Object.keys(R_LB).forEach((k) => { if (sa !== sb && MIR.includes(k)) return; const a1 = k === "includes" ? incList(o[k]).join("·") : String(o[k] ?? ""), b1 = k === "includes" ? incList(r[k]).join("·") : String(r[k] ?? ""); if (a1 !== b1) out.push(`${nm} ${R_LB[k]} ${shR(k, o[k])}→${shR(k, r[k])}`); });
       if (sa !== sb) out.push(`${nm} 적용 업체 ${sa}→${sb}`);
       vb.forEach((v) => { const p = va.find((x) => x.vid === v.vid); if (!p) { out.push(`${nm} 업체 ${v.vid} 추가`); return; }
         Object.keys(V_LB).forEach((k) => { if (sa === sb && v.vid === sb && ["alias", "price", "vat", "cur", "moq", "qd"].includes(k)) return; if (k === "lead" && leadDays(p[k]) != null && leadDays(p[k]) === leadDays(v[k])) return;   /* '2주' → 10 처럼 같은 영업일로 바뀐 것만은 이력에 안 적음 */
@@ -4387,7 +4410,7 @@ table.pm-lot td.cs-t{white-space:pre-wrap;min-width:240px;max-width:520px}table.
     EXPORT_CC, INCOTERMS, EXP_STEP_TPL, T3_TPL, exportOf, exportRows, exportCard, exportMargin,
     HOLIDAYS_KR, CERT_OPTS, STEP_TPL, SCHED_DEF, PROD_KINDS, NONMAT_KINDS, leadDays, bdCal, schedSteps, schedule, swapDays,
     VF, vRole, nextVid, vendorsOf, selOf, withVendor, syncRow, vendorPriced, vendorCompare, cheapestCard, cardStatus, validFirst, templateRows,
-    parseDate, days, validity, roundNo, summaryOf, CLS_P, CLS_S, CLS_NAME, clsOf, classSums, SPLITS, splitName, bundleSplit, bundleTxt, costBasis, nfmt, PC_ROOT_DEF, MFG_ROOT_DEF, isWebP, pathName, pathIsDir, pathList, evidOf, evRoots, evidItems, cardEvid, evidTxt, evidUrl, evidLink, pcRootOf, mfgRootOf, pcPath, fileUri, pathHref, pickForProduct, badgeOf, aliasNext, logiCalc, salePrice, marginCalc, REC_STEP, recPrices, recOf, parseV7, compareXl, sheetSkip, diffCard, seedCard, seedId,
+    parseDate, days, validity, roundNo, summaryOf, CLS_P, CLS_S, CLS_NAME, clsOf, classSums, BUY_LB, buyWay, MAIN_KINDS, isMain, incList, includesOf, buySplit, SPLITS, splitName, bundleSplit, bundleTxt, costBasis, nfmt, PC_ROOT_DEF, MFG_ROOT_DEF, isWebP, pathName, pathIsDir, pathList, evidOf, evRoots, evidItems, cardEvid, evidTxt, evidUrl, evidLink, pcRootOf, mfgRootOf, pcPath, fileUri, pathHref, pickForProduct, badgeOf, aliasNext, logiCalc, salePrice, marginCalc, REC_STEP, recPrices, recOf, parseV7, compareXl, sheetSkip, diffCard, seedCard, seedId,
     VAT_BASIS, vatName, vatNet, vatMargin, PO_ST, PO_F, PO_NUM, PO_LB, PO_NEED, poStOf, poIncOf, poCurOf, poVal, poNorm, poEq, poSort, poCalc, poMargin, poEvid, poMerge, PO_XL, PO_SNAP, poXlVals, poXlRows };
 })(typeof window !== "undefined" ? window : globalThis);
 </script>
@@ -17433,7 +17456,7 @@ async function pmExportBook(){
     const s3=[H(['브랜드','사진','상품명','규격','개당 원가(V-)','상품원가(V-)','상품원가 근거(몇 차 견적·발주)','부자재원가(V-)','물류·통관·1회 비용(V-)','물류·1회 나눈 근거','확정/임시','가격정책표 원가(V-)','차이(V-)','원가 구성(큰 순서 · V-)',...(real?['근거 파일','근거 폴더(PC)']:[])])], nt3=[], nt4=[];
     // 📎 견적 근거 (2026-12-07 송희님 16 · 마스터만) — 근거 파일 = 첫 파일 링크(file:/// · 기준 폴더가 웹 주소면 바로 열기) · 파일마다 = ⑧ · 근거 폴더(PC) = 누르면 제품 폴더 · 예전: 견적 파일(로그인 뒤) · 근거 폴더(PC) = 누르면 PC 폴더(file:///)
     const lk=(v,u)=>u?{v, s:10, u}:pmCell(v), evC=r=>[lk(r.evF||'근거 없음', r.evFUrl), lk(r.evPath||'근거 없음', r.evPUrl)];
-    const s4=[H(['브랜드','상품명','규격','분류','구분','사진','구성요소','적용 업체',...(real?['견적·발주 차수']:[]),'통화','견적 단가(부가세 칸대로)','단가(V-·원)','개당 사용량','개당/1회','생산 수량','개당 금액(V-)','근거 (단가 × 사용량 = 개당 · 묶음 나눔)','상태',...(real?['근거 파일','근거 폴더(PC)']:[])])];
+    const s4=[H(['브랜드','상품명','규격','분류','구분','사진','구성요소','매입 방식','포함된 것 (본품 단가에 같이)','적용 업체',...(real?['견적·발주 차수']:[]),'통화','견적 단가(부가세 칸대로)','단가(V-·원)','개당 사용량','개당/1회','생산 수량','개당 금액(V-)','근거 (단가 × 사용량 = 개당 · 묶음 나눔)','상태',...(real?['근거 파일','근거 폴더(PC)']:[])])];
     done.forEach(r=>{ const card=r.calc.card, x=r.calc.x, parts=(card.rows||[]).map((row,i)=>({row, m:x.rows[i]})).filter(o=>!PCC.rowEmpty(o.row));
       const top=parts.slice().sort((a,b)=>b.m.per-a.m.per).filter(o=>o.m.per>0).map(o=>`${o.row.name||o.row.kind} ${Math.round(o.m.per).toLocaleString('ko-KR')}`).join(' > ');
       const ri3=s3.length; photoAt(im3,ht3,ri3,1,pmCardPhoto(card)); s3.push([pmCell(r.brand),PH,pmCell(r.name),pmCell(r.spec),pmCell(r.unit),pmCell(r.cp),pmCell(r.cpWhy||'','wrap'),pmCell(r.cs),pmCell(r.cl),pmCell(r.clWhy||'','wrap'),pmCell(r.st),pmCell(r.pt),pmCell(r.diff),pmCell(top,'wrap'),...(real?evC(r):[])]);
@@ -17441,11 +17464,11 @@ async function pmExportBook(){
       const bx=new Map(((r.basisX&&r.basisX.rows)||[]).map(b=>[b.i,b]));
       parts.forEach(o=>{ const row=o.row, cls=PCC.clsOf(row), b=bx.get((card.rows||[]).indexOf(row))||{}, ri4=s4.length; photoAt(im4,ht4,ri4,5,pmRowPhoto(row));
         const vx=(PCC.vendorsOf(row).find(y=>y.vid===(row.sel||'A'))||{});
-        s4.push([pmCell(r.brand),pmCell(r.name),pmCell(r.spec),pmCell(PCC.CLS_NAME[cls]),pmCell(row.kind||'기타'),PH,pmCell(row.name||''),pmCell(vName(card,row)||PM_E.unm),...(real?[pmCell(b.qr||'')]:[]),pmCell(row.cur||'원'),pmCell(pmN(row.price)??PM_E.chk),pmCell(o.m.unitV,'dec'),pmCell(pmN(row.usage)??''),pmCell(row.per||'개당'),pmCell(r.qn?PM_QN:(pmN(card.qty)??PM_E.chk)),pmCell(r.qn?PM_QN:o.m.per,'dec'),pmCell(b.bun?`${b.bun}${b.stale?' (⚠ 묶음과 단가가 달라요)':''}`:(b.calc||''),'wrap'),pmCell(o.m.st),...(real?(()=>{ const e=r.ev&&r.ev.rows.find(y=>y.rid===row.id), its=(e&&e.items)||[];
+        s4.push([pmCell(r.brand),pmCell(r.name),pmCell(r.spec),pmCell(PCC.CLS_NAME[cls]),pmCell(row.kind||'기타'),PH,pmCell(row.name||''),pmCell(PCC.BUY_LB[PCC.buyWay(row)]),pmCell(PCC.includesOf(row).join(' · '),'wrap'),pmCell(vName(card,row)||PM_E.unm),...(real?[pmCell(b.qr||'')]:[]),pmCell(row.cur||'원'),pmCell(pmN(row.price)??PM_E.chk),pmCell(o.m.unitV,'dec'),pmCell(pmN(row.usage)??''),pmCell(row.per||'개당'),pmCell(r.qn?PM_QN:(pmN(card.qty)??PM_E.chk)),pmCell(r.qn?PM_QN:o.m.per,'dec'),pmCell(b.bun?`${b.bun}${b.stale?' (⚠ 묶음과 단가가 달라요)':''}`:(b.calc||''),'wrap'),pmCell(o.m.st),...(real?(()=>{ const e=r.ev&&r.ev.rows.find(y=>y.rid===row.id), its=(e&&e.items)||[];
           return [lk(PCC.evidTxt(its)||'근거 없음', PCC.evidLink(its)), lk(r.evPath||'근거 없음', r.evPUrl)]; })():[])]);
-        if(vx.bid&&b.line) nt4.push({r:ri4, c:real?15:14, t:`함께 들어온 묶음으로 나눈 값 (V-)\n${b.line}`}); });
+        if(vx.bid&&b.line) nt4.push({r:ri4, c:real?17:16, t:`함께 들어온 묶음으로 나눈 값 (V-)\n${b.line}`}); });
       const E4=n=>Array.from({length:n},()=>({v:'',s:5}));
-      s4.push([{v:r.brand,s:5},{v:r.name,s:5},{v:r.spec,s:5},{v:'소계',s:5},{v:r.qn?'수량 필요 — 분해원가 카드에 생산 수량을 넣으면 계산돼요':`상품 ${Math.round(r.cp).toLocaleString('ko-KR')} · 부자재 ${Math.round(r.cs).toLocaleString('ko-KR')} · 물류·1회 ${Math.round(r.cl).toLocaleString('ko-KR')}`,s:5},...E4(real?10:9),{v:r.qn?PM_QN:Math.round(r.unit*100)/100,s:r.qn?5:6},{v:'',s:5},{v:r.st,s:5},...(real?E4(2):[])]); });
+      s4.push([{v:r.brand,s:5},{v:r.name,s:5},{v:r.spec,s:5},{v:'소계',s:5},{v:r.qn?'수량 필요 — 분해원가 카드에 생산 수량을 넣으면 계산돼요':`상품 ${Math.round(r.cp).toLocaleString('ko-KR')} · 부자재 ${Math.round(r.cs).toLocaleString('ko-KR')} · 물류·1회 ${Math.round(r.cl).toLocaleString('ko-KR')}`,s:5},...E4(real?12:11),{v:r.qn?PM_QN:Math.round(r.unit*100)/100,s:r.qn?5:6},{v:'',s:5},{v:r.st,s:5},...(real?E4(2):[])]); });
     // ⑤ 공급사별 보기
     const vds=seeCost?vdBuild():[];
     const s5=[H(['공급사','구분','유형','진행 상태','취급 제품','견적 받은 제품','관련 브랜드','판매중 제품(수)','개발중·준비중 제품(수)','마지막 견적일','주소'])];
@@ -17502,6 +17525,7 @@ async function pmExportBook(){
         ['부가세 표기','(V-) = 부가세 별도 · 이 파일의 원가 칸은 모두 부가세 별도(V-) · 판매가는 채널마다 (V+ 부가세 포함 / V- 별도)'],
         ['원가 근거 · 셀 메모',"② ③ '상품원가 근거(몇 차 견적·발주)' = 상품원가 줄마다 '구성요소 · 업체 · 견적·발주 차수' · '물류·1회 나눈 근거' = 물류·통관·1회 줄마다 계산(함께 들어온 묶음이면 '묶음 총액 ÷ 품목별 수량 → 이 품목 몫 = 개당') · 상품원가·물류 숫자 칸의 빨간 삼각형(셀 메모) = 줄마다 '구성요소 · 업체 · 차수 · 단가 × 사용량 = 개당' · ④ = 구성요소 줄마다 같은 근거 · 차수·묶음 = 분해원가 카드 업체 칸 '견적·발주 차수'·[📦 함께 들어온 묶음] (2026-12-07 새로) · 업체 실명·차수 = 마스터만(부마스터 = 가칭 · 차수 칸 없음)"],
         ['견적 근거 (링크)',"② ③ ④ '근거 파일' = 분해원가 › 📎 근거 경로 가져오기로 넣은 근거 파일 경로(기준 폴더 + 상대경로) · 누르면 그 파일(file:/// — 그 PC에 같은 폴더가 있어야 열림 · 기준 폴더가 NAS 웹 주소면 바로 열림) · 여러 개면 첫 파일 + '외 n개' · ④ = 그 줄 적용 업체 근거 · 파일마다 하나씩 = ⑧ 견적 근거 파일 · 경로가 없고 견적서 칸 파일·노션 견적·하이웍스 문서만 있으면 그것 · '근거 폴더(PC)' = 누르면 제품 폴더 · 하나도 없으면 '근거 없음' · 마스터만 (2026-12-07 새로)"],
+        ['매입 방식 · 포함된 것',"④ '매입 방식' = 구성요소 줄마다 따로 매입(그 줄 단가를 따로 받음) / 본품 단가에 포함(본품 값에 들어 있어 개당 0원) / 확인 필요(아직 모름) · '포함된 것' = 본품 줄(OEM 단가·내용물·완제품 매입)에 같이 들어 있는 것(따로 줄이 없어도 적음) · 분해원가 카드 [줄 고치기]·고치기용 엑셀에서 고침 · 원가 숫자는 그대로 (2026-12-07)"],
         ['수량 필요','분해원가 카드에 생산 수량이 비어 개당 금액이 0인 제품 — 0원 대신 이렇게 적음(계산식은 엑셀 표준_원가계산기_v7 그대로) · 카드에 생산 수량을 넣으면 계산돼요'],
         ['유통기한·로트','표시 유통/사용기간·실 유통기한(제조사 권장)·메모 = 상품 마스터 📐 창(product-meta/prod-shelf · 2026-12-03 새로 · 비면 분해원가 카드 값 (분해원가)) · 로트 = 제조일자·수량·입고일·이 로트 유통/사용기간·메모(+ 공급처 = 마스터만) → 만료일(실) = 제조일자 + (로트 개월 → 없으면 실 유통기한) − 1일 · 만료일(표시) = 제조일자 + 표시 유통/사용기간 − 1일 · ⑦ 시트'],
         ['사진','② ③ = 분해원가 카드 사진(썸네일) · ④ = 구성요소 줄 사진(없으면 적용 업체 사진) · 분해원가에 저장된 작은 사진만 넣음(원본 아님) · 세트·사진 없는 줄 = 빈칸 · 분해원가 카드를 못 읽는 계정(열람·팀원)은 사진 칸이 비어요'],
@@ -17530,7 +17554,7 @@ async function pmExportBook(){
     const sheets=[{name:'① 작성 기준', rows:s1, widths:[16,110]},
       {name:'② 상품 마스터', rows:s2, widths:W2, freeze:{r:1,c:iNm+2}, filter:true, images:im2, rowHt:ht2, notes:nt2},
       ...(seeCost?[{name:'③ 개당 원가 한눈에', rows:s3, widths:[12,PM_PHOTO.w,26,10,11,11,34,11,12,40,9,12,10,60,...(real?[28,40]:[])], freeze:{r:1,c:4}, filter:true, images:im3, rowHt:ht3, notes:nt3},
-        {name:'④ 개당 원가 분해', rows:s4, widths:[12,26,10,12,11,PM_PHOTO.w,22,18,...(real?[24]:[]),6,11,12,9,8,9,11,46,9,...(real?[28,40]:[])], freeze:{r:1,c:3}, filter:true, images:im4, rowHt:ht4, notes:nt4},
+        {name:'④ 개당 원가 분해', rows:s4, widths:[12,26,10,12,11,PM_PHOTO.w,22,13,20,18,...(real?[24]:[]),6,11,12,9,8,9,11,46,9,...(real?[28,40]:[])], freeze:{r:1,c:3}, filter:true, images:im4, rowHt:ht4, notes:nt4},
         {name:'⑤ 공급사별 보기', rows:s5, widths:[22,8,14,10,50,40,22,10,12,12,26], freeze:{r:1,c:1}, filter:true}]:[]),
       {name:'⑥ 항목별 관리 현황', rows:s6, widths:[16,56,11,10,9,9,40], freeze:{r:1,c:1}, filter:true},
       {name:'⑦ 로트·유통기한', rows:s7, widths:[12,26,10,13,11,8,11,...(real?[18]:[]),12,11,12,12,12,14,30,9], freeze:{r:1,c:3}, filter:true},

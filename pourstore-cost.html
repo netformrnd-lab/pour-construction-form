@@ -2373,11 +2373,12 @@ async function exportXlsx(ctx, items, opt) {
   const bt = brands.map((b) => { const its = items.filter((i) => i.c.brand === b), inc = its.filter((i) => i.c.include !== false);
     return { "브랜드": b, "카드 수": its.length, "합계 포함 카드": inc.length, "첫 생산 금액 합계(V- · 합계 포함만)": Math.round(inc.reduce((a, i) => a + (i.x.firstAmt || 0), 0)), "수량 필요 카드": its.filter((i) => C.qtyNeed(i.c)).length || "" }; });
   const rows = [], vrows = [], evrows = [], B = (S.bundles && S.bundles.map) || {}, roots = C.evRoots(S.files);
+  const P2 = (v) => ({ v: edNum(v ?? ""), s: XS.num2 });   // 견적 단가 칸 = 숫자 · 소수 둘째 자리까지 (#,##0.00## · 1.2 → 1.20 · 글자면 글자 그대로 · 2026-12-08 송희님 20)
   items.forEach((i) => { const nm = seeNames ? namesInit(S.names[i.c.id], i.c.rows) : { vsup: {} }, cmp = C.vendorCompare(i.c), qn = C.qtyNeed(i.c);
     (i.c.rows || []).forEach((r, k) => { const m = i.x.rows[k], vn = (v) => (seeNames ? (nm.vsup[r.id] || {})[v.vid] || v.alias || "" : v.alias || "");
       const sv = C.vendorsOf(r).find((v) => v.vid === C.selOf(r));
       rows.push({ "브랜드": i.c.brand, "차수": i.c.round, "품목": i.c.item, "규격": i.c.spec, "번호": k + 1, "구분": r.kind, "구성 요소": r.name, "무엇에 쓰는지": r.use,
-        "공급처(적용 업체)": `${C.selOf(r)} · ${vn(sv)}`, "매입 방식": C.BUY_LB[C.buyWay(r)], "포함된 것": C.includesOf(r).join(" · "), "견적 단가(부가세 칸대로)": r.price, "통화": r.cur || "원", "환율": r.cur ? (i.c.fx || {})[r.cur] ?? "" : "", "부가세": r.vat, "단가(V-, 원)": r2(m.unitV),
+        "공급처(적용 업체)": `${C.selOf(r)} · ${vn(sv)}`, "매입 방식": C.BUY_LB[C.buyWay(r)], "포함된 것": C.includesOf(r).join(" · "), "견적 단가(부가세 칸대로)": P2(r.price), "통화": r.cur || "원", "환율": r.cur ? (i.c.fx || {})[r.cur] ?? "" : "", "부가세": r.vat, "단가(V-, 원)": r2(m.unitV),
         "개당/1회": r.per, "개당 사용량·1회 횟수": r.usage, "구매·MOQ 수량": r.moq, "개당 금액(V-)": qn ? QN : r2(m.per), "첫 생산 남는 비용(V-)": r2(m.left), "출처·견적일": r.src, "상태": m.st, "업체 수": C.vendorsOf(r).length,
         ...(seeNames && sv ? (() => { const it = evItemsOf(S, i.c, r, sv, nm), u = C.evidLink(it), pc = C.pcPath(roots.pc, evFolderOf(S, i.c, nm));   // 근거 (2026-12-07 16 · 마스터·경영 열람만)
           const ck = ckState((S.ck || {})[i.c.id], r);   // 대조 (2026-12-07 18)
@@ -2389,7 +2390,7 @@ async function exportXlsx(ctx, items, opt) {
           it.forEach((x) => evrows.push({ ...base, "종류": EVT_NAME[x.t] || x.t, "파일 이름": x.t === "hw" ? "" : x.name, "경로·주소": x.t === "hw" ? x.name : x.href ? { v: x.full || x.href, u: x.href } : x.full || "", "제품 폴더": fo })); });
       const cx = cmp[k]; if (!cx) return;
       cx.list.forEach((l) => vrows.push({ "브랜드": i.c.brand, "품목": i.c.item, "규격": i.c.spec, "구성 요소": r.name, "업체": vLabel(l.v, l.k), "업체 이름": vn(l.v), ...(seeNames ? { "업체 품명": ((nm.vprod || {})[r.id] || {})[l.v.vid] ? nm.vprod[r.id][l.v.vid].n || "" : "", "업체 품번": ((nm.vprod || {})[r.id] || {})[l.v.vid] ? nm.vprod[r.id][l.v.vid].no || "" : "", "견적·발주 차수": ((nm.vqr || {})[r.id] || {})[l.v.vid] || "" } : {}), "적용": l.on ? "적용" : "", "최저가": cx.best && cx.best.v.vid === l.v.vid ? "최저" : "",
-        "통화": l.v.cur || "원", "견적 단가(부가세 칸대로)": l.v.price, "부가세": l.v.vat, "단가(V-, 원)": l.priced ? r2(l.m.unitV) : "", "개당 금액(V-)": l.priced ? (qn ? QN : r2(l.m.per)) : "", "바꾸면 완제품 원가 차이(V-)": l.priced && !l.on ? (qn ? QN : r2(l.dPer)) : "",
+        "통화": l.v.cur || "원", "견적 단가(부가세 칸대로)": P2(l.v.price), "부가세": l.v.vat, "단가(V-, 원)": l.priced ? r2(l.m.unitV) : "", "개당 금액(V-)": l.priced ? (qn ? QN : r2(l.m.per)) : "", "바꾸면 완제품 원가 차이(V-)": l.priced && !l.on ? (qn ? QN : r2(l.dPer)) : "",
         "MOQ": l.v.moq, "리드타임": l.v.lead || "", "견적일·출처": l.v.qd || "", "유효기간": l.v.vu || "", "메모": l.v.memo || "", "함께 들어온 묶음": l.v.bid ? C.bundleTxt(seeNames ? B[l.v.bid] : null, i.c.id, l.v.bq) : "" }));
     }); });
   /* 2026-12-07 송희님 14) 맨 앞 '고치기용' 시트(받아서 고친 뒤 [📥 엑셀 올리기]로 다시 올림) + 예전 4장은 그대로 뒤에
@@ -2399,7 +2400,7 @@ async function exportXlsx(ctx, items, opt) {
     ["업체별 단가", vrows, seeNames ? [12, 16, 10, 16, 8, 16, 18, 16, 22, 6, 6, 6, 10, 6, 10, 10, 14, 8, 10, 14, 12, 20, 40] : [12, 16, 10, 16, 8, 16, 6, 6, 6, 10, 6, 10, 10, 14, 8, 10, 14, 12, 20, 40]],
     ...(seeNames ? [["근거 파일 목록", evrows, [12, 6, 16, 10, 5, 10, 18, 18, 5, 12, 28, 70, 50]]] : []),   // 근거 파일 목록 = 파일마다 링크 (2026-12-07 16 · 실명 보는 계정만)
     ...(seeNames ? [["출처 기록(AI용)", orgList(S, items.map((i) => i.c)).map((o) => ({ "카드 id": o.cardId, "브랜드": o.brand, "품목": o.item, "규격": o.spec, "차수": o.round, "나라": o.cc || "국내", "줄": o.line, "줄 id": o.rowId, "구분": o.kind, "구성 요소": o.comp,
-      "업체": o.vid, "적용": o.applied ? "★" : "", "업체 이름": o.vendor, "견적 단가": o.price, "통화": o.cur || "원", "견적일·출처": o.qd, "출처 종류": o.via, "출처 종류 이름": o.viaName, "상세": o.detail, "날짜": o.at, "누가": o.by,
+      "업체": o.vid, "적용": o.applied ? "★" : "", "업체 이름": o.vendor, "견적 단가": P2(o.price), "통화": o.cur || "원", "견적일·출처": o.qd, "출처 종류": o.via, "출처 종류 이름": o.viaName, "상세": o.detail, "날짜": o.at, "누가": o.by,
       "짐작(처음 채움)": o.guess ? "짐작" : "", "기록 있음": o.stored ? "O" : "", "이전 기록": (o.hist || []).map((h) => `${h.at ? String(h.at).slice(0, 10) + " " : ""}${h.via}${h.detail ? " " + h.detail : ""}`).join(" / ") })),
       [14, 12, 16, 10, 6, 6, 5, 14, 10, 16, 5, 5, 16, 10, 6, 18, 10, 14, 50, 22, 22, 8, 6, 50]]] : [])].map(([n, data, w]) => objSheet(n, data, w))];   // 출처 기록(AI용) = 줄·업체마다 어디서 온 값인지 (2026-12-07 18-1 · 화면엔 안 보임 · 실명 보는 계정만)
   const one = opt && opt.one, safe = (t) => String(t || "").replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 40);
@@ -2429,7 +2430,7 @@ function _zipStore(files) {   // [{name, data:Uint8Array}] · 압축 없음
 const _xe = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" })[c]).replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, "");
 const _cn = (i) => { let s = ""; i++; while (i > 0) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = (i - m - 1) / 26; } return s; };
 // 칸 모양: 0 흰 칸(테두리) · 1 초록 머리 · 2 안내 글(굵게 초록) · 3 회색 칸 · 4 회색 머리 · 5 주황 머리(빼기) · 6 묶음 머리(연초록)
-const XS = { txt: 0, head: 1, note: 2, grey: 3, greyH: 4, delH: 5, grp: 6, link: 7, linkW: 8 };   // 7 = 회색 칸 하이퍼링크 · 8 = 흰 칸 하이퍼링크 (파란 밑줄 · 칸 {v, u: 주소} · 2026-12-07 16)
+const XS = { txt: 0, head: 1, note: 2, grey: 3, greyH: 4, delH: 5, grp: 6, link: 7, linkW: 8, num2: 9, grey2: 10 };   // 9·10 = 견적 단가 숫자 칸 #,##0.00## (소수 둘째 자리까지 늘 · 1.2 → 1.20 · 0.9083 은 그대로 · 2026-12-08 송희님 20)   // 7 = 회색 칸 하이퍼링크 · 8 = 흰 칸 하이퍼링크 (파란 밑줄 · 칸 {v, u: 주소} · 2026-12-07 16)
 function xlBook(sheets) {   // sheets = [{name, rows:[[값 | {v, s, u}]], widths, hide:[열 번호], freeze:{r,c}, filterRow, merges:["A1:C1"], lists:[{c, from, to, items:[]}]}] · u = 하이퍼링크 주소
   const enc = new TextEncoder(), E = (s) => enc.encode(s);
   const linksOf = (sh) => { const l = []; sh.rows.forEach((row, ri) => row.forEach((cell, ci) => { if (cell && typeof cell === "object" && cell.u && cell.v != null && cell.v !== "") l.push({ ref: _cn(ci) + (ri + 1), u: String(cell.u) }); })); return l; };
@@ -2448,11 +2449,12 @@ function xlBook(sheets) {   // sheets = [{name, rows:[[값 | {v, s, u}]], widths
   };
   const F = (rgb) => `<fill><patternFill patternType="solid"><fgColor rgb="${rgb}"/><bgColor indexed="64"/></patternFill></fill>`, B = '<border><left style="thin"><color rgb="FFD0D7D3"/></left><right style="thin"><color rgb="FFD0D7D3"/></right><top style="thin"><color rgb="FFD0D7D3"/></top><bottom style="thin"><color rgb="FFD0D7D3"/></bottom><diagonal/></border>';
   const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+<numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0.00##"/></numFmts>
 <fonts count="6"><font><sz val="10"/><name val="맑은 고딕"/></font><font><b/><sz val="10"/><color rgb="FFFFFFFF"/><name val="맑은 고딕"/></font><font><b/><sz val="11"/><color rgb="FF0B5C30"/><name val="맑은 고딕"/></font><font><sz val="10"/><color rgb="FF6B6B6B"/><name val="맑은 고딕"/></font><font><b/><sz val="10"/><color rgb="FF333333"/><name val="맑은 고딕"/></font><font><u/><sz val="10"/><color rgb="FF0563C1"/><name val="맑은 고딕"/></font></fonts>
 <fills count="7"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>${F("FF107C41")}${F("FFEDEDED")}${F("FFBFBFBF")}${F("FFF4B183")}${F("FFE2F0D9")}</fills>
 <borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border>${B}</borders>
 <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-<cellXfs count="9">
+<cellXfs count="11">
 <xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment vertical="top"/></xf>
 <xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
 <xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/>
@@ -2462,6 +2464,8 @@ function xlBook(sheets) {   // sheets = [{name, rows:[[값 | {v, s, u}]], widths
 <xf numFmtId="0" fontId="4" fillId="6" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
 <xf numFmtId="0" fontId="5" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="top"/></xf>
 <xf numFmtId="0" fontId="5" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment vertical="top"/></xf>
+<xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment vertical="top"/></xf>
+<xf numFmtId="164" fontId="3" fillId="3" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="top"/></xf>
 </cellXfs></styleSheet>`;
   const sh = sheets.map((s, i) => ({ ...s, name: String(s.name).slice(0, 31).replace(/[\\\/?*\[\]:]/g, ""), i: i + 1 }));
   sh.forEach((s) => { s.links = linksOf(s); });
@@ -2479,7 +2483,7 @@ function xlBook(sheets) {   // sheets = [{name, rows:[[값 | {v, s, u}]], widths
 // 예전 4장(요약·브랜드 합계·구성요소 전체·업체별 단가) = 내용 그대로 · 머리 초록 · 필터
 function objSheet(name, data, widths) {
   const head = []; data.forEach((o) => Object.keys(o).forEach((k) => { if (!head.includes(k)) head.push(k); }));
-  const cl = (x) => (x && typeof x === "object" ? (x.u ? { v: x.v, u: x.u, s: XS.linkW } : { v: x.v ?? "", s: XS.txt }) : { v: x == null ? "" : x, s: XS.txt });   // {v, u} = 하이퍼링크 칸 (2026-12-07 16)
+  const cl = (x) => (x && typeof x === "object" ? (x.u ? { v: x.v, u: x.u, s: XS.linkW } : { v: x.v ?? "", s: x.s ?? XS.txt }) : { v: x == null ? "" : x, s: XS.txt });   // {v, s} = 칸 모양 지정 (견적 단가 XS.num2 · 2026-12-08 20)   // {v, u} = 하이퍼링크 칸 (2026-12-07 16)
   return { name, widths, filterRow: 0, freeze: { r: 1 }, rows: [head.map((h) => ({ v: h, s: XS.head })), ...data.map((o) => head.map((h) => cl(o[h])))] };
 }
 
@@ -2532,13 +2536,14 @@ function edSheet(ctx, items) {
         if (d.k === "del") return { v: "", s: XS.txt };
         if (d.k === "letter") return { v: r ? vLabel(v, k) : "", s: r ? XS.grey : XS.txt };   // 있는 업체 글자는 못 바꿈(새 줄만)
         const locked = (r && isNotion(v) && N_ED.has(d.k)) || (r && v.bid && ["price", "cur", "vat"].includes(d.k)) || (d.k === "vqr" && !seeNames);   // 묶음 단가 = 📦 묶음에서 · 차수 = 실명 보는 계정만
-        const val = vals[d.k]; return { v: ["qty", "usage", "price", "fx", "moq"].includes(d.k) ? edNum(val) : val === "" ? "" : typeof val === "number" ? val : String(val), s: locked ? XS.grey : XS.txt };
+        const val = vals[d.k], p2 = d.k === "price";   // 견적 단가 = 소수 둘째 자리까지 (2026-12-08 20 · 표시만 · 값 그대로)
+        return { v: ["qty", "usage", "price", "fx", "moq"].includes(d.k) ? edNum(val) : val === "" ? "" : typeof val === "number" ? val : String(val), s: locked ? (p2 ? XS.grey2 : XS.grey) : p2 ? XS.num2 : XS.txt };
       });
       rowsOut.push(cells); };
     const rs = (c.rows || []).filter((r) => !C.rowEmpty(r));
     if (!rs.length) line(null, null); else rs.forEach((r) => C.vendorsOf(r).forEach((v) => line(r, v)));
   });
-  for (let k = 0; k < 30; k++) rowsOut.push(ED_COLS.map((d) => ({ v: "", s: d.g === "calc" || d.g === "key" ? XS.grey : XS.txt })));   // 새 줄 자리 (흰 칸 30줄)
+  for (let k = 0; k < 30; k++) rowsOut.push(ED_COLS.map((d) => ({ v: "", s: d.g === "calc" || d.g === "key" ? XS.grey : d.k === "price" ? XS.num2 : XS.txt })));   // 새 줄 자리 (흰 칸 30줄 · 견적 단가 = 소수 둘째 자리)
   const n = rowsOut.length, list = (k, items2) => ({ c: ix[k], from: 4, to: Math.max(n, 4) + 200, items: items2 });
   return { name: "고치기용", rows: rowsOut, widths: ED_COLS.map((d) => d.w), hide: ED_COLS.map((d, i) => (d.g === "key" ? i : -1)).filter((i) => i >= 0), freeze: { r: 3, c: 2 }, filterRow: 2, merges,
     lists: [list("kind", C.KINDS), list("inMfg", [C.BUY_LB.sep, C.BUY_LB.inc, C.BUY_LB.chk]), list("per", ["개당", "1회"]), list("st", C.ROW_ST), list("on", ["★"]), list("cur", ["USD", "CNY", "JPY", "EUR"]), list("vat", ["V-", "V+", "V?"]), list("del", ["O"])] };

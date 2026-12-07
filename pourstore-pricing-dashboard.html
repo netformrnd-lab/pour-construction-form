@@ -3725,8 +3725,19 @@ table.pm-lot td.cs-t{white-space:pre-wrap;min-width:240px;max-width:520px}table.
     const cmp = vendorCompare(c);
     return { ...c, rows: ((c && c.rows) || []).map((r, i) => { const x = cmp[i]; return x && x.best && !x.best.on ? syncRow({ ...r, vendors: vendorsOf(r), sel: x.best.v.vid }) : r; }) };
   }
-  // 카드 상태: 모든 줄 확정 → 확정 · 그 밖(임시·확인 필요·분해 필요·줄 없음) → 임시
-  function cardStatus(c) { const x = cardCalc(c); return !c || c.need || !x.n || x.ok < x.n ? "임시" : "확정"; }
+  // 줄 상태 꼬리표 (2026-12-08 송희님 22 "가" — 출처·부가세·단가 적힘 자동 규칙은 카드 확정 조건에서 빼고 줄 꼬리표로만)
+  //  저장 값은 그대로(확정·임시·확인 필요 · 빈칸 = 자동) — 보이는 글자만 '근거 적힘' · 엑셀에 '근거 적힘'·'확정' 둘 다 읽음
+  const ROW_LB = { "확정": "근거 적힘", "임시": "임시", "확인 필요": "확인 필요" };
+  const rowLb = (st) => ROW_LB[st] || String(st || "");
+  const rowStOf = (v) => { const t = String(v ?? "").trim(); return t === "근거 적힘" ? "확정" : t; };
+  // 대조 (2026-12-07 송희님 18) 서명 = 체크할 때 그 줄 값(적용 업체·단가·통화·부가세·사용량·개당/1회·매입 방식) → 값이 바뀌면 '다시 대조'
+  const ckSig = (r) => { const s = selOf(r), v = vendorsOf(r).find((y) => y.vid === s) || {}; return [s, v.price ?? "", v.cur || "", v.vat || "", r.usage ?? "", r.per || "", r.inMfg || ""].map((x) => String(x).trim()).join("|"); };
+  //  cost-names/_ck-{카드} → {줄 id: 서명} (체크된 줄만) — 대조 기록을 못 읽는 계정(부마스터)은 cost-ref/ck 사본(숫자만 · 같은 모양)
+  const ckMapOf = (doc) => { const o = {}; Object.entries((doc && doc.rows) || {}).forEach(([id, k]) => { if (k && k.on && k.sig) o[id] = String(k.sig); }); return o; };
+  function ckTally(c, ck) { const L = ((c && c.rows) || []).filter((r) => !rowEmpty(r)), m = ck || {}; let ok = 0; L.forEach((r) => { if (m[r.id] && m[r.id] === ckSig(r)) ok++; }); return { n: L.length, ok }; }
+  // 카드 상태 (2026-12-08 송희님 22 "가") — 확정 = 원가 줄(빈 줄 제외) '대조 완료'가 전부 된 카드만 · 그 밖(대조 안 한 줄 · 값이 바뀌어 다시 대조 · 분해 필요 · 줄 없음) = 임시
+  //  ck = {줄 id: 체크할 때 서명} (없으면 대조 0 = 임시) · 예전 규칙(모든 줄 출처·부가세·단가 적힘)은 줄 꼬리표 '근거 적힘'으로만 남음
+  function cardStatus(c, ck) { if (!c || c.need) return "임시"; const t = ckTally(c, ck); return t.n > 0 && t.ok === t.n ? "확정" : "임시"; }
   // 견적 유효기간: 카드 유효기간과 적용 업체 유효기간 중 가장 빠른 날
   function validFirst(c) {
     const l = [parseDate(c && c.validUntil)];
@@ -3937,11 +3948,11 @@ table.pm-lot td.cs-t{white-space:pre-wrap;min-width:240px;max-width:520px}table.
     return m[1] + m[2].split("/").map(seg).join("/") + m[3];
   }
   // 가격정책표에 보낼 한 줄 요약 (cost-ref/cards.map[id]) — 실제 이름 없음
-  function summaryOf(c) {
+  function summaryOf(c, ck) {   // ck = 대조 {줄 id: 서명} (카드 상태 · 2026-12-08 22)
     const x = cardCalc(c), r2 = (v) => (v == null ? null : Math.round(v * 100) / 100);
     const ap = c.applied && c.applied.v != null && c.applied.v !== "" ? +c.applied.v : null;
     return { k: c.prodKey || "", b: c.brand || "", i: c.item || "", s: c.spec || "", r: c.round || "", unit: r2(x.unit), first: r2(x.first), need: !!c.need, inc: c.include !== false, at: c.updatedAt || c.createdAt || "",
-      m: c.method || "", o: c.origin || "", st: cardStatus(c), ap, vu: validFirst(c), kc: (() => { const k = classSums(c, x); return [r2(k.p), r2(k.s), r2(k.l)]; })(), ...(qtyNeed(c) ? { qn: true } : {}) };   // qn = 생산 수량 필요   // kc = [상품, 부자재, 물류·통관·1회] (2026-12-01)
+      m: c.method || "", o: c.origin || "", st: cardStatus(c, ck), ap, vu: validFirst(c), kc: (() => { const k = classSums(c, x); return [r2(k.p), r2(k.s), r2(k.l)]; })(), ...(qtyNeed(c) ? { qn: true } : {}) };   // qn = 생산 수량 필요   // kc = [상품, 부자재, 물류·통관·1회] (2026-12-01)
   }
   // 한 제품에 카드가 여럿이면(1차·2차…) 차수가 높은 것 → 최근 것
   function pickForProduct(map, key) {
@@ -4281,9 +4292,9 @@ table.pm-lot td.cs-t{white-space:pre-wrap;min-width:240px;max-width:520px}table.
   //   = 지금 카드의 상품원가·물류·1회 자리에 그 차수 값을 끼움(완제품 매입이면 상품원가 줄만 바뀌는 셈) · 지금 카드 원가 줄·완제품 원가·가격정책표 값은 안 바꿈
   //  마진 = 카드 '판매가를 넣으면 마진' 칸(판매가·채널 부가세·수수료·물류비) 그대로 marginCalc · 마케팅비 여력 = 마진액 − 부가세 뺀 판매가 × 목표 이익률
   const PO_ST = [["done", "확정"], ["plan", "예상"]];
-  const PO_F = ["name", "st", "date", "qty", "price", "cur", "fx", "logi", "once", "incSub", "memo", "qr", "ev", "hidden"];
+  const PO_F = ["name", "st", "sup", "date", "qty", "price", "cur", "fx", "logi", "once", "incSub", "memo", "qr", "ev", "hidden"];
   const PO_NUM = ["qty", "price", "fx", "logi", "once"];
-  const PO_LB = { name: "차수", st: "상태", date: "발주일", qty: "발주수량", price: "매입단가", cur: "통화", fx: "환율", logi: "개당 물류비", once: "1회 비용 총액", incSub: "부자재 포함", memo: "메모", qr: "견적·발주 차수 글", ev: "근거 경로", hidden: "숨김" };
+  const PO_LB = { name: "차수", st: "상태", sup: "공급사", date: "발주일", qty: "발주수량", price: "매입단가", cur: "통화", fx: "환율", logi: "개당 물류비", once: "1회 비용 총액", incSub: "부자재 포함", memo: "메모", qr: "견적·발주 차수 글", ev: "근거 경로", hidden: "숨김" };
   const poStOf = (v) => { const s = String(v ?? "").trim(); if (!s) return ""; if (/^(done|확정|실제)/i.test(s)) return "done"; if (/^(plan|예상|계획|예정)/i.test(s)) return "plan"; return null; };
   const poIncOf = (v) => !(v === false || v === 0 || /^(x|n|no|false|빼기|뺌|미포함|불포함|아니오?)$/i.test(String(v ?? "").trim()));
   const poCurOf = (v) => { const s = String(v ?? "").trim().toUpperCase(); return !s || s === "원" || s === "KRW" || s === "₩" ? "" : s; };
@@ -4435,14 +4446,14 @@ table.pm-lot td.cs-t{white-space:pre-wrap;min-width:240px;max-width:520px}table.
   //  g: card(카드 찾기용) · po(차수 칸) · tgt(목표 이익률 · 카드마다 같은 값) · del(숨김 O) · calc(계산) · key(숨긴 열쇠 · 원래 값)
   const PO_XL = [
     ["brand", "브랜드", "card", 12], ["item", "품목", "card", 20], ["spec", "규격", "card", 9], ["round", "카드 차수", "card", 7],
-    ["name", "발주 차수", "po", 8], ["st", "상태(확정/예상)", "po", 9], ["date", "발주일", "po", 11], ["qty", "발주수량(MOQ)", "po", 10], ["price", "매입단가(V-·통화대로)", "po", 11], ["cur", "통화", "po", 7],
+    ["name", "발주 차수", "po", 8], ["st", "상태(확정/예상)", "po", 9], ["sup", "공급사", "po", 16], ["date", "발주일", "po", 11], ["qty", "발주수량(MOQ)", "po", 10], ["price", "매입단가(V-·통화대로)", "po", 11], ["cur", "통화", "po", 7],
     ["fx", "환율(비면 카드 환율)", "po", 10], ["logi", "개당 물류비(원·V-)", "po", 11], ["once", "1회 비용 총액(원·V-)", "po", 12], ["incSub", "지금 카드 부자재 포함(O/X)", "po", 10],
     ["memo", "메모", "po", 22], ["qr", "견적·발주 차수 글", "po", 24], ["ev", "근거 경로(| 구분)", "po", 30], ["hidden", "숨김(O)", "del", 7],
     ["buy", "매입(원·V-)", "calc", 10], ["sub", "부자재(V-)", "calc", 9], ["oncePer", "1회 개당(V-)", "calc", 9], ["unit", "완제품 원가(V-)", "calc", 11], ["base", "지금 기준 원가(V-)", "calc", 11], ["diff", "지금 대비", "calc", 9],
     ["rec", "추천 판매가(목표 마진 " + Math.round(SALE_MARGINS[REC_STEP] * 100) + "%·채널 기준)", "calc", 13], ["recRate", "마진율(추천가)", "calc", 8], ["evF", "근거 파일", "calc", 24],
     ["cid", "카드 id", "key", 12], ["pid", "차수 id", "key", 12], ["snap", "원래 값 (고치지 마세요)", "key", 30] ];
-  const PO_SNAP = ["name", "st", "date", "qty", "price", "cur", "fx", "logi", "once", "incSub", "memo", "qr", "ev", "hidden", "tgt"];
-  function poXlVals(p) { const n = poNorm(p); return { name: n.name, st: n.st === "done" ? "확정" : "예상", date: n.date, qty: n.qty, price: n.price, cur: n.cur, fx: n.fx, logi: n.logi, once: n.once, incSub: n.incSub ? "O" : "X", memo: n.memo, qr: n.qr, ev: n.ev, hidden: n.hidden ? "O" : "" }; }
+  const PO_SNAP = ["name", "st", "date", "qty", "price", "cur", "fx", "logi", "once", "incSub", "memo", "qr", "ev", "hidden", "tgt", "sup"];   // sup = 공급사 (2026-12-08 22 · 맨 끝 = 예전 파일 '원래 값'도 그대로 읽힘)
+  function poXlVals(p) { const n = poNorm(p); return { name: n.name, st: n.st === "done" ? "확정" : "예상", sup: n.sup, date: n.date, qty: n.qty, price: n.price, cur: n.cur, fx: n.fx, logi: n.logi, once: n.once, incSub: n.incSub ? "O" : "X", memo: n.memo, qr: n.qr, ev: n.ev, hidden: n.hidden ? "O" : "" }; }
   // list = [{c: 카드, doc: cost-names/_po-{카드}}] (보여 줄 순서) · o = {sale(c) → {price, fee, logi, vat} | null, roots(근거 기준 폴더)} → 행 = [{v, g, u?}]
   function poXlRows(list, o) {
     const O = o || {}, out = [], R2 = (v) => (v == null || !isFinite(v) ? "" : Math.round(v * 100) / 100), R0 = (v) => (v == null || !isFinite(v) ? "" : Math.round(v));
@@ -4473,7 +4484,7 @@ table.pm-lot td.cs-t{white-space:pre-wrap;min-width:240px;max-width:520px}table.
   G.PCC = { KINDS, METHODS, ORIGINS, CURS, methodName, VATS, ROW_ST, BADGE, SALE_CH, SALE_MARGINS, LOGI, num, z, has, ceil100, normBrand, vatOf, perOf, inMfgOf, kindOf, rowStatus, rowEmpty, rowCalc, fragNeed, cardCalc, qtyNeed, qtyCompare,
     EXPORT_CC, INCOTERMS, EXP_STEP_TPL, T3_TPL, exportOf, exportRows, exportCard, exportMargin,
     HOLIDAYS_KR, CERT_OPTS, STEP_TPL, SCHED_DEF, PROD_KINDS, NONMAT_KINDS, leadDays, bdCal, schedSteps, schedule, swapDays,
-    VF, vRole, nextVid, vendorsOf, selOf, withVendor, syncRow, vendorPriced, vendorCompare, cheapestCard, cardStatus, validFirst, templateRows,
+    VF, vRole, nextVid, vendorsOf, selOf, withVendor, syncRow, vendorPriced, vendorCompare, cheapestCard, cardStatus, validFirst, templateRows, ROW_LB, rowLb, rowStOf, ckSig, ckMapOf, ckTally,
     parseDate, days, validity, roundNo, summaryOf, CLS_P, CLS_S, CLS_NAME, clsOf, classSums, BUY_LB, buyWay, MAIN_KINDS, isMain, incList, includesOf, sepLike, buySplit, SPLITS, splitName, bundleSplit, bundleTxt, costBasis, nfmt, PC_ROOT_DEF, MFG_ROOT_DEF, isWebP, pathName, pathIsDir, pathList, evidOf, evRoots, evidItems, cardEvid, evidTxt, evidUrl, evidLink, pcRootOf, mfgRootOf, pcPath, fileUri, pathHref, pickForProduct, badgeOf, aliasNext, logiCalc, salePrice, marginCalc, REC_STEP, recPrices, recOf, parseV7, compareXl, sheetSkip, diffCard, seedCard, seedId,
     VAT_BASIS, vatName, vatNet, vatMargin, PO_ST, PO_F, PO_NUM, PO_LB, PO_NEED, poStOf, poIncOf, poCurOf, poVal, poNorm, poEq, poSort, poCalc, poMargin, poEvid, poMerge, PO_XL, PO_SNAP, poXlVals, poXlRows, PO_NEED_S, poLines, poNeedS, subsTxt, matesTxt, bundleMates, LOGI_DOC_RE, LOGI_K, dateIn, logiOf, fileBase };
 })(typeof window !== "undefined" ? window : globalThis);
@@ -16619,11 +16630,16 @@ async function pmLoadCards(force){
   PMS.busy=(async()=>{ PMS.err='';
     try{ const s=await db.collection('cost-cards').get(); PMS.cards=s.docs.map(d=>({id:d.id, ...d.data()})); console.log(`[cost-cards] 상품 마스터용 ${PMS.cards.length}장`); }
     catch(e){ PMS.cards=[]; PMS.err='분해원가 카드를 못 읽었어요 ('+(e.code||e.message||e)+')'; console.warn('[cost-cards] 상품 마스터 읽기 실패 — 새 규칙 게시 전이면 정상', e.code||e); }
-    if(secAllowed){ try{ const s=await db.collection('cost-names').get(); const m={}; const evp={}; const po={}; s.docs.forEach(d=>{ if(d.id.startsWith('_ev-')) evp[d.id.slice(4)]=d.data(); else if(d.id.startsWith('_po-')) po[d.id.slice(4)]=d.data(); else if(d.id.startsWith('_ck-')||d.id.startsWith('_org-')) return; /* _ck- 대조 · _org- AI용 출처 기록 (분해원가 2026-12-07 18 · 여기선 안 씀) */ else m[d.id]=d.data(); }); PMS.evp=evp; PMS.po=po;   /* _ev-{카드} = 근거 경로 (2026-12-07 16 밤) · _po-{카드} = 발주 차수 (2026-12-07 17 · 대외비 · 마스터·경영 열람) */ PMS.cs=m._cs||null; PMS.lotsup=m._lots||null; PMS.bundles=(m._bundles&&m._bundles.map)||{}; PMS.files=m._files||null; delete m._cs; delete m._lots; delete m._bundles; delete m._files; PMS.names=m; PMS.notion=m._notion||null;   /* _cs = 제조사 CS 이력 · _lots = 로트 공급처 (대외비 · 2026-12-03) */ console.log(`[cost-names] 실제 이름 ${s.size}건`); }
-      catch(e){ PMS.names={}; PMS.notion=null; PMS.cs=null; PMS.lotsup=null; PMS.bundles={}; PMS.files=null; PMS.evp={}; console.warn('[cost-names] 못 읽음 — 업체 이름은 가칭으로', e.code||e); } }
+    if(secAllowed){ try{ const s=await db.collection('cost-names').get(); const m={}; const evp={}; const po={}; const ck={}; s.docs.forEach(d=>{ if(d.id.startsWith('_ev-')) evp[d.id.slice(4)]=d.data(); else if(d.id.startsWith('_po-')) po[d.id.slice(4)]=d.data(); else if(d.id.startsWith('_ck-')) ck[d.id.slice(4)]=d.data(); /* _ck- 대조 = 카드 확정/임시 (2026-12-08 22) */ else if(d.id.startsWith('_org-')) return; /* _ck- 대조 · _org- AI용 출처 기록 (분해원가 2026-12-07 18 · 여기선 안 씀) */ else m[d.id]=d.data(); }); PMS.evp=evp; PMS.po=po; PMS.ck=ck;   /* _ev-{카드} = 근거 경로 (2026-12-07 16 밤) · _po-{카드} = 발주 차수 (2026-12-07 17 · 대외비 · 마스터·경영 열람) */ PMS.cs=m._cs||null; PMS.lotsup=m._lots||null; PMS.bundles=(m._bundles&&m._bundles.map)||{}; PMS.files=m._files||null; delete m._cs; delete m._lots; delete m._bundles; delete m._files; PMS.names=m; PMS.notion=m._notion||null;   /* _cs = 제조사 CS 이력 · _lots = 로트 공급처 (대외비 · 2026-12-03) */ console.log(`[cost-names] 실제 이름 ${s.size}건`); }
+      catch(e){ PMS.names={}; PMS.notion=null; PMS.cs=null; PMS.lotsup=null; PMS.bundles={}; PMS.files=null; PMS.evp={}; PMS.ck=null; console.warn('[cost-names] 못 읽음 — 업체 이름은 가칭으로', e.code||e); } }
+    // 대조 사본 (2026-12-08 22 "가" — 카드 확정 = 원가 줄 '대조 완료' 전부) · 대조 기록(cost-names/_ck-)을 못 읽는 부마스터용 · 서명 숫자만
+    try{ const d=await db.collection('cost-ref').doc('ck').get(); PMS.ckm=(d.exists&&d.data().map)||{}; console.log(`[cost-ref/ck] 대조 사본 ${Object.keys(PMS.ckm).length}장`); }
+    catch(e){ PMS.ckm={}; console.warn('[cost-ref/ck] 못 읽음 — 대조 기록을 못 읽는 계정은 카드가 모두 임시로 보임', e.code||e); }
     PMS.at=new Date().toISOString(); PMS.busy=false; })();
   return PMS.busy;
 }
+/* 카드 대조 지도 {줄 id: 서명} — 마스터 = 대조 기록 · 부마스터 = 사본 (2026-12-08 22) */
+function pmCk(id){ return PMS.ck?PCC.ckMapOf(PMS.ck[id]):((PMS.ckm||{})[id]||null); }
 /* 제품마다 고를 카드: 휴지통 아닌 카드 중 차수 높은 것 → 최근 (가격정책표 꼬리표와 같은 규칙) */
 function pmCardIdx(){ const idx={}, rn=x=>{ const m=String(x||'').match(/\d+/); return m?+m[0]:0; };
   (PMS.cards||[]).forEach(c=>{ if(c.deleted||!c.prodKey) return; const b=idx[c.prodKey]; if(!b||rn(c.round)>rn(b.round)||(rn(c.round)===rn(b.round)&&String(c.updatedAt||'')>String(b.updatedAt||''))) idx[c.prodKey]=c; });
@@ -16717,8 +16733,8 @@ function pmEvOpen(k){
 function pmCost(p, idx){
   const k=pKey(p), card=idx[k], pt=unitCost(p), ptOk=pt!=null&&isFinite(pt)&&pt>0;
   if(card && !card.need && window.PCC){ const x=PCC.cardCalc(card), c=PCC.classSums(card,x);
-    return {done:true, qn:!!(PCC.qtyNeed&&PCC.qtyNeed(card)), card, unit:x.unit, cp:c.p, cs:c.s, cl:c.l, st:PCC.cardStatus(card), pt:ptOk?pt:null, x}; }
-  return {done:false, card:card||null, unit:ptOk?pt:null, cp:ptOk?pt:null, cs:null, cl:null, st:card&&window.PCC?PCC.cardStatus(card):null, pt:ptOk?pt:null};
+    return {done:true, qn:!!(PCC.qtyNeed&&PCC.qtyNeed(card)), card, unit:x.unit, cp:c.p, cs:c.s, cl:c.l, st:PCC.cardStatus(card, pmCk(card.id)), pt:ptOk?pt:null, x}; }
+  return {done:false, card:card||null, unit:ptOk?pt:null, cp:ptOk?pt:null, cs:null, cl:null, st:card&&window.PCC?PCC.cardStatus(card, pmCk(card.id)):null, pt:ptOk?pt:null};
 }
 function pmRows(){
   const idx=pmCardIdx(), seeCost=pmSeeCost(), real=pmSeeReal(), out=[];
@@ -17562,12 +17578,12 @@ async function pmExportBook(){
     if(s3.length===1) s3.push([pmCell('분해 완료 단품이 없어요')]);
     // 📎 견적 근거 (2026-12-07 송희님 16 · 마스터만) — 근거 파일 = 첫 파일 링크(file:/// · 기준 폴더가 웹 주소면 바로 열기) · 파일마다 = ⑧ · 근거 폴더(PC) = 누르면 제품 폴더 · 예전: 견적 파일(로그인 뒤) · 근거 폴더(PC) = 누르면 PC 폴더(file:///)
     const lk=(v,u)=>u?{v, s:10, u}:pmCell(v);
-    const s4=[H(['브랜드','상품명','규격','분류','구분','사진','구성요소','매입 방식','포함된 것 (본품 단가에 같이)','적용 업체',...(real?['견적·발주 차수']:[]),'통화','견적 단가(부가세 칸대로)','단가(V-·원)','개당 사용량','개당/1회','생산 수량','개당 금액(V-)','근거 (단가 × 사용량 = 개당 · 묶음 나눔)','상태',...(real?['근거 파일','근거 폴더(PC)']:[])])];
+    const s4=[H(['브랜드','상품명','규격','분류','구분','사진','구성요소','매입 방식','포함된 것 (본품 단가에 같이)','적용 업체',...(real?['견적·발주 차수']:[]),'통화','견적 단가(부가세 칸대로)','단가(V-·원)','개당 사용량','개당/1회','생산 수량','개당 금액(V-)','근거 (단가 × 사용량 = 개당 · 묶음 나눔)','줄 상태',...(real?['근거 파일','근거 폴더(PC)']:[])])];
     done.forEach(r=>{ const card=r.calc.card, x=r.calc.x, parts=(card.rows||[]).map((row,i)=>({row, m:x.rows[i]})).filter(o=>!PCC.rowEmpty(o.row));
       const bx=new Map(((r.basisX&&r.basisX.rows)||[]).map(b=>[b.i,b]));
       parts.forEach(o=>{ const row=o.row, cls=PCC.clsOf(row), b=bx.get((card.rows||[]).indexOf(row))||{}, ri4=s4.length; photoAt(im4,ht4,ri4,5,pmRowPhoto(row));
         const vx=(PCC.vendorsOf(row).find(y=>y.vid===(row.sel||'A'))||{});
-        s4.push([pmCell(r.brand),pmCell(r.name),pmCell(r.spec),pmCell(PCC.CLS_NAME[cls]),pmCell(row.kind||'기타'),PH,pmCell(row.name||''),pmCell(PCC.BUY_LB[PCC.buyWay(row)]),pmCell(PCC.includesOf(row).join(' · '),'wrap'),pmCell(vName(card,row)||PM_E.unm),...(real?[pmCell(b.qr||'')]:[]),pmCell(row.cur||'원'),pmCell(pmN(row.price)??PM_E.chk,'dec2'),pmCell(o.m.unitV,'dec'),pmCell(pmN(row.usage)??''),pmCell(row.per||'개당'),pmCell(r.qn?PM_QN:(pmN(card.qty)??PM_E.chk)),pmCell(r.qn?PM_QN:o.m.per,'dec'),pmCell(b.bun?`${b.bun}${b.stale?' (⚠ 묶음과 단가가 달라요)':''}`:(b.calc||''),'wrap'),pmCell(o.m.st),...(real?(()=>{ const e=r.ev&&r.ev.rows.find(y=>y.rid===row.id), its=(e&&e.items)||[];
+        s4.push([pmCell(r.brand),pmCell(r.name),pmCell(r.spec),pmCell(PCC.CLS_NAME[cls]),pmCell(row.kind||'기타'),PH,pmCell(row.name||''),pmCell(PCC.BUY_LB[PCC.buyWay(row)]),pmCell(PCC.includesOf(row).join(' · '),'wrap'),pmCell(vName(card,row)||PM_E.unm),...(real?[pmCell(b.qr||'')]:[]),pmCell(row.cur||'원'),pmCell(pmN(row.price)??PM_E.chk,'dec2'),pmCell(o.m.unitV,'dec'),pmCell(pmN(row.usage)??''),pmCell(row.per||'개당'),pmCell(r.qn?PM_QN:(pmN(card.qty)??PM_E.chk)),pmCell(r.qn?PM_QN:o.m.per,'dec'),pmCell(b.bun?`${b.bun}${b.stale?' (⚠ 묶음과 단가가 달라요)':''}`:(b.calc||''),'wrap'),pmCell(PCC.rowLb(o.m.st)),...(real?(()=>{ const e=r.ev&&r.ev.rows.find(y=>y.rid===row.id), its=(e&&e.items)||[];
           return [lk(PCC.evidTxt(its)||'근거 없음', PCC.evidLink(its)), lk(r.evPath||'근거 없음', r.evPUrl)]; })():[])]);
         if(vx.bid&&b.line) nt4.push({r:ri4, c:real?17:16, t:`함께 들어온 묶음으로 나눈 값 (V-)\n${b.line}`}); });
       const E4=n=>Array.from({length:n},()=>({v:'',s:5}));
@@ -17622,6 +17638,7 @@ async function pmExportBook(){
         ['개당 원가','분해 완료 = 분해원가 카드의 구성요소 개당 금액 합(적용 업체 · 부가세 별도) / 분해 전 = 가격정책표 매입원가 / 세트 = 구성 단품 개당 원가 × 수량 합'],
         ['원가 3분류','상품원가 = 내용물·충전·OEM 단가·향료·공임·간접비(+ 완제품 매입 줄) / 부자재원가 = 용기·캡·라벨·단상자·파우치·구성품·아웃박스 / 물류·통관·1회 = 수입 물류·관세·입고 이동·1회 비용·기타'],
         ['분해 전 처리',"'분해 필요' 카드·카드 없는 제품 = 가격정책표 매입원가를 상품원가 칸에 · 부자재·물류 = 확인 필요"],
+        ['확정/임시',"분해원가 카드의 원가 줄(빈 줄 제외) '대조 완료'가 전부 된 카드만 확정 · 대조 안 한 줄이 있거나 값이 바뀌어 '다시 대조'가 된 줄이 있으면 임시 (2026-12-08 새 규칙) · ④ '줄 상태' = 근거 적힘(출처·부가세·단가 적힘) / 임시 / 확인 필요 — 줄 꼬리표일 뿐 카드 확정 조건 아님"],
         ['세트','구성 단품 × 수량 합 · 구성 단품이 모두 분해 완료면 분류별 합도 · 아니면 분류 칸 = 확인 필요 · 확정/임시 = 구성 단품이 모두 확정이면 확정'],
         ['차이','개당 원가 − 가격정책표 원가 (분해 완료만 · + = 분해원가가 더 큼)'],
         ['표기 규칙','기준 없음 = 비교·판단할 기준 값이 없음(예: 가격정책표 원가 없이 분해만 있음, 카드 없는 제품의 확정/임시) · 입력 전 = 칸은 있으나 아직 안 넣음(바코드·코드·규격·중량·제조사 등) · (분해원가) = 가격정책표 칸이 비어 분해원가 카드에서 가져와 보여 준 값(저장은 안 함) · 확인 필요 = 값이 없거나 맞는지 봐야 함(분해 전 부자재·물류, 생산 방식, 바코드 검사 오류 · 노란 칸) · 해당 없음 = 그 제품엔 없는 칸(단품의 구성품, 세트의 제조사·생산 방식 등)'],

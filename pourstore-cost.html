@@ -169,6 +169,9 @@ table.grid.lst{font-size:14px}.grid.lst .pname{font-size:15.5px}.grid.lst .pspec
 .ckbtn.ck{border-color:var(--g);color:var(--gd)}.ckbtn.ck.on{background:var(--g);color:#fff}.ckbtn.ro{cursor:default}
 .ckrow.ck-stale .ckbtn.ck{border-color:#9CA3AF;color:#4B5563;background:#F7F8F9}
 .ckwho{font-size:13px;color:var(--mute)}
+.ckc{display:flex;flex-direction:column;align-items:flex-start;gap:4px}.ckc .ckbtn{height:auto;min-height:28px;padding:3px 10px;font-size:12.5px;border-radius:8px}.ckc .ckwho{font-size:11px;line-height:1.3}.ckc.ck-stale .ckbtn.ck{border-color:#9CA3AF;color:#4B5563;background:#F7F8F9}.ckc .evw{margin:0}
+.bandw{margin:10px 18px 0}.bandw .buyline{margin-bottom:0}.bandw .blchk{margin:8px 2px 0}@media(max-width:700px){.bandw{margin:8px 10px 0}}
+.ckl{flex-wrap:wrap;align-items:center}.ckno.sm{font-size:13px;padding:1px 7px;min-width:0;height:auto;border-radius:6px}.ckl-f{min-width:0;overflow-wrap:anywhere}
 .ckv .foot{margin:12px 2px 0;font-size:13px}
 .editbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 18px 0;font-size:13px}.editbar .tbtn{height:38px;font-size:14px}
 .subtabs{display:flex;gap:6px;flex-wrap:wrap;padding:0 18px 10px}.subtabs button{height:34px;padding:0 14px;border-radius:17px;border:1px solid var(--grid);background:#fff;font-size:14px;font-weight:600;color:var(--ink2);cursor:pointer;font-family:inherit}.subtabs button.on{background:var(--gdeep);border-color:var(--gdeep);color:#fff}.subtabs b{font-weight:800;margin-left:2px}
@@ -3151,8 +3154,9 @@ function CardSheet({ id, ctx, onClose, onSaved }) {
   const [verBusy, setVerBusy] = useState(""), [vers, setVers] = useState(null);   // 이력 보관함 (2026-11-26)
   const [bunFor, setBunFor] = useState(null);   // 함께 들어온 묶음 창 { rid, vid, start } (2026-12-07 15)
   const [evOpen, setEvOpen] = useState("");   // 📎 근거 창 (줄|업체 · 2026-12-07 16)
-  // 대조 화면 (2026-12-07 송희님 18) — 기본 = 대조 화면(핵심 숫자 3개 · 줄 목록 · 근거 보기 · 대조 체크) · [줄 고치기] = 예전 편집 화면 · 새 품목은 바로 편집
-  const [edit, setEdit] = useState(() => id === "new"), [ckBusy, setCkBusy] = useState(""), [lastMore, setLastMore] = useState("cmp");
+  // 원가 탭 첫 화면 (2026-12-08 송희님 24 "가1" — 예전 게 더 나아 · 썸네일 바로 나와서 각 항목 데이터 보이는 게 좋았어) = 예전 편집 화면(비마스터 = 읽기 전용)
+  //   대조 화면(2026-12-07 18 · 핵심 숫자 3개 · 줄 목록 · 근거 보기 · 대조 체크) = [더보기 › 대조 화면] · 대조 체크·근거 보기·폴더 번호·한 줄 요약 띠는 예전 화면에도
+  const [edit, setEdit] = useState(true), [ckBusy, setCkBusy] = useState(""), [lastMore, setLastMore] = useState("cmp");
   // 발주 차수 (2026-12-07 송희님 17) — cost-names/_po-{카드} · 카드 [저장]과 따로 [차수 저장] · poB = 고치기 시작한 때 값(먼저 바뀐 칸은 안 덮음)
   const poDoc = (card && seeNames && (S.po || {})[card.id]) || null, poKey = stable(poDoc);
   const [poB, setPoB] = useState(() => poInit(poDoc)), [poD, setPoD] = useState(() => poInit(poDoc)), [poBusy, setPoBusy] = useState(false), [poWhy, setPoWhy] = useState(""), [poOpen, setPoOpen] = useState(() => new Set());
@@ -3389,6 +3393,25 @@ function CardSheet({ id, ctx, onClose, onSaved }) {
     catch (e) { console.error("[대조] 저장 실패", e); setToast("못 했어요: " + (e.code || e.message)); }
     setCkBusy("");
   };
+  /* 예전 화면 '대조' 칸 (2026-12-08 24) = [근거 보기 n] + [대조 완료 표시](누가·언제 · 풀기 · 값 바뀌면 '다시 대조') · 같은 _ck-{카드} · 국내 줄만(나라 탭 = 칸 없음) */
+  const ckOn = seeNames && !!card && !cc;
+  const ckCell = (r, a) => { const sr = (card.rows || []).find((y) => y.id === r.id), cs = sr ? ckState(ckDoc, sr) : { st: "no", k: null };
+    return html`<div class=${"ckc ck-" + cs.st}>${evidBtn(r, a)}
+      ${isM ? html`<button type="button" class=${"ckbtn ck" + (cs.st === "ok" ? " on" : "")} disabled=${ckBusy === r.id || !sr} aria-pressed=${cs.st === "ok"} title=${sr ? "" : "아직 저장 안 된 줄 — 먼저 [저장]"} onClick=${() => togCk(r)}>${ckBusy === r.id ? "…" : cs.st === "ok" ? "✓ 대조 완료" : cs.st === "stale" ? "다시 대조" : "대조 완료 표시"}</button>`
+        : html`<span class=${"ckbtn ck ro" + (cs.st === "ok" ? " on" : "")}>${cs.st === "ok" ? "✓ 대조 완료" : cs.st === "stale" ? "다시 대조" : "대조 전"}</span>`}
+      ${cs.k && cs.k.at ? html`<span class="ckwho">${cs.st === "stale" ? "값이 바뀌었어요 · " : cs.k.on ? "" : "풀림 · "}${who(cs.k.by)} ${whenTxt(cs.k.at)}</span>` : ""}</div>`; };
+  const goCk = () => { setCc(""); setTab("ck"); setLastMore("ck"); };
+  const ckLine = () => html`<div class="pl-line ckl" style=${{ background: "#fff" }}>${fno ? html`<span class="ckno sm" title="근거 폴더 번호 (00_원가대조표)">${fno}</span>` : ""}<span class="ckl-f" title=${fdFull || ""}>근거 폴더 <b>${fdName ? String(fdName).replace(/[\\/]+$/, "").split(/[\\/]/).pop() : "아직 없음"}</b></span>${fdFull ? html`<button type="button" class="tbtn sm" onClick=${() => evCopy(fdFull)}>근거 폴더 경로 복사</button>` : ""}<i>·</i><span>대조 <b>${ckc.ok}</b> / ${ckc.n}줄${ckc.stale ? html` · <span class="dim">값 바뀜 ${ckc.stale}</span>` : ""}${ckc.n && ckc.ok >= ckc.n ? html` · <b class="ckdone">다 했어요</b>` : ""}</span><button type="button" class="lnk" onClick=${goCk}>대조 화면</button></div>`;
+  /* 한 줄 요약 띠 (2026-12-07 18+) = 본품 ○원 (포함된 것) + 부자재 ○원 (이름) + 물류·1회 ○원 — 지금 3분류 합 그대로 나눠 보여 주기만 · 대조 화면·예전 화면 같이 씀 */
+  const bandV = () => { const bs = C.buySplit(live, x), q0 = C.qtyNeed(live), nmJ = (a) => (a.length > 6 ? a.slice(0, 6).join("·") + ` 외 ${a.length - 6}` : a.join("·"));
+    return html`<div class="buyline" role="group" aria-label="1개 원가 나눠 보기">
+        <div class="bl-i"><span class="bl-l">본품</span><b>${q0 ? "수량 필요" : W(bs.main, 0)}</b>${bs.inc.length ? html`<span class="bl-p">(${nmJ(bs.inc)} 포함)</span>` : ""}</div>
+        <span class="bl-op" aria-hidden="true">+</span>
+        <div class="bl-i"><span class="bl-l">부자재</span><b>${q0 ? "수량 필요" : W(bs.sep, 0)}</b>${bs.sepNames.length ? html`<span class="bl-p">(${nmJ(bs.sepNames)})</span>` : ""}</div>
+        <span class="bl-op" aria-hidden="true">+</span>
+        <div class="bl-i"><span class="bl-l">물류·1회</span><b>${q0 ? "수량 필요" : W(bs.logi, 0)}</b></div>
+      </div>
+      ${bs.chk.length ? html`<div class="blchk">매입 방식 <b>확인 필요</b> — ${nmJ(bs.chk)} <span class="dim">(따로 샀는지 본품 단가에 들어 있는지 아직 몰라요${isM ? " · 구성요소 표 '매입 방식'에서 골라요" : ""})</span></div>` : ""}`; };
   const chans0 = (S.ref && S.ref.channels) || [], sl = d.sale || {}, chO = chans0.find((c) => c.uid === sl.ch), sVat = chO && typeof chO.vat === "string" ? chO.vat : "inc";
   const qn0 = C.qtyNeed(live), hm = qn0 ? null : C.marginCalc({ price: sl.price, fee: fromPct(sl.feePct), logi: sl.logi, cost: x.unit, vat: sVat });
   // 추천 판매가 (2026-12-07 송희님 정정 — 마케팅비 여력 대신) = 판매가 3단계 가운데(목표 마진 30%) · 카드 판매 기준(채널 수수료·배송비·부가세) · 새 입력 칸 없음
@@ -3411,14 +3434,7 @@ function CardSheet({ id, ctx, onClose, onSaved }) {
         <div class="hn"><div class="hl">마진율</div><div class=${"hv" + (hm && hm.rate < 0 ? " red" : "")}>${hm ? pctTxt(hm.rate) : "—"}</div><div class="hs">${hm ? `지금 판매가 ${W(C.num(sl.price), 0)} (${VLB[sVat] || "V?"}) · 마진 ${W(hm.amt, 0)}` : qn0 ? "수량 필요" : html`판매가를 넣으면 나와요${isM ? html` <button type="button" class="lnk" onClick=${() => setEditM(true)}>넣기</button>` : ""}`}</div></div>
         ${false && html`<div class="hn"><div class="hl">마케팅비 여력</div><div class=${"hv" + (hroom && hroom.room != null && hroom.room < 0 ? " red" : "")}>${hroom && hroom.room != null ? W(hroom.room, 0) : "—"}</div><div class="hs">${hroom && hroom.room != null ? `개당 · 목표 이익률 ${hroom.tgt}% 남기고` : !hm ? "마진이 나와야 계산돼요" : seeNames && card ? html`목표 이익률을 넣으면 나와요 <button type="button" class="lnk" onClick=${() => setTab("po")}>넣기</button>` : ""}</div></div>`}
       </div>
-      <div class="buyline" role="group" aria-label="1개 원가 나눠 보기">
-        <div class="bl-i"><span class="bl-l">본품</span><b>${qn0 ? "수량 필요" : W(bs.main, 0)}</b>${bs.inc.length ? html`<span class="bl-p">(${nmJ(bs.inc)} 포함)</span>` : ""}</div>
-        <span class="bl-op" aria-hidden="true">+</span>
-        <div class="bl-i"><span class="bl-l">부자재</span><b>${qn0 ? "수량 필요" : W(bs.sep, 0)}</b>${bs.sepNames.length ? html`<span class="bl-p">(${nmJ(bs.sepNames)})</span>` : ""}</div>
-        <span class="bl-op" aria-hidden="true">+</span>
-        <div class="bl-i"><span class="bl-l">물류·1회</span><b>${qn0 ? "수량 필요" : W(bs.logi, 0)}</b></div>
-      </div>
-      ${bs.chk.length ? html`<div class="blchk">매입 방식 <b>확인 필요</b> — ${nmJ(bs.chk)} <span class="dim">(따로 샀는지 본품 단가에 들어 있는지 아직 몰라요${isM ? " · [줄 고치기]에서 골라요" : ""})</span></div>` : ""}
+      ${bandV()}
       ${card && live.prodKey && html`<div class="ckapply"><${ApplyButton} ctx=${ctx} card=${card} live=${live} x=${x} prod=${prod} pt=${pt} dirty=${dirty} /></div>`}
       ${dirty && isM && html`<div class="ckapply"><b style=${{ color: "var(--red)" }}>저장 안 한 고침이 있어요</b> — 아래 [저장]을 눌러요</div>`}
       <div class="ckph"><span>원가 줄 <b>${rowsN}</b>개 <span class="dim">· 번호 = 원가대조표 '줄'</span></span><span class="sp"></span><button type="button" class="tbtn" onClick=${() => setEditM(true)}>${isM ? "줄 고치기" : "자세히 보기"}</button></div>
@@ -3443,23 +3459,24 @@ function CardSheet({ id, ctx, onClose, onSaved }) {
         </div>`; })}</div>
       ${seeNames && card ? html`<p class="foot">· 대조 = 근거 폴더 파일과 줄 값을 맞춰 본 뒤 [대조 완료 표시] · 값이 바뀌면 '다시 대조'로 돌아와요 · 업체 B·C·환율·메모는 [${isM ? "줄 고치기" : "자세히 보기"}] · 업체 비교·일정·이력은 [더보기]</p>` : ""}
     </div>`; };
-  const MORE = ["cmp", "sched", "hist", "t3"], inMore = MORE.includes(tab);
-  const subTabs = inMore ? [["cmp", "업체 비교", multiN || null], ...(cc ? [["t3", "3팀 진행 상황", X ? (X.t3 || []).filter((t) => t.st !== "완료" && t.st !== "해당 없음").length || null : null]] : []), ["sched", cc ? "일정 (1팀)" : "일정", sx && sx.ready ? "상차 " + (+sx.ready.slice(5, 7)) + "/" + (+sx.ready.slice(8, 10)) : null], ["hist", "이력·뺀 것", binOpen.length || (card && card.history ? card.history.length : 0)]] : null;
+  const MORE = ["ck", "cmp", "sched", "hist", "t3"], inMore = MORE.includes(tab);
+  const subTabs = inMore ? [...(card ? [["ck", "대조 화면", seeNames && ckc.n ? `${ckc.ok}/${ckc.n}` : null]] : []), ["cmp", "업체 비교", multiN || null], ...(cc ? [["t3", "3팀 진행 상황", X ? (X.t3 || []).filter((t) => t.st !== "완료" && t.st !== "해당 없음").length || null : null]] : []), ["sched", cc ? "일정 (1팀)" : "일정", sx && sx.ready ? "상차 " + (+sx.ready.slice(5, 7)) + "/" + (+sx.ready.slice(8, 10)) : null], ["hist", "이력·뺀 것", binOpen.length || (card && card.history ? card.history.length : 0)]] : null;
   const setMain = (k) => { if (k === "more") setTab(inMore ? tab : lastMore); else setTab(k); };
   return html`<${Frame} title=${title} meta=${meta} close=${close} rawClose=${onClose} bar=${tab === "po" ? poBar : editV || dirty || !card ? bar : ""} tab=${inMore ? "more" : tab} setTab=${setMain} lead=${lead}
-      sub=${subTabs && html`<div class="subtabs" role="tablist" aria-label="더보기">${subTabs.map(([k, l, n]) => html`<button key=${k} type="button" role="tab" aria-selected=${tab === k} class=${tab === k ? "on" : ""} onClick=${() => { setTab(k); setLastMore(k); }}>${l}${n != null && n !== "" ? html` <b>${n}</b>` : ""}</button>`)}</div>`}
+      sub=${subTabs && html`<div class="subtabs" role="tablist" aria-label="더보기">${subTabs.map(([k, l, n]) => html`<button key=${k} type="button" role="tab" aria-selected=${tab === k} class=${tab === k ? "on" : ""} onClick=${() => { if (k === "ck") setCc(""); setTab(k); setLastMore(k); }}>${l}${n != null && n !== "" ? html` <b>${n}</b>` : ""}</button>`)}</div>`}
       tabs=${[["cost", "원가"], ...(seeNames && card ? [["po", "발주 차수", poN || null]] : []), ["more", "더보기"]]}
       right=${isM && card && (editV || inMore) ? html`<button type="button" class="tbtn" onClick=${del}>휴지통으로</button>` : ""}>
     ${tab === "po" && card && seeNames && html`<${PoTab} ctx=${ctx} card=${card} live=${liveDom} D=${poD} setD=${setPoD} open=${poOpen} setOpen=${setPoOpen} ro=${ro} goCost=${() => { setCc(""); setTab("cost"); }} />`}
-    ${tab !== "hist" && tab !== "po" && (tab === "cost" ? editV : !!((d0.exports || []).length || cc)) && html`<${CountryBar} d0=${d0} cc=${cc} setCc=${(v) => { setCc(v); if (!v && tab === "t3") setTab("cost"); }} setD0=${setD0} ro=${ro} domUnit=${domUnit} unit=${x.unit} sx=${sx} />`}
+    ${tab !== "hist" && tab !== "po" && tab !== "ck" && (tab === "cost" ? editV : !!((d0.exports || []).length || cc)) && html`<${CountryBar} d0=${d0} cc=${cc} setCc=${(v) => { setCc(v); if (!v && tab === "t3") setTab("cost"); }} setD0=${setD0} ro=${ro} domUnit=${domUnit} unit=${x.unit} sx=${sx} />`}
     ${tab === "t3" && X && html`<${T3Tab} X=${X} setX=${setX} ro=${ro} cc=${cc} />`}
     ${tab === "cost" && X && html`<${ExportSale} X=${X} setX=${setX} x=${x} live=${live} ro=${ro} cc=${cc} />`}
-    ${tab === "cost" && !editV && ckView()}
-    ${tab === "cost" && editV && card && html`<div class="editbar"><button type="button" class="tbtn" onClick=${() => setEditM(false)}>← 대조 화면으로</button><span class="dim">${isM ? "줄 고치기 화면 · 고친 뒤 아래 [저장]" : "자세히 보기"}</span></div>`}
+    ${(tab === "ck" || (tab === "cost" && !editV)) && ckView()}
     ${tab === "cost" && editV && html`<${React.Fragment}>
       ${(() => { const k = C.classSums(live, x), w0 = (v) => W(v, 0);   /* 1개당 원가 한 줄 (2026-12-01 송희님 '개당 원가가 바로 보이게') */
         if (C.qtyNeed(live)) return html`<div class="unitline qneed-line"><span class="ul-l">1개당 원가 (V-)${cc ? ` (${cc})` : ""}</span> <b class="ul-t qneed">수량 필요</b> <span>— 생산 수량을 넣으면 원가가 계산돼요 <span class="dim">(기본 정보 › 생산 수량 · 지금은 개당 금액이 모두 0)</span></span></div>`;   /* 2026-12-03 송희님 12-c */
         return html`<div class="unitline" title="개당 금액(적용 업체 · 부가세 별도) 합 — 상품원가 = 내용물·충전·OEM 단가·향료·공임·간접비 · 부자재 = 용기·캡·라벨·단상자·파우치·구성품·아웃박스 · 물류·1회 = 수입 물류·관세·입고 이동·1회 비용·기타"><span class="ul-l">1개당 원가 (V-)${cc ? ` (${cc})` : ""}</span> <b class="ul-t">${w0(x.unit)}</b> <span class="ul-eq">=</span> 상품 <b>${w0(k.p)}</b> <span class="ul-eq">+</span> 부자재 <b>${w0(k.s)}</b> <span class="ul-eq">+</span> 물류·1회 <b>${w0(k.l)}</b>${live.need ? html` <span class="tag need">분해 필요</span>` : ""}</div>`; })()}
+      ${ckOn && ckLine()}
+      ${!X && html`<div class="bandw">${bandV()}</div>`}
       ${!X && html`<${ResultBar} ctx=${ctx} card=${card} d=${d} setD=${setD} live=${live} x=${x} prod=${prod} pt=${pt} ro=${ro} dirty=${dirty} cheap=${cheap} multiN=${multiN} goCmp=${() => setTab("cmp")} />`}
       ${!X && seeNames && card && poN > 0 && (() => { const L = poD.list.filter((p) => !p.hidden), dn = L.filter((p) => p.st === "done"), lp = dn[dn.length - 1], r = lp ? C.poCalc(liveDom, lp) : null;   /* 발주 차수 한 줄 (2026-12-07 17) */
         return html`<div class="pl-line" style=${{ background: "#fff" }}><span>발주 차수 <b>${L.length}개</b>${dn.length ? ` (확정 ${dn.length})` : ""}</span>${r && r.unit != null ? html`<i>·</i><span>최근 확정 ${lp.name} 완제품 원가 (V-) <b>${W(r.unit, 0)}</b>${r.diff != null ? html` <span class=${sgnCls(r.diff)}>${sgn(r.diff, 0)}</span>` : ""}</span>` : ""}<button type="button" class="lnk" onClick=${() => setTab("po")}>발주 차수 보기</button></div>`; })()}
@@ -3507,7 +3524,7 @@ function CardSheet({ id, ctx, onClose, onSaved }) {
         <div class="pb flush">
         ${!d.method && !ro && html`<div class="note" style=${{ padding: "6px 10px 0" }}>기본 정보에서 생산 방식을 고르면 그 방식의 기본 줄(예: 자체생산 = 원료·용기·캡·라벨·단상자·공임·간접비)이 들어가요.</div>`}
         ${wide ? html`<div class="gridwrap"><table class="grid ed"><thead><tr>
-            <th>번호</th><th>사진</th><th style=${{ width: 110 }}>구분</th><th style=${{ minWidth: 140 }}>구성 요소</th><th style=${{ minWidth: 120 }}>무엇에 쓰는지</th><th style=${{ minWidth: 200 }}>업체 (적용)${seeNames ? "" : " · 가칭"}</th><th style=${{ width: 132 }} title="따로 매입 = 이 줄 단가를 따로 받음 · 본품 단가에 포함 = 본품 값에 들어 있어 개당 0원 · 본품 줄은 아래 '포함된 것'에 적어요">매입 방식</th>
+            <th>번호</th><th>사진</th><th style=${{ width: 110 }}>구분</th><th style=${{ minWidth: 140 }}>구성 요소</th><th style=${{ minWidth: 120 }}>무엇에 쓰는지</th><th style=${{ minWidth: 200 }}>업체 (적용)${seeNames ? "" : " · 가칭"}</th>${ckOn && html`<th style=${{ width: 128 }} title="근거 폴더 파일과 줄 값을 맞춰 본 뒤 [대조 완료 표시] · 값이 바뀌면 '다시 대조' · 전부 대조 완료 = 카드 확정">대조</th>`}<th style=${{ width: 132 }} title="따로 매입 = 이 줄 단가를 따로 받음 · 본품 단가에 포함 = 본품 값에 들어 있어 개당 0원 · 본품 줄은 아래 '포함된 것'에 적어요">매입 방식</th>
             <th style=${{ width: 106 }} title="부가세는 옆 칸(V+ 포함 / V- 별도)대로">견적 단가 (부가세 칸대로)</th><th style=${{ width: 86 }}>부가세</th><th class="num">단가(V-, 원)</th><th style=${{ width: 66 }}>개당/1회</th><th style=${{ width: 70 }}>사용량·횟수</th><th style=${{ width: 82 }}>구매·MOQ</th>
             <th class="num">개당 금액 (V-)</th><th class="num">첫 생산 남는 비용 (V-)</th><th style=${{ minWidth: 110 }}>견적일·출처</th><th style=${{ width: 96 }} title="근거 적힘(출처·부가세·단가 적힘) · 임시 · 확인 필요 — 카드 확정은 '대조 완료' 전부">줄 상태</th>${!ro && html`<th></th>`}</tr></thead>
           <tbody>${d.rows.map((r, i) => { const m = rcalc(r), a = av(r); return html`<${React.Fragment} key=${r.id}><tr class=${(openV[r.id] || openV[baseRid(r.id)]) ? "vopen" : ""}>
@@ -3517,6 +3534,7 @@ function CardSheet({ id, ctx, onClose, onSaved }) {
             <td>${inp(r.name, (v) => setR(i, "name", v), { ph: "예: 용기", al: "구성 요소" })}</td>
             <td>${inp(r.use, (v) => setR(i, "use", v), { ph: r.kind === "1회 비용" ? "대상 박스·통·파우치" : "쓰임", al: "무엇에 쓰는지" })}${hint1(r)}</td>
             <td><div class="vcell">${vbtn(r)}${nameIn(r, i, a)}</div>${isNotion(a) || a.ndel || a.bid ? html`<div class="sub">${nTags(r, a)}</div>` : ""}</td>
+            ${ckOn && html`<td>${ckCell(r, a)}</td>`}
             <td>${isMainSel(r) ? html`<div class="calc" title="본품 줄">본품</div>` : sel(r.inMfg, (v) => setR(i, "inMfg", v), IN_OPTS, { al: "매입 방식" })}${incIn(r, i)}</td>
             <td>${priceIn(r, i)}</td>
             <td>${vin(i, a, "vat")}</td>
@@ -3525,11 +3543,11 @@ function CardSheet({ id, ctx, onClose, onSaved }) {
             <td>${inp(r.usage, (v) => setR(i, "usage", v), { num: true, ph: "1", al: "사용량", lock: !!a.bid, lockT: "묶음으로 나눈 줄 = 개당 · 사용량 1" })}</td>
             <td>${vin(i, a, "moq", { num: true, al: "MOQ" })}</td>
             <td class="c">${fmt(m.per)}</td><td class="c">${fmt(m.left, 0)}</td>
-            <td>${vin(i, a, "qd", { ph: "견적서 날짜", al: "출처" })}${evidBtn(r, a)}</td>
+            <td>${vin(i, a, "qd", { ph: "견적서 날짜", al: "출처" })}${ckOn ? "" : evidBtn(r, a)}</td>
             <td>${ro ? stTag(m.st) : html`<div>${sel(r.st, (v) => setR(i, "st", v), ST_OPTS, { al: "줄 상태" })}</div>`}${!ro && (m.st !== (r.st || "확정")) ? html`<div style=${{ marginTop: 2 }}>${stTag(m.st)}</div>` : ""}</td>
             ${!ro && html`<td><button class="rmv" title="줄 빼기" onClick=${() => rmRow(i)}>✕</button></td>`}
-          </tr>${(openV[r.id] || openV[baseRid(r.id)]) && html`<tr class="vrow"><td colspan=${ro ? 17 : 18}><${VendorTable} prodIn=${prodIn2} r=${r} i=${i} cx=${cmp[live.rows.findIndex((y) => y.id === r.id)]} ...${vProps} /></td></tr>`}<//>`; })}</tbody>
-          <tfoot><tr><td colspan="13" style=${{ textAlign: "right" }}>합계</td><td class="c">${fmt(x.unit)}</td><td class="c">${fmt(x.leftSum, 0)}</td><td colspan=${ro ? 2 : 3}>근거 확인 ${x.ok}/${x.n}</td></tr></tfoot></table></div>`
+          </tr>${(openV[r.id] || openV[baseRid(r.id)]) && html`<tr class="vrow"><td colspan=${(ro ? 17 : 18) + (ckOn ? 1 : 0)}><${VendorTable} prodIn=${prodIn2} r=${r} i=${i} cx=${cmp[live.rows.findIndex((y) => y.id === r.id)]} ...${vProps} /></td></tr>`}<//>`; })}</tbody>
+          <tfoot><tr><td colspan=${13 + (ckOn ? 1 : 0)} style=${{ textAlign: "right" }}>합계</td><td class="c">${fmt(x.unit)}</td><td class="c">${fmt(x.leftSum, 0)}</td><td colspan=${ro ? 2 : 3}>근거 확인 ${x.ok}/${x.n}${ckOn ? html` · 대조 ${ckc.ok}/${ckc.n}` : ""}</td></tr></tfoot></table></div>`
         : html`<div>${d.rows.map((r, i) => { const m = rcalc(r), a = av(r); return html`<div class="rc" key=${r.id}>
             <div class="rh"><span class="no">${i + 1}</span>${cc ? (r._x === "base" ? html`<span class="tag xbase">공통</span>` : html`<span class="tag xc">${cc} ${r._x === "swap" ? "바꿈" : "추가"}</span>`) : ""}<${ImgSlot} src=${r.img} orig=${r.imgOrig} onSet=${(v, o) => upRow(i, (x) => ({ ...x, img: v, imgOrig: o || "" }))} ro=${ro} size=${32} title=${(r.name || "구성요소") + " 사진"} />${sel(r.kind, (v) => setR(i, "kind", v), KIND_OPTS, { al: "구분" })}${!ro && html`<button type="button" class="tbtn sm" onClick=${() => mvRow(i, -1)} aria-label="위로">▲</button><button type="button" class="tbtn sm red" onClick=${() => rmRow(i)} aria-label="줄 빼기">✕</button>`}</div>
             <div class="g">
@@ -3542,7 +3560,8 @@ function CardSheet({ id, ctx, onClose, onSaved }) {
               <div class="fld"><label>${r.per === "1회" ? "1회 횟수" : "개당 사용량"}</label>${inp(r.usage, (v) => setR(i, "usage", v), { num: true, ph: "1", al: "사용량", lock: !!a.bid, lockT: "묶음으로 나눈 줄 = 개당 · 사용량 1" })}</div>
               <div class=${"fld" + (C.isMain(r) ? " w2" : "")}><label>${C.isMain(r) ? "포함된 것 (본품 단가에 같이 들어 있는 것)" : "매입 방식"}</label>${C.isMain(r) ? html`${isMainSel(r) ? "" : sel(r.inMfg, (v) => setR(i, "inMfg", v), IN_OPTS, { al: "매입 방식" })}${incIn(r, i, true)}` : sel(r.inMfg, (v) => setR(i, "inMfg", v), IN_OPTS, { al: "매입 방식" })}</div>
               <div class="fld"><label>구매·MOQ 수량</label>${vin(i, a, "moq", { num: true, al: "MOQ" })}</div>
-              <div class="fld"><label>견적일·출처</label>${vin(i, a, "qd", { ph: "견적서 날짜", al: "출처" })}${evidBtn(r, a)}</div>
+              <div class="fld"><label>견적일·출처</label>${vin(i, a, "qd", { ph: "견적서 날짜", al: "출처" })}${ckOn ? "" : evidBtn(r, a)}</div>
+              ${ckOn && html`<div class="fld w2"><label>대조</label>${ckCell(r, a)}</div>`}
               <div class="fld"><label>줄 상태</label>${ro ? html`<div class="calc">${stTag(m.st)}</div>` : sel(r.st, (v) => setR(i, "st", v), ST_OPTS, { al: "줄 상태" })}</div>
             </div>
             <div class="res"><span>단가(V-) <b>${fmt(m.unitV)}</b></span><span>개당 금액(V-) <b>${fmt(m.per)}</b></span><span>남는 비용(V-) <b>${fmt(m.left, 0)}</b></span>${stTag(m.st)}</div>

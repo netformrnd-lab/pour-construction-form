@@ -694,7 +694,7 @@ details.pbasic>summary .rt{margin-left:8px}
       const key = String(fr.key || "").trim();
       if (!key) { miss.push({ row: fr.row, key: "", name: fr.name, why: "KEY 없음" }); return; }
       let p = byKey.get(keyNorm(key)), by = "KEY";
-      if (!p && /^\d{4,}$/.test(key.replace(/\s+/g, ""))) { p = by3.get(codeKey(key)); by = "3PL"; }
+      if (!p) { p = by3.get(codeKey(key)); by = "3PL"; }                   // 3PL 코드(03031 ↔ BZLG03031 같은 규칙)
       if (!p) { miss.push({ row: fr.row, key, name: fr.name, why: "맞는 제품 없음" }); return; }
       if (seen.has(p.k)) {   // 같은 제품의 다른 코드 줄(예 통합예정 코드 3개) — 첫 줄 값으로 · 값이 다르면 경고
         const e = seen.get(p.k); e.also.push({ row: fr.row, key });
@@ -2625,7 +2625,7 @@ function Main({ user, role }) {
   const [sheet, setSheet] = useState(""), [toast, setToast] = useState("");
   const [brand, setBrand] = useState(""), [q, setQ] = useState(""), [tab, setTab] = useState("all"), [sort, setSort] = useState("brand"), [mth, setMth] = useState(""), [org, setOrg] = useState(""), [xcf, setXcf] = useState(""), [fopen, setFopen] = useState(false);   // fopen = 폰 [필터] 펼침 (2026-11-26 송희님 ★)
   const recon = useRef(false), today = ymd();
-  const [showN, setShowN] = useState(SN), [mopen, setMopen] = useState(false);   // showN = 노션 표시 보기(화면 설정 · 2026-12-07 18) · mopen = 도구줄 [더보기]
+  const [showN, setShowN] = useState(SN), [mopen, setMopen] = useState(false), [xopen, setXopen] = useState(false);   // xopen = [엑셀 받기 ▾] (26)   // showN = 노션 표시 보기(화면 설정 · 2026-12-07 18) · mopen = 도구줄 [더보기]
   const togN = (on) => { try { localStorage.setItem(SN_KEY, on ? "1" : "0"); } catch (e) { console.warn("[화면 설정] 저장 못 함", e); } setShowN(on); };
   const TB = seeNames ? [...TABS, ["ck", "대조 남음"]] : TABS;   // 대조 남음 = 대조 안 끝난 카드 (2026-12-07 18)
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(""), 3600); return () => clearTimeout(t); }, [toast]);
@@ -2696,6 +2696,7 @@ function Main({ user, role }) {
   const sRef = useRef(S); sRef.current = S;
   const SET = useMemo(() => effSet(S.settings), [S.settings]);
   const ctx = { S, user, role, isM, seeNames, refList, refMap, setToast, today, getS: () => sRef.current, SET, items, showN };
+  window.__pccCtx = ctx;   // 26) 상품 MASTER 받기(콘솔·시험) — 같은 권한 확인을 거침
   const loading = S.cards === null && !S.err;
   const seedN = isM ? seedCandidates(S, refList).list.length : 0;
   // 노션 표시를 숨기면(기본) 연결 필요·가져오기 기록도 줄 목록 것만 (2026-12-07 18 · 노션 기록·연결은 그대로)
@@ -2767,11 +2768,17 @@ function Main({ user, role }) {
           <option value="brand">브랜드·생산 방식순</option><option value="cost">완제품 원가 높은 순</option><option value="val">유효기간 빠른 순</option><option value="recent">최근 바뀐 순</option><option value="ready">상차 가능일 빠른 순</option>${seeNames && html`<option value="folder">근거 폴더 번호순</option>`}</select>
         <span class="sp"></span>
         ${isM && html`<button type="button" class="tbtn primary newbtn" onClick=${() => openCard("new")}>＋ 새 품목</button>`}
-        <button class="tbtn" disabled=${!items.length} onClick=${() => exportXlsx(ctx, items).then(() => setToast("엑셀을 받았어요")).catch((e) => { console.error("[엑셀 받기] 실패", e); setToast("엑셀 못 받았어요: " + (e.message || e)); })}>엑셀 받기</button>
+        ${/* 26) [엑셀 받기 ▾] = 상품 MASTER 전체용(대외비 · 마스터·경영 열람) · 공유용 · 기존 원가 엑셀 (2026-12-09 송희님) */ ""}
+        <span class="tmore xlmenu"><button type="button" class="tbtn" aria-expanded=${xopen} aria-haspopup="true" onClick=${() => { setXopen(!xopen); setMopen(false); }}>엑셀 받기 ${xopen ? "▴" : "▾"}</button>
+          ${xopen && html`<div class="tmenu" role="menu" onClick=${() => setXopen(false)}>
+            ${seeNames && html`<button class="tbtn" role="menuitem" onClick=${() => mxlCostGo("full", ctx)} title="본부장 '상품 MASTER' 양식 · 원가·제조사·공급처 포함 · 마스터·경영 열람만">상품 MASTER 전체용 (대외비)</button>`}
+            <button class="tbtn" role="menuitem" onClick=${() => mxlCostGo("share", ctx)} title="본부장 '상품 MASTER' 양식 · 원가·제조사·공급처 칸이 아예 없음">상품 MASTER 공유용</button>
+            <button class="tbtn" role="menuitem" disabled=${!items.length} onClick=${() => exportXlsx(ctx, items).then(() => setToast("엑셀을 받았어요")).catch((e) => { console.error("[엑셀 받기] 실패", e); setToast("엑셀 못 받았어요: " + (e.message || e)); })}>기존 원가 엑셀 (지금 것)</button>
+          </div>`}</span>
         ${isM && html`<button class="tbtn" onClick=${() => setSheet("import")}>엑셀 올리기</button>`}
         ${isM && nUn > 0 && html`<button class="tbtn" onClick=${() => setSheet("notion")}><b style=${{ color: "var(--gd)" }}>연결 필요 ${nUn}</b></button>`}
         ${/* 자주 안 쓰는 것 = [더보기] 안으로 (2026-12-07 송희님 18 '토스처럼 단순하게' · 기능은 그대로) */ ""}
-        <span class="tmore"><button type="button" class="tbtn" aria-expanded=${mopen} onClick=${() => setMopen(!mopen)}>더보기 ${mopen ? "▴" : "▾"}</button>
+        <span class="tmore"><button type="button" class="tbtn" aria-expanded=${mopen} onClick=${() => { setMopen(!mopen); setXopen(false); }}>더보기 ${mopen ? "▴" : "▾"}</button>
           ${mopen && html`<div class="tmenu" role="menu" onClick=${() => setMopen(false)}>
             ${isM && seedN > 0 && html`<button class="tbtn" onClick=${() => setSheet("seed")}>기존 제품 카드 만들기 (${seedN})</button>`}
             ${isM && html`<button class="tbtn" onClick=${() => setSheet("lines")}>줄 목록 올리기</button>`}
@@ -2832,6 +2839,49 @@ function GridTable({ items, open, grouped, seeNames, showN }) {
   return html`<div class="gridwrap"><table class="grid lst" style=${{ minWidth: 1000 }}><thead><tr>
     <th class="stk">품목 · 규격</th><th class="hm">생산 방식</th><th class="hm">국내/수입</th><th class="num" title="개당 · 부가세 별도">완제품 원가 (V-)</th><th>확정/임시</th><th class="hp">견적 유효기간</th><th class="hp">상차 가능일</th><th class="hp">업체</th>${seeNames ? html`<th title="줄마다 근거 폴더 파일과 맞춰 본 수 / 전체 줄">대조</th>` : ""}</tr></thead>
     <tbody>${rows}</tbody></table></div>`;
+}
+
+// ══ 26) 상품 MASTER 엑셀 2종 (2026-12-09 송희님 · 본부장 '상품 MASTER' 양식) ══
+//  · 대시보드 안(?embed=1) = 대시보드 함수 window.parent.mxlDownload 를 부름(같은 값·같은 규칙 · 대시보드가 권한을 다시 확인)
+//  · 따로 연 화면 = 여기서 모음: 제품 = cost-ref/products · 분류·3PL·소재·유통기한·본부장 기준 칸 = product-meta(읽을 수 있을 때만) · 현재 재고 = 공용 재고 expiryLots
+//  · 전체용(대외비) = 마스터·경영 열람만(여기서 다시 확인) · 공유용은 원가·제조사·공급처를 아예 안 모음(MXL.recOf 허용 목록)
+//  · 받기만 — Firebase 에 아무것도 안 씀 · 못 읽은 칸 = 빈칸 + 안내
+async function mxlCostSrcs(kind, ctx) {
+  const S = ctx.getS ? ctx.getS() : ctx.S, full = kind === "full", miss = [], M = window.MXL;
+  const list = ((S.ref && S.ref.list) || []).filter((p) => p && p.k);
+  if (!list.length) miss.push("제품 목록(가격정책표)");
+  const [cat, p3, mat, shelf, mx] = await Promise.all(["prod-cat", "prod-3pl", "prod-material", "prod-shelf", "prod-mx"].map(loadPMap));
+  if (cat == null) miss.push("분류"); if (p3 == null) miss.push("3PL 코드"); if (mat == null) miss.push("소재"); if (shelf == null) miss.push("유통기한"); if (mx == null) miss.push("재고·품목코드·색상·3PL 물류코드");
+  const cen = await loadCenLots(); let lots = [], stockAt = [];
+  if (cen == null) miss.push("현재 재고"); else { lots = cen.flatMap((x) => x.lots.map((l) => ({ code: l && l.code, qty: l && l.qty }))); stockAt = cen.filter((x) => x.at).map((x) => ({ brand: x.brand, at: x.at })); }
+  const p3m = {}; if (p3) list.forEach((p) => { if (p3[p.k]) p3m[p.k] = p3[p.k]; });
+  const stock = M.stockMap(lots, p3m), live = (S.cards || []).filter((c) => !c.deleted), idx = M.cardIdx(live);
+  const nm = full ? S.names || {} : null, ref = full ? S.refNames || {} : null, sups = full ? ((S.notion && S.notion.suppliers) || {}) : null, hs = full ? (((S.names || {})._mxsup || {}).map || {}) : null;
+  const srcs = list.map((p) => { const k = p.k, set = p.type === "세트", card = set ? null : idx[k] || null, c = cat ? cat[k] || {} : null, x = (mx || {})[k] || {};
+    const s = { mkey: x.mkey || "", p3: (p3 || {})[k] || "", brand: p.brand, name: p.name, l1: c ? c.l1 || "POUR공법" : "", l2: c && c.l2 != null && c.l2 !== "" ? c.l2 : p.cat || "", l3: c ? c.l3 || "" : "",
+      mat: (mat || {})[k] || "", opt: x.opt || "", spec: p.spec, shelfD: ((shelf || {})[k] || {}).disp, cardShelfD: card ? card.shelfD : null, lcode: x.lcode || "", stock: stock[k] };
+    if (full) { s.card = card; s.pt = p.cost; s.mfg = set ? "" : (ref[k] || {}).mfg || ""; s.nm = card ? nm[card.id] || {} : {}; s.sups = sups; s.hsup = hs[k] || ""; }
+    return s; });
+  return { srcs, stockAt, miss };
+}
+async function mxlCostDownload(kind, ctx) {
+  kind = kind === "full" ? "full" : "share";
+  const role = ctx.role, canFull = role === "master" || role === "mgmt";
+  if (!["master", "mgmt", "sub"].includes(role)) return { err: "no-access", msg: "관리자 계정으로 로그인해야 받을 수 있어요" };
+  if (kind === "full" && !canFull) { console.warn("[상품 MASTER] 전체용 거부 — 권한 없음"); return { err: "no-full", msg: "상품 MASTER 전체용(대외비)은 마스터·경영 열람 계정만 받을 수 있어요" }; }
+  if (EMBED) { let f = null; try { f = window.parent && window.parent.mxlDownload; } catch (e) { f = null; }
+    if (typeof f === "function") { const r = await f(kind); return { ...(r || {}), via: "dashboard" }; } }
+  const { srcs, stockAt, miss } = await mxlCostSrcs(kind, ctx), out = window.MXL.build(srcs, { kind, day: ymd(), stockAt });
+  openBlob(new Blob([out.bytes], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), out.name, true);
+  console.log(`[상품 MASTER] ${kind === "full" ? "전체용" : "공유용"} ${out.rows.length}줄 · 칸 ${out.cols.length}개 · 제품 ${srcs.length}개${miss.length ? " · 못 읽어 빈칸: " + miss.join(", ") : ""}`);
+  return { ok: true, name: out.name, rows: out.rows.length, cols: out.cols.length, miss };
+}
+window.mxlCostDownload = (kind) => (window.__pccCtx ? mxlCostDownload(kind, window.__pccCtx) : Promise.resolve({ err: "no-ctx" }));   // 시험·콘솔용
+function mxlCostGo(kind, ctx) {
+  mxlCostDownload(kind, ctx).then((r) => { if (r && r.via === "dashboard") return;   // 대시보드가 알림을 띄움
+    if (r && r.ok) ctx.setToast(`상품 MASTER ${kind === "full" ? "전체용(대외비)" : "공유용"} · ${r.rows}줄${r.miss.length ? ` · 못 읽어 빈칸: ${r.miss.join(", ")}${ctx.role === "mgmt" ? " (경영 열람 계정은 가격정책표 쪽 칸을 못 읽어요)" : ""}` : ""}`);
+    else ctx.setToast((r && r.msg) || "상품 MASTER 엑셀을 못 만들었어요"); })
+    .catch((e) => { console.error("[상품 MASTER] 엑셀 못 만듦", e); ctx.setToast("상품 MASTER 엑셀을 못 만들었어요: " + (e.message || e)); });
 }
 
 // ── 엑셀 받기 (요약 · 브랜드 합계 · 구성요소 전체 · 업체별 단가) ──

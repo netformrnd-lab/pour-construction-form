@@ -2777,6 +2777,10 @@ table.pm-lot.exr tr.risk td{background:#FFFBF5}
       <span id="pmFilters" class="pm-filters"></span>
       <span class="sp"></span>
       <button class="tbtn primary" id="pmXl" title="① 작성 기준 · ② 상품 마스터 · ③ 개당 원가 한눈에 · ④ 개당 원가 분해 · ⑤ 공급사별 보기 · ⑥ 항목별 관리 현황 · ⑦ 로트·유통기한 · ⑧ 견적 근거 파일(마스터) · ⑨ 발주 차수(마스터)">⤓ 상품 마스터 엑셀 받기</button>
+      <!-- 26) 본부장 '상품 MASTER' 양식 (2026-12-09 송희님) — 공유용 = 모든 관리자 · 전체용(대외비) = 마스터·경영 열람 · 도구 = 마스터 -->
+      <button class="tbtn" id="mxlShare" title="본부장 '상품 MASTER' 양식 · 원가·제조사·공급처 칸이 아예 없는 파일">⤓ 상품 MASTER 공유용</button>
+      <button class="tbtn" id="mxlFull" hidden title="본부장 '상품 MASTER' 양식 · 원가·제조사·공급처 포함 · 마스터·경영 열람만">⤓ 상품 MASTER 전체용 (대외비)</button>
+      <span class="mx-tools" id="mxTools" hidden><button class="tbtn" id="mxToolsBtn" aria-haspopup="true" aria-expanded="false">도구 ▾</button><span class="mx-menu" id="mxToolsMenu" hidden><button class="tbtn" id="mxMatchOpen" title="본부장 파일의 상품명·규격·유통기한·색상·공급처(본부장)·3PL 물류코드를 KEY·3PL 코드로 짝지어 미리 보고 반영">본부장 파일 맞추기</button></span></span>
       <span class="pm-edit-only" style="display:none"><button class="tbtn" id="pmTpl" title="규격·중량을 엑셀로 한꺼번에 넣는 양식">규격·중량 양식 받기</button><label class="tbtn" for="pmUp" title="양식에 넣은 규격·중량 올리기 (미리 보고 넣음)">규격·중량 엑셀 올리기</label><input type="file" id="pmUp" accept=".xlsx,.xls,.csv" hidden></span>
       <button class="tbtn" id="pmLotAll" title="상품 마스터에서 넣은 로트 전부 — 실 기준 만료 가까운 순 (재고·유통기한 화면)">🗓 로트 한눈에</button>
       <button class="tbtn" id="pmReload" title="분해원가·규격·중량·유통기한 다시 읽기">↻</button>
@@ -3821,7 +3825,7 @@ table.pm-lot.exr tr.risk td{background:#FFFBF5}
       const key = String(fr.key || "").trim();
       if (!key) { miss.push({ row: fr.row, key: "", name: fr.name, why: "KEY 없음" }); return; }
       let p = byKey.get(keyNorm(key)), by = "KEY";
-      if (!p && /^\d{4,}$/.test(key.replace(/\s+/g, ""))) { p = by3.get(codeKey(key)); by = "3PL"; }
+      if (!p) { p = by3.get(codeKey(key)); by = "3PL"; }                   // 3PL 코드(03031 ↔ BZLG03031 같은 규칙)
       if (!p) { miss.push({ row: fr.row, key, name: fr.name, why: "맞는 제품 없음" }); return; }
       if (seen.has(p.k)) {   // 같은 제품의 다른 코드 줄(예 통합예정 코드 3개) — 첫 줄 값으로 · 값이 다르면 경고
         const e = seen.get(p.k); e.also.push({ row: fr.row, key });
@@ -11465,6 +11469,7 @@ async function renameProduct(p, newName, newSpec){
         {mergeFields:[new FP('cost',oldKey),new FP('cost',newKey),new FP('costSrc',oldKey),new FP('costSrc',newKey)]}); }
     catch(e){ console.warn('[pricing-draft] 원가 요청 이름 따라 옮기기 실패', e.code||e); } }
   await relinkCostCards(oldKey, newKey, `${nm}${sp&&sp!=='-'?' '+sp:''}`, `${oldName}${oldSpec&&oldSpec!=='-'?' '+oldSpec:''}`);   // 분해원가 화면과 같은 '이름 규격' 모양
+  try{ await mxRename(oldKey, newKey); }catch(e){ console.warn('[prod-mx] 이름 변경 따라 옮기기 실패', e.code||e); }   // 26) 재고·품목코드·색상·3PL 물류코드·공급처(본부장)
   if(_mfgMoved && secAllowed){ try{ await mfgSave(); }catch(e){} }
   persist();
   logAct('제품명변경', `${oldName}${oldSpec&&oldSpec!=='-'?' ('+oldSpec+')':''} → ${nm}${sp&&sp!=='-'?' ('+sp+')':''}`, '값·구성 함께 이동');
@@ -17155,6 +17160,7 @@ const pmFmt=(v,n)=>typeof v==='number'?(n?Math.round(v).toLocaleString('ko-KR'):
 function renderMaster(){
   const box=$('#pmBody'); if(!box) return;
   { const eo=$('#sh-master .pm-edit-only'); if(eo) eo.style.display=pmCanEdit()?'':'none'; }
+  mxlSyncBtns();   // 26) 상품 MASTER 전체용·도구 단추 (권한)
   const seeCost=pmSeeCost();
   if(seeCost && !PMS.cards){ box.innerHTML='<div class="pm-load">분해원가 카드 불러오는 중…</div>'; pmLoadCards().then(renderMaster); return; }
   const all=pmRows(), rows=pmFilter(all), cols=pmColsFor(); PMS.tips={}; PMS.evRows={}; all.forEach(r=>{ if(r.ev) PMS.evRows[r.k]=r; });
@@ -17247,7 +17253,7 @@ function pmSetKl(k){ PMS.kl=k; const f=PMS.f; f.basis=''; f.type=''; f.chk=false
 document.addEventListener('click',e=>{
   const k=e.target.closest('#pmSum [data-pmk]'); if(k){ pmSetKl(k.dataset.pmk); return; }
   const s=e.target.closest('#pmBody th[data-pmsort]'); if(s){ const c=s.dataset.pmsort; PMS.sort=PMS.sort===c+':a'?c+':d':PMS.sort===c+':d'?'':c+':a'; renderMaster(); return; }
-  const ed=e.target.closest('[data-pmedit]'); if(ed){ pmEditOpen(ed.dataset.pmedit); return; }
+  const ed=e.target.closest('[data-pmedit]'); if(ed){ const k=ed.dataset.pmedit; mxLoad().finally(()=>pmEditOpen(k)); return; }   // 26) 본부장 기준 칸 먼저 읽음
   const ev=e.target.closest('[data-pmev]'); if(ev){ pmEvOpen(ev.dataset.pmev); return; }
   const pc=e.target.closest('[data-pmpc]'); if(pc){ pmCopy(pc.dataset.pmpc); return; }
   const tp=e.target.closest('#pmBody td[data-pmtip]'); if(tp&&!e.target.closest('a,button')){ pmTipOpen(tp.dataset.pmtip); return; }
@@ -17277,6 +17283,7 @@ function pmEditOpen(k){
     <div class="pm-grid">${PM_LF.map(([f,lb,u])=>`<label class="bcdlg-l">${lb} <span class="dim">(${u})</span><input id="pmL_${f}" inputmode="decimal" value="${esc(val[f])}" autocomplete="off"></label>`).join('')}</div>
     <label class="bcdlg-l">비고<input id="pmL_memo" value="${esc(lg.memo||'')}" placeholder="예: 박스 실측 전 · 공장 확인 필요"></label>
     ${pmShelfFields(k, card)}
+    ${mxFields(k)}
     <div class="bcdlg-btns"><button type="button" class="tbtn" data-pmlot="${esc(k)}">🗓 로트(입고분) ${nLot}개 — 제조일자·수량·만료일</button></div>
     <div id="pmLChk" class="bcdlg-chk"></div>
     <div class="bcdlg-btns"><span style="flex:1"></span><button type="button" class="tbtn primary" id="pmLSave">저장</button></div>
@@ -17298,7 +17305,7 @@ function pmEditOpen(k){
       const n=f=>{ const v=g(f).replace(/,/g,''); return v===''?'':+v; };
       const nv={dim:pmJoin(n('dimW'),n('dimD'),n('dimH')), wt:n('wt'), box:pmJoin(n('boxW'),n('boxD'),n('boxH')), inq:n('inq'), bwt:n('bwt'), memo:g('memo').slice(0,300)};
       const b2=e.target.closest('#pmLSave'); b2.disabled=true;
-      try{ const ch=await pmLogiSave({[k]:nv},'화면'), s2=await pmShelfPut(k,(cur,o)=>pmShelfApply(cur, sf.v, o),'📐 창'); gridToast((ch||s2)?`${idLabel(k)} 규격·중량·유통기한 저장`:'바뀐 것이 없어요'); close(); renderMaster(); }
+      try{ const ch=await pmLogiSave({[k]:nv},'화면'), s2=await pmShelfPut(k,(cur,o)=>pmShelfApply(cur, sf.v, o),'📐 창'), s3=await mxSaveFrom(el, k); gridToast((ch||s2||s3)?`${idLabel(k)} 규격·중량·유통기한${s3?'·본부장 기준 칸':''} 저장`:'바뀐 것이 없어요'); close(); renderMaster(); }
       catch(e2){ console.error('[prod-logi] 저장 실패', e2); $('#pmLChk').innerHTML=`<span class="bad">저장 실패: ${esc(e2.code||e2.message||e2)}</span>`; b2.disabled=false; } } });
 }
 function pmLogiTxt(v){ return [v.dim&&'상품 '+v.dim+'mm', v.wt!==''&&v.wt!=null&&'상품 '+v.wt+'g', v.box&&'박스 '+v.box+'mm', v.inq!==''&&v.inq!=null&&'입수 '+v.inq, v.bwt!==''&&v.bwt!=null&&'박스 '+v.bwt+'kg', v.memo&&'비고 '+v.memo].filter(Boolean).join(' · ')||'(빈 값)'; }
@@ -17535,15 +17542,18 @@ function exRiskRows(){
     out.forEach(x=>{ if(!x.k||!x.p){ x.po={t:x.k?'':'제품 미연결', c:'dim'}; return; } const card=idx[x.k]; if(!card){ x.po={t:'카드 없음', c:'dim'}; return; }
       const doc=(PMS.po||{})[card.id], mt=PCC.poMatchLot(card, (doc&&doc.list)||[], {mfg:x.mfg, exp:x.exp}, pmShelfOf(x.k, card).disp);
       const pr={}; chans.forEach(ch=>{ const v=effPrice(x.p, ch.uid); if(v!=null&&isFinite(v)) pr[ch.uid]=v; });
+      /* 지금 기준 = 분해원가 카드 '1개당 원가'(cardCalc unit · 카드 화면 1개당 원가 줄과 같은 값) · '분해 필요' 카드도 그대로(2026-12-09 25 보충 — 기존 제품 카드 만들기로 만든 카드 = 분해 필요라 빠졌었음) · 수량 필요·0원 = 없음 */
+      const cur0=()=>{ if(PCC.qtyNeed&&PCC.qtyNeed(card)) return {unit:null, nt:'수량 필요'}; const cu=PCC.cardCalc(card).unit; return {unit:cu!=null&&isFinite(cu)&&cu>0?cu:null, nt:''}; };
+      const bc=PCC.baseChan(chans, pr), mgOf=u=>bc&&u!=null?PCC.ptMargin(bc.price, u, shipOf(x.p), bc.ch.vat):null, ntip=card.need?' · 분해 필요 카드(1개당 원가 그대로)':'';
       if(!mt){ const tip=(doc&&(doc.list||[]).some(p=>!p.hidden))?'생산일자·유통기한이 같은 차수가 없어요':'이 카드에 발주 차수가 아직 없어요';
         /* 5가 (2026-12-09 송희님 "추천안대로해"): 차수 짝이 안 맞으면 원가·마진율 = 카드 '지금 기준'(원가 줄 합) · 옆에 작게 '지금 기준' · 차수 칸은 '확인 필요' 그대로 */
-        const cu=(!card.need&&!(PCC.qtyNeed&&PCC.qtyNeed(card)))?PCC.cardCalc(card).unit:null, unit=cu!=null&&isFinite(cu)&&cu>0?cu:null;
-        const bc0=PCC.baseChan(chans, pr), mg0=bc0&&unit!=null?PCC.ptMargin(bc0.price, unit, shipOf(x.p), bc0.ch.vat):null;
-        x.po={t:'확인 필요', c:'dim', tip, unit, cur:unit!=null, need:[], mg:mg0, bc:bc0}; return; }
-      const calc=PCC.poCalc(card, mt.p);
-      const bc=PCC.baseChan(chans, pr), mg=bc&&calc.unit!=null?PCC.ptMargin(bc.price, calc.unit, shipOf(x.p), bc.ch.vat):null;
-      const q=PCC.qcSum(PCC.qcList((PMS.qc||{})[card.id], mt.p.id));
-      x.po={t:String(mt.p.name||'차수'), by:mt.by, unit:calc.unit, need:calc.need, mg, bc, qc:q}; }); }
+        const c0=cur0();
+        x.po={t:'확인 필요', c:'dim', tip, unit:c0.unit, cur:c0.unit!=null, ctip:'차수 짝이 안 맞아 분해원가 카드 지금 기준(1개당 원가)으로 채움'+ntip, nt:c0.nt, need:[], mg:mgOf(c0.unit), bc}; return; }
+      const calc=PCC.poCalc(card, mt.p), q=PCC.qcSum(PCC.qcList((PMS.qc||{})[card.id], mt.p.id));
+      /* 25 보충: 짝 맞은 차수가 원가를 못 셈(단가 미입력·환율·수량) → 같은 방식으로 카드 지금 기준 · 차수 칸은 그 차수 그대로 */
+      let unit=calc.unit, cur=false, ctip='', nt='';
+      if(unit==null){ const c0=cur0(); nt=c0.nt; if(c0.unit!=null){ unit=c0.unit; cur=true; ctip=`${String(mt.p.name||'차수')} 원가를 못 셈(${calc.need.map(k=>PCC.PO_NEED[k]||k).join(' · ')}) → 분해원가 카드 지금 기준(1개당 원가)으로 채움${ntip}`; } }
+      x.po={t:String(mt.p.name||'차수'), by:mt.by, unit, cur, ctip, nt, need:calc.need, mg:mgOf(unit), bc, qc:q}; }); }
   return {rows:out, S, today, cut};
 }
 const exRiskFmt=v=>v==null||!isFinite(v)?'':Math.round(v).toLocaleString('ko-KR');
@@ -17560,8 +17570,8 @@ function exRiskPanel(){
   const soCell=x=>x.left&&x.left.d<0?'<span class="dim">기한 지남</span>':!x.so?'<span class="dim">—</span>':x.so.late?`<span class="exr-t bad">기한 안에 못 팖</span><div class="dim">${esc(x.so.t)}</div>`:esc(x.so.t);
   const qcCell=x=>{ const q=x.po&&x.po.qc; if(!q) return '<span class="dim">—</span>'; if(!q.n) return '<span class="dim">검사 없음</span>'; return `<span class="exr-q ${q.lastCls||''}" title="${esc(q.t)}">${esc(q.last||'판정 전')}</span>`; };
   const poCell=x=>{ const o=x.po||{}; return `<span class="${o.c||''}" title="${esc(o.tip||(o.by==='exp'?'유통기한으로 맞춘 차수':''))}">${esc(o.t||'')}</span>`; };
-  const curTag=x=>x.po&&x.po.cur?' <span class="exr-cur" title="차수 짝이 안 맞아 분해원가 카드 지금 기준(원가 줄 합)으로 채움">지금 기준</span>':'';
-  const costCell=x=>{ const o=x.po||{}; if(o.unit==null) return o.need&&o.need.length?`<span class="dim">${esc(PCC.PO_NEED[o.need[0]]||'확인 필요')}</span>`:'<span class="dim">—</span>'; return `${exRiskFmt(o.unit)}원${curTag(x)}`; };
+  const curTag=x=>x.po&&x.po.cur?` <span class="exr-cur" title="${esc(x.po.ctip||'분해원가 카드 지금 기준(1개당 원가)으로 채움')}">지금 기준</span>`:'';
+  const costCell=x=>{ const o=x.po||{}; if(o.unit==null) return o.need&&o.need.length?`<span class="dim">${esc(PCC.PO_NEED[o.need[0]]||'확인 필요')}</span>`:o.nt?`<span class="dim">${esc(o.nt)}</span>`:'<span class="dim">—</span>'; return `${exRiskFmt(o.unit)}원${curTag(x)}`; };
   const mgCell=x=>{ const o=x.po||{}; if(o.unit==null) return '<span class="dim">—</span>'; if(!o.bc) return '<span class="dim">판매가 연결 필요</span>'; if(!o.mg) return '<span class="dim">—</span>';
     return `<span class="${o.mg.amt<0?'neg':''}" title="${esc(`${o.bc.ch.code?o.bc.ch.code+' ':''}${o.bc.ch.name} ${exRiskFmt(o.bc.price)}원 기준`)}">${(o.mg.rate*100).toFixed(1)}%</span>${curTag(x)}`; };
   const salesBtn=real?`<button type="button" class="tbtn" id="exrSend" title="최근 3개월 판매(제품별)를 분해원가 카드 ③ 줄에 보이게 보냅니다 · 누를 때만">분해원가에 판매 보내기</button>`:'';
@@ -18084,12 +18094,14 @@ document.addEventListener('click',e=>{
   const t=e.target; if(!t||!t.closest) return;
   if(t.closest('#mxlShare')){ mxlDownload('share'); return; }
   if(t.closest('#mxlFull')){ mxlDownload('full'); return; }
-  const tb=t.closest('#mxToolsBtn'); if(tb){ const m=$('#mxToolsMenu'); if(m){ m.hidden=!m.hidden; tb.setAttribute('aria-expanded', String(!m.hidden)); } return; }
+  const tb=t.closest('#mxToolsBtn'); if(tb){ const m=$('#mxToolsMenu'); if(m){ m.hidden=!m.hidden; tb.setAttribute('aria-expanded', String(!m.hidden));
+    if(!m.hidden){ m.style.left=''; m.style.right=''; const r=m.getBoundingClientRect(), W=document.documentElement.clientWidth;   /* 화면 밖으로 나가면 반대쪽으로 펼침 (폰 375) */
+      if(r.right>W-6){ m.style.left='auto'; m.style.right='0'; } const r2=m.getBoundingClientRect(); if(r2.left<6){ m.style.right='auto'; m.style.left='0'; } } } return; }
   if(t.closest('#mxMatchOpen')){ const m=$('#mxToolsMenu'); if(m) m.hidden=true; mxmOpen(); return; }
   if(!t.closest('#mxTools')){ const m=$('#mxToolsMenu'); if(m&&!m.hidden) m.hidden=true; }
 });
 (()=>{ const st=document.createElement('style'); st.textContent=`
-#sh-master .mx-tools{position:relative;display:inline-block}#sh-master .mx-menu{position:absolute;right:0;top:calc(100% + 4px);z-index:40;background:#fff;border:1px solid var(--line,#E5E7EB);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.14);padding:6px;min-width:200px;display:flex;flex-direction:column;gap:4px}
+#sh-master #mxlFull[hidden],#sh-master .mx-tools[hidden]{display:none!important}#sh-master .mx-tools{position:relative;display:inline-block}#sh-master .mx-menu{position:absolute;right:0;top:calc(100% + 4px);z-index:40;background:#fff;border:1px solid var(--line,#E5E7EB);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.14);padding:6px;min-width:200px;display:flex;flex-direction:column;gap:4px}
 #sh-master .mx-menu[hidden]{display:none}#sh-master .mx-menu .tbtn{justify-content:flex-start;width:100%}
 .mx-f .mx-ro{padding:7px 9px;border:1px solid #E5E7EB;border-radius:8px;background:#F9FAFB;min-height:18px;font-size:13px;word-break:break-all}
 .bcdlg.mxm{width:min(1180px,100%)}.mxm .mx-up{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
@@ -18099,7 +18111,7 @@ document.addEventListener('click',e=>{
 .mxm .mx-t td.mono{font-family:var(--mono,monospace);white-space:nowrap}.mxm .mx-from{color:#6B7280;text-decoration:line-through}.mxm .mx-off{opacity:.4}
 .mxm tr.mx-warn td{background:#FFF7ED}.mxm .mx-wt{color:#B45309;font-size:12px;margin-top:2px}.mxm tr.mx-bad td{background:#F9FAFB;color:#6B7280}.mxm .bad{color:#B91C1C}.mxm .mx-err{color:#B91C1C;margin-top:10px}
 .mxm .mx-miss{margin-top:8px;font-size:12.5px}.mxm .mx-miss ul{max-height:160px;overflow:auto;margin:6px 0 0;padding-left:18px}.mxm .mx-done{margin-top:10px}
-@media(max-width:700px){.mxm .mx-t{font-size:12px}#sh-master .mx-menu{right:auto;left:0}}`; document.head.appendChild(st); })();
+@media(max-width:700px){.mxm .mx-t{font-size:12px}}`; document.head.appendChild(st); })();
 /* ══ 상품 마스터 엑셀 (6장) — 초록 머리줄 · 틀 고정 · 필터 · '확인 필요' 노란 칸 ══ */
 function xlsxBook(sheets){
   const enc=new TextEncoder(), E=s=>enc.encode(s);

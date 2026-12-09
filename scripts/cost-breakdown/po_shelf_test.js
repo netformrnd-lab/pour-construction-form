@@ -52,15 +52,22 @@ ok("빠진 값 = '생산일자 입력 필요' / '유통기간 확인 필요'", (
   assert.equal(C.poShelf(card(), { mfg: "" }).t, "생산일자 입력 필요");
   assert.equal(C.poShelf({ ...card(), shelfD: "" }, { mfg: "2025-08-08" }).t, "유통기간 확인 필요");
   assert.equal(C.poShelf({ ...card(), shelfD: "" }, { mfg: "2025-08-08" }, null).need, "m"); });
-ok("남은 때: 7개월 남음(넉넉) · 6개월 이하 주황 · 지나면 '기한 지남' 빨강", () => {
+ok("남은 때 (25 · 2026-12-09 확정): 지남 빨강 '기한 지남' · 6개월 이하 빨강 '임박' · 12개월 이하 주황 '주의' · 그 밖 표시 없음", () => {
   const T = "2026-12-08";
-  const a = C.expLeft("2027-08-07", T); assert.equal(a.t, "7개월 남음"); assert.equal(a.c, "");
-  const b = C.expLeft("2027-06-08", T); assert.equal(b.t, "6개월 남음"); assert.equal(b.c, "warn");
-  const b2 = C.expLeft("2027-06-07", T); assert.equal(b2.t, "5개월 남음"); assert.equal(b2.c, "warn");
-  const c = C.expLeft("2027-03-14", T); assert.equal(c.t, "3개월 남음"); assert.equal(c.c, "warn");
-  const d = C.expLeft("2026-12-20", T); assert.equal(d.t, "12일 남음"); assert.equal(d.c, "warn");
+  const a = C.expLeft("2027-08-07", T); assert.equal(a.t, "7개월 남음"); assert.equal(a.c, "warn"); assert.equal(a.lb, "주의");
+  const a2 = C.expLeft("2027-12-08", T); assert.equal(a2.t, "12개월 남음"); assert.equal(a2.c, "warn");
+  const a3 = C.expLeft("2027-12-07", T); assert.equal(a3.t, "11개월 남음"); assert.equal(a3.lb, "주의");
+  const a4 = C.expLeft("2028-01-08", T); assert.equal(a4.t, "13개월 남음"); assert.equal(a4.c, ""); assert.equal(a4.lb, "");
+  const b = C.expLeft("2027-06-08", T); assert.equal(b.t, "6개월 남음"); assert.equal(b.c, "bad"); assert.equal(b.lb, "임박");
+  const b2 = C.expLeft("2027-06-07", T); assert.equal(b2.t, "5개월 남음"); assert.equal(b2.c, "bad");
+  const d = C.expLeft("2026-12-20", T); assert.equal(d.t, "12일 남음"); assert.equal(d.c, "bad"); assert.equal(d.lb, "임박");
   assert.equal(C.expLeft("2026-12-08", T).t, "오늘까지");
-  const e = C.expLeft("2026-12-07", T); assert.equal(e.t, "기한 지남"); assert.equal(e.c, "bad"); assert.equal(C.expLeft("", T), null); });
+  const e = C.expLeft("2026-12-07", T); assert.equal(e.t, "기한 지남"); assert.equal(e.c, "bad"); assert.equal(e.lb, "기한 지남"); assert.equal(C.expLeft("", T), null); });
+ok("색 기준은 설정으로 (cost-ref/schedule.exp) · 비면 6·12 · 주의가 임박보다 작으면 임박에 맞춤", () => {
+  const T = "2026-12-08";
+  assert.deepEqual({ ...C.expCut(null) }, { red: 6, warn: 12 }); assert.deepEqual({ ...C.expCut({ exp: { red: 3, warn: 9 } }) }, { red: 3, warn: 9 }); assert.deepEqual({ ...C.expCut({ red: 8, warn: 4 }) }, { red: 8, warn: 8 });
+  assert.equal(C.expLeft("2027-06-08", T, { red: 3, warn: 9 }).lb, "주의"); assert.equal(C.expLeft("2027-10-08", T, { red: 3, warn: 9 }).lb, "");
+  assert.equal(C.expLeft("2027-02-08", T, { exp: { red: 3, warn: 9 } }).lb, "임박"); });
 
 console.log("■ 저장 · 엑셀");
 ok("고치면 전 값이 그 차수 이력에 (다른 칸과 같은 방식) · 지우기 없음", () => {

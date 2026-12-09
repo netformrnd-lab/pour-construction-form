@@ -407,6 +407,260 @@ table.vt{border-collapse:separate;border-spacing:0;font-size:12px;background:#ff
 <script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js"></script>
 <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
 <script src="https://unpkg.com/htm@3.1.1/dist/htm.umd.js"></script>
+<script id="pcc-mxl">
+/* ══ 상품 MASTER 엑셀 2종 · 본부장 파일 맞추기 (2026-12-09 송희님 26 · 정태준 본부장 양식 '상품 MASTER') ══
+   분해원가(pourstore-cost.html)·가격·마진 대시보드 두 화면에 똑같이 들어 있는 블록 — 둘이 같은지 = scripts/cost-breakdown/mxl_test.js
+   · 전체용(대외비) 25칸 = 마스터·경영 열람만 · 공유용 19칸 = 원가 4칸·제조사·공급처 칸이 아예 없음(허용 목록 SHARE 만 읽음)
+   · 칸 값 = 화면이 모아 준 것만 · 모르면 빈칸 — '확인 필요'·'입력 전'·'해당 없음'·'(분해원가)' 꼬리표·0원은 넣지 않음
+   · 원가 = 분해원가 카드 '지금 기준'(본품·부자재·물류·1회·1개당 원가 = pcc-core buySplit) · 카드가 없으면 총상품원가 = 가격정책표 원가만
+   · KEY = 재고·품목코드(본부장 KEY) → 비면 3PL 코드 · 바코드(내부 물류용) = 3PL 물류코드(상품 바코드 880… 아님)
+   · 엑셀 받기만 — Firebase 에 쓰지 않음 · 본부장 파일 맞추기 계산(planMatch)도 여기(쓰기는 대시보드가 마스터만) */
+(function (G) {
+  "use strict";
+  // [id, 칸 이름(4행 그대로), 묶음, 폭, 형식 t 글자 · m 돈 · n 정수, 전체용만, 숨김]
+  const COLS = [
+    ["key", "재고·품목코드 (KEY)", "코드정보", 16, "t"],
+    ["ucode", "통합 예정코드", "코드정보", 14, "t"],
+    ["ustart", "코드 적용 시작일", "코드정보", 12, "t"],
+    ["brand", "브랜드", "상품 기본정보", 12, "t"],
+    ["name", "상품명 (원본/기준)", "상품 기본정보", 32, "t"],
+    ["l1", "대분류(안)", "상품 기본정보", 14, "t"],
+    ["l2", "중분류(안)", "상품 기본정보", 16, "t"],
+    ["l3", "소분류(안)", "상품 기본정보", 12, "t"],
+    ["opt", "색상·옵션", "상품정보", 12, "t"],
+    ["spec", "규격·용량", "상품정보", 12, "t"],
+    ["shelf", "유통기한 기준\n(개월)", "상품정보", 10, "n"],
+    ["cert", "인증·신고 번호", "상품정보", 14, "t"],
+    ["cp", "상품원가\n(VAT 제외)", "원가정보", 13, "m", 1],
+    ["cs", "부자재원가\n(VAT 제외)", "원가정보", 13, "m", 1],
+    ["cl", "물류비\n(VAT 제외)", "원가정보", 13, "m", 1],
+    ["tot", "총상품원가\n(VAT 제외)", "원가정보", 13, "m", 1],
+    ["lbc", "바코드(내부 물류용)", "재고·물류정보", 16, "t"],
+    ["owner", "재고관리 주체", "재고·물류정보", 12, "t"],
+    ["mfg", "제조사", "제조정보", 18, "t", 1],
+    ["sup", "공급처", "제조정보", 18, "t", 1],
+    ["origin", "원산지/제조국", "제조정보", 12, "t"],
+    ["stock", "현재 재고(개)", "제조정보", 11, "n"],
+    ["dim", "상품 크기", "나중에 채움 (숨김)", 12, "t", 0, 1],
+    ["box", "출고박스 크기", "나중에 채움 (숨김)", 12, "t", 0, 1],
+    ["wt", "중량", "나중에 채움 (숨김)", 10, "t", 0, 1],
+  ];
+  const SECRET = COLS.filter((c) => c[5]).map((c) => c[0]);              // 원가 4칸 · 제조사 · 공급처
+  const SHARE = COLS.filter((c) => !c[5]).map((c) => c[0]);              // 공유용 = 이 칸만 읽고 씀(허용 목록)
+  const colsFor = (kind) => (kind === "full" ? COLS : COLS.filter((c) => !c[5]));
+  const TITLE = { full: "상품 MASTER · 전체용(대외비)", share: "상품 MASTER · 공유용" };
+  const FILE = { full: "상품MASTER_전체용_대외비", share: "상품MASTER_공유용" };
+
+  // ── 값 다듬기: 모르면 빈칸 ──
+  const BLANK = /^(확인 필요|입력 전|해당 없음|기준 없음|잠김|마스터 전용|수량 필요|근거 없음|없음|—|–|-|_)$/;
+  function txt(v) {
+    if (v == null) return "";
+    let s = Array.isArray(v) ? v.filter(Boolean).join("/") : String(v);
+    s = s.replace(/\s*\((분해원가|가격정책표|노션|본부장 파일)\)\s*$/, "").trim();
+    return BLANK.test(s) ? "" : s;
+  }
+  function money(v) { const n = typeof v === "number" ? v : v == null || v === "" ? NaN : Number(v); if (!isFinite(n) || Math.abs(n) < 0.005) return ""; return Math.round(n * 100) / 100; }
+  function posInt(v) { const n = v == null || v === "" ? NaN : Number(v); return isFinite(n) && n > 0 ? n : ""; }
+  // 3PL 코드 비교 (대시보드 재고 화면 exCodeKey 와 같은 규칙: 숫자가 4자리 넘으면 숫자만 — BZLG03031 ↔ 03031)
+  const codeKey = (s) => { const t = String(s == null ? "" : s).trim().toUpperCase(), d = t.replace(/\D/g, ""); return d.length >= 4 ? d : t; };
+  const codeList = (s) => String(s == null ? "" : s).split(/[,\s]+/).map((x) => x.trim()).filter(Boolean);
+  const keyNorm = (s) => String(s == null ? "" : s).replace(/\s+/g, "").toUpperCase();
+
+  // 제품마다 고를 카드: 휴지통 아닌 카드 중 차수 높은 것 → 최근 (상품 마스터·가격정책표 꼬리표와 같은 규칙)
+  function cardIdx(cards) {
+    const idx = {}, rn = (x) => { const m = String(x || "").match(/\d+/); return m ? +m[0] : 0; };
+    (cards || []).forEach((c) => { if (!c || c.deleted || !c.prodKey) return; const b = idx[c.prodKey];
+      if (!b || rn(c.round) > rn(b.round) || (rn(c.round) === rn(b.round) && String(c.updatedAt || "") > String(b.updatedAt || ""))) idx[c.prodKey] = c; });
+    return idx;
+  }
+  // 제조사 실명 (카드 '완제품 제조사' → OEM 단가·내용물·충전 줄 적용 업체) — 상품 마스터 pmCardWho(real) 와 같은 규칙 · 전체용에서만 부름
+  function cardMfg(card, nm, sups) {
+    const P = G.PCC; if (!card) return ""; nm = nm || {}; sups = sups || {};
+    const direct = String(nm.mfg || "").trim(); if (direct) return direct;
+    const rows = (card.rows || []).filter((r) => !(P && P.rowEmpty && P.rowEmpty(r)));
+    const who = (r) => { const vs = P && P.vendorsOf ? P.vendorsOf(r) : r.vendors || []; const v = vs.find((x) => x.vid === (r.sel || "A")); if (!v) return "";
+      const m = (nm.vsup || {})[r.id] || {}; return String(m[v.vid] || (v.nsid && sups[v.nsid] && sups[v.nsid].name) || "").trim(); };
+    for (const kd of ["OEM 단가", "내용물·충전"]) { const r = rows.find((x) => x.kind === kd && who(x)); if (r) return who(r); }
+    return "";
+  }
+  // 원가 4칸 — 카드 '지금 기준'(본품·부자재·물류·1회·1개당) · 카드가 없거나 못 씀(분해 필요·수량 필요·0원) = 총상품원가만 가격정책표 원가
+  function costOf(card, pt) {
+    const P = G.PCC, o = { cp: "", cs: "", cl: "", tot: "" };
+    if (card && !card.deleted && !card.need && P && P.cardCalc && P.buySplit && !(P.qtyNeed && P.qtyNeed(card))) {
+      const x = P.cardCalc(card), b = P.buySplit(card, x);
+      o.cp = money(b.main); o.cs = money(b.sep); o.cl = money(b.logi); o.tot = money(b.unit);
+      if (o.tot !== "") return o;
+    }
+    o.cp = o.cs = o.cl = ""; o.tot = money(pt); return o;
+  }
+  // 현재 재고 = 공용 재고(expiryLots)의 마지막 올림 로트 중 이 제품 3PL 코드와 같은 것의 수량 합 · 맞는 로트가 없으면 빈칸
+  function stockMap(lots, p3map) {
+    const own = new Map(), out = {};
+    Object.keys(p3map || {}).forEach((k) => codeList(p3map[k]).forEach((c) => { const ck = codeKey(c); if (ck && !own.has(ck)) own.set(ck, k); }));
+    (lots || []).forEach((l) => { const k = own.get(codeKey(l && l.code)); if (!k) return; const q = Number(l.qty); out[k] = (out[k] || 0) + (isFinite(q) ? q : 0); });
+    return out;
+  }
+  // 제품 1개 → 한 줄 값 (kind = 'full' | 'share') — 공유용은 원가·제조사·공급처 자리를 아예 안 읽음
+  //  s = { mkey, p3, brand, name, l1, l2, l3, mat, opt, spec, shelfD, cardShelfD, lcode, stock, [전체용만] card, pt, mfg, nm, sups, hsup }
+  // KEY 목록 = 재고·품목코드(여러 개 · 첫째 = 대표) → 비면 3PL 코드 — 엑셀은 코드마다 한 줄(같은 제품 값 반복 · 2026-12-09 26 추가 정정)
+  function keysOf(s) { const a = codeList(txt(s.mkey)); return a.length ? a : codeList(txt(s.p3)); }
+  function recOf(s, kind) {
+    const r = {};
+    r.key = keysOf(s)[0] || "";
+    r.ucode = ""; r.ustart = "";
+    r.brand = txt(s.brand); r.name = txt(s.name); r.l1 = txt(s.l1); r.l2 = txt(s.l2); r.l3 = txt(s.l3) || txt(s.mat);
+    r.opt = txt(s.opt); r.spec = txt(s.spec);
+    r.shelf = posInt(s.shelfD) !== "" ? posInt(s.shelfD) : posInt(s.cardShelfD);
+    r.cert = ""; r.lbc = txt(s.lcode); r.owner = ""; r.origin = "";
+    r.stock = s.stock == null || s.stock === "" || !isFinite(Number(s.stock)) ? "" : Number(s.stock);
+    r.dim = ""; r.box = ""; r.wt = "";
+    if (kind === "full") {
+      Object.assign(r, costOf(s.card, s.pt));
+      r.mfg = txt(s.mfg) || txt(cardMfg(s.card, s.nm, s.sups));
+      r.sup = txt(s.hsup);   // 공급처 = '공급처(본부장 기준)' (실제 공급사 칸과 따로 · 2026-12-09 26 추가)
+    }
+    return r;
+  }
+  // ── 엑셀 파일 (한 시트 '상품 MASTER') ──
+  const xe = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "");
+  const colL = (i) => { let s = ""; i++; while (i > 0) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; };
+  function sheetXml(recs, kind, title) {
+    const cols = colsFor(kind), last = colL(cols.length - 1), n = recs.length, merges = [], rows = [];
+    const cell = (ref, v, s, f) => {
+      if (v === "" || v == null) return `<c r="${ref}" s="${s}"/>`;
+      if (f !== "t" && typeof v === "number") return `<c r="${ref}" s="${s}"><v>${v}</v></c>`;
+      return `<c r="${ref}" s="${s}" t="inlineStr"><is><t xml:space="preserve">${xe(v)}</t></is></c>`;
+    };
+    const vis = cols.filter((c) => !c[6]).length;
+    rows.push(`<row r="1" ht="24" customHeight="1">${cell("A1", title, 1, "t")}</row>`); merges.push(`A1:${colL(vis - 1)}1`);
+    rows.push(`<row r="2"/>`);
+    let g0 = 0; const gc = [];
+    cols.forEach((c, i) => { if (i === cols.length - 1 || cols[i + 1][2] !== c[2]) { gc.push(cell(colL(g0) + "3", c[2], 2, "t")); for (let j = g0 + 1; j <= i; j++) gc.push(`<c r="${colL(j)}3" s="2"/>`); if (i > g0) merges.push(`${colL(g0)}3:${colL(i)}3`); g0 = i + 1; } });
+    rows.push(`<row r="3" ht="20" customHeight="1">${gc.join("")}</row>`);
+    rows.push(`<row r="4" ht="34" customHeight="1">${cols.map((c, i) => cell(colL(i) + "4", c[1], 3, "t")).join("")}</row>`);
+    recs.forEach((r, ri) => { const rn = ri + 5;
+      rows.push(`<row r="${rn}">${cols.map((c, i) => cell(colL(i) + rn, r[c[0]], c[4] === "m" ? 5 : c[4] === "n" ? 6 : 4, c[4])).join("")}</row>`); });
+    const colsX = cols.map((c, i) => `<col min="${i + 1}" max="${i + 1}" width="${c[3]}" customWidth="1"${c[6] ? ' hidden="1"' : ""}/>`).join("");
+    return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">`
+      + `<sheetPr filterMode="0"/><dimension ref="A1:${last}${Math.max(4, n + 4)}"/>`
+      + `<sheetViews><sheetView workbookViewId="0" zoomScale="90"><pane ySplit="4" topLeftCell="A5" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="A5" sqref="A5"/></sheetView></sheetViews>`
+      + `<sheetFormatPr defaultRowHeight="16"/><cols>${colsX}</cols><sheetData>${rows.join("")}</sheetData>`
+      + `<autoFilter ref="A4:${last}${Math.max(4, n + 4)}"/>`
+      + `<mergeCells count="${merges.length}">${merges.map((m) => `<mergeCell ref="${m}"/>`).join("")}</mergeCells>`
+      + `<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/></worksheet>`;
+  }
+  const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">`
+    + `<numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0.00"/></numFmts>`
+    + `<fonts count="4"><font><sz val="10"/><name val="맑은 고딕"/><family val="2"/></font><font><b/><sz val="14"/><name val="맑은 고딕"/><family val="2"/></font><font><b/><sz val="10"/><color rgb="FFFFFFFF"/><name val="맑은 고딕"/><family val="2"/></font><font><b/><sz val="10"/><name val="맑은 고딕"/><family val="2"/></font></fonts>`
+    + `<fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF0A4A27"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE2EFDA"/><bgColor indexed="64"/></patternFill></fill></fills>`
+    + `<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FFBFBFBF"/></left><right style="thin"><color rgb="FFBFBFBF"/></right><top style="thin"><color rgb="FFBFBFBF"/></top><bottom style="thin"><color rgb="FFBFBFBF"/></bottom><diagonal/></border></borders>`
+    + `<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>`
+    + `<cellXfs count="7">`
+    + `<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>`
+    + `<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"><alignment vertical="center"/></xf>`
+    + `<xf numFmtId="0" fontId="2" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>`
+    + `<xf numFmtId="0" fontId="3" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>`
+    + `<xf numFmtId="49" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment vertical="center"/></xf>`
+    + `<xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment vertical="center"/></xf>`
+    + `<xf numFmtId="3" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment vertical="center"/></xf>`
+    + `</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+  const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  const crc32 = (b) => { let c = 0xffffffff; for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+  function zip(files) {   // 압축 없음(store) · UTF-8 이름
+    const enc = new TextEncoder(), u16 = (v) => [v & 255, (v >>> 8) & 255], u32 = (v) => [v & 255, (v >>> 8) & 255, (v >>> 16) & 255, (v >>> 24) & 255];
+    const parts = [], cen = []; let off = 0;
+    files.forEach((f) => { const nm = enc.encode(f.name), data = typeof f.data === "string" ? enc.encode(f.data) : f.data, crc = crc32(data), n = data.length;
+      const lh = new Uint8Array([...u32(0x04034b50), ...u16(20), ...u16(0x0800), ...u16(0), ...u16(0), ...u16(0x21), ...u32(crc), ...u32(n), ...u32(n), ...u16(nm.length), ...u16(0)]);
+      parts.push(lh, nm, data);
+      cen.push(new Uint8Array([...u32(0x02014b50), ...u16(20), ...u16(20), ...u16(0x0800), ...u16(0), ...u16(0), ...u16(0x21), ...u32(crc), ...u32(n), ...u32(n), ...u16(nm.length), ...u16(0), ...u16(0), ...u16(0), ...u16(0), ...u32(0), ...u32(off)]), nm);
+      off += lh.length + nm.length + n; });
+    const cs = cen.reduce((a, b) => a + b.length, 0), end = new Uint8Array([...u32(0x06054b50), ...u16(0), ...u16(0), ...u16(files.length), ...u16(files.length), ...u32(cs), ...u32(off), ...u16(0)]);
+    const all = [...parts, ...cen, end], out = new Uint8Array(all.reduce((a, b) => a + b.length, 0)); let p = 0; all.forEach((b) => { out.set(b, p); p += b.length; }); return out;
+  }
+  // 제목 1행: "상품 MASTER · 전체용(대외비) · 받은 날짜 2026-12-09 · 재고 기준일 2026-12-08 (POUR스토어) · …"
+  function titleOf(kind, day, stockAt) {
+    const sa = (stockAt || []).filter((x) => x && x.at).map((x) => `${String(x.at).slice(0, 10)}${x.brand ? ` (${x.brand})` : ""}`);
+    return `${TITLE[kind]} · 받은 날짜 ${day} · 재고 기준일 ${sa.length ? sa.join(" · ") : "없음"}`;
+  }
+  // build(srcs, {kind, day, stockAt}) → { bytes, name, rows, cols } — srcs = recOf 에 넣을 제품 목록(가격정책표 순서)
+  function build(srcs, o) {
+    const kind = o && o.kind === "full" ? "full" : "share", day = (o && o.day) || new Date().toISOString().slice(0, 10);
+    const recs = [];
+    (srcs || []).forEach((s) => { const base = recOf(s, kind), ks = keysOf(s); if (!ks.length) recs.push(base); else ks.forEach((k) => recs.push({ ...base, key: k })); });
+    const title = titleOf(kind, day, o && o.stockAt);
+    const files = [
+      { name: "[Content_Types].xml", data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>` },
+      { name: "_rels/.rels", data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>` },
+      { name: "xl/workbook.xml", data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><bookViews><workbookView/></bookViews><sheets><sheet name="상품 MASTER" sheetId="1" r:id="rId1"/></sheets><definedNames><definedName name="_xlnm._FilterDatabase" localSheetId="0" hidden="1">'상품 MASTER'!$A$4:$${colL(colsFor(kind).length - 1)}$${Math.max(4, recs.length + 4)}</definedName></definedNames></workbook>` },
+      { name: "xl/_rels/workbook.xml.rels", data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>` },
+      { name: "xl/styles.xml", data: STYLES },
+      { name: "xl/worksheets/sheet1.xml", data: sheetXml(recs, kind, title) },
+    ];
+    return { bytes: zip(files), name: `${FILE[kind]}_${day.replace(/-/g, "")}.xlsx`, rows: recs, cols: colsFor(kind), title };
+  }
+
+  // ── 본부장 파일 맞추기 (마스터 · 대시보드 상품 마스터 '도구') — 재고·품목코드(KEY) 또는 3PL 코드가 같은 제품만 짝지음 · 이름으로는 안 짝지음 ──
+  //  바꿀 수 있는 칸 = 상품명 · 규격·용량 · 유통기한 기준(개월) · 색상·옵션 · 공급처(본부장 기준) · 3PL 물류코드 (원가·제조사·실제 공급사·상품 바코드는 절대 안 바꿈)
+  //  파일 칸이 비면 그 칸은 안 바꿈(빈칸으로 덮지 않음) · 규격이 바뀌는데 색상·옵션이 비게 되는 줄 = 주황 경고(warn 'opt')
+  const MATCH_F = [["name", "상품명"], ["spec", "규격·용량"], ["shelf", "유통기한 기준(개월)"], ["opt", "색상·옵션"], ["hsup", "공급처(본부장 기준)"], ["lcode", "3PL 물류코드"]];
+  const HDR = { key: "재고·품목코드(KEY)", name: "상품명(원본/기준)", spec: "규격·용량", shelf: "유통기한기준(개월)", opt: "색상·옵션", hsup: "공급처", lcode: "바코드(내부물류용)" };
+  const hz = (s) => String(s == null ? "" : s).replace(/\s+/g, "");
+  // aoa = 시트 값 2차원 배열 → { rows:[{row, key, name, spec, shelf, opt, hsup, lcode}], err }
+  function parseFile(aoa) {
+    const A = Array.isArray(aoa) ? aoa : []; let h = -1;
+    for (let i = 0; i < Math.min(A.length, 12); i++) if ((A[i] || []).some((v) => hz(v) === HDR.key)) { h = i; break; }
+    if (h < 0) return { rows: [], err: "'재고·품목코드 (KEY)' 칸 이름이 있는 줄을 못 찾았어요 (본부장 '상품 MASTER' 양식 4행)" };
+    const idx = {}; (A[h] || []).forEach((v, i) => { const z = hz(v); Object.keys(HDR).forEach((f) => { if (z === HDR[f] && idx[f] == null) idx[f] = i; }); });
+    const rows = [];
+    for (let i = h + 1; i < A.length; i++) { const r = A[i] || [], g = (f) => (idx[f] == null ? "" : String(r[idx[f]] == null ? "" : r[idx[f]]).trim());
+      const o = { row: i + 1 }; Object.keys(HDR).forEach((f) => { o[f] = g(f); });
+      if (Object.keys(HDR).every((f) => !o[f])) continue;
+      rows.push(o); }
+    return { rows, cols: idx, err: "" };
+  }
+  const sameTxt = (a, b) => String(a == null ? "" : a).trim() === String(b == null ? "" : b).trim();
+  // prods = [{k, cat, name, spec, mkey, p3, shelf, opt, hsup, lcode}] (지금 값) → { list:[{row, fileKey, k, by, ch:{f:{from,to}}, warn:[], err}], miss:[{row, key, why}], count:{f:n} }
+  function planMatch(fileRows, prods) {
+    const byKey = new Map(), by3 = new Map(), keys = new Set();
+    (prods || []).forEach((p) => { codeList(p.mkey).forEach((c) => { const z = keyNorm(c); if (z && !byKey.has(z)) byKey.set(z, p); });   // 재고·품목코드 여러 개 모두로 짝
+
+      codeList(p.p3).forEach((c) => { const z = codeKey(c); if (z && !by3.has(z)) by3.set(z, p); });
+      keys.add(`${p.cat}|${p.name}|${p.spec}`); });
+    const list = [], miss = [], seen = new Map(), count = {}; MATCH_F.forEach(([f]) => { count[f] = 0; });
+    (fileRows || []).forEach((fr) => {
+      const key = String(fr.key || "").trim();
+      if (!key) { miss.push({ row: fr.row, key: "", name: fr.name, why: "KEY 없음" }); return; }
+      let p = byKey.get(keyNorm(key)), by = "KEY";
+      if (!p && /^\d{4,}$/.test(key.replace(/\s+/g, ""))) { p = by3.get(codeKey(key)); by = "3PL"; }
+      if (!p) { miss.push({ row: fr.row, key, name: fr.name, why: "맞는 제품 없음" }); return; }
+      if (seen.has(p.k)) {   // 같은 제품의 다른 코드 줄(예 통합예정 코드 3개) — 첫 줄 값으로 · 값이 다르면 경고
+        const e = seen.get(p.k); e.also.push({ row: fr.row, key });
+        if (MATCH_F.some(([f]) => String(fr[f] || "").trim() && String(e.file[f] || "").trim() && !sameTxt(fr[f], e.file[f])) && !e.warn.includes("dup")) e.warn.push("dup");
+        return; }
+      const ch = {}, warn = [];
+      MATCH_F.forEach(([f]) => {
+        const to = fr[f];
+        if (to == null || String(to).trim() === "") return;                // 파일 칸이 비면 안 바꿈
+        if (f === "shelf") { const n = Number(String(to).replace(/[^\d.]/g, "")); if (!isFinite(n) || n <= 0) { warn.push("shelf-bad"); return; } if (Number(p.shelf) === n) return; ch.shelf = { from: p.shelf == null ? "" : p.shelf, to: n }; return; }
+        if (f === "spec") { const cur = p.spec === "-" ? "" : p.spec; if (sameTxt(cur, to)) return; ch.spec = { from: cur || "", to: String(to).trim() }; return; }
+        if (sameTxt(p[f], to)) return;
+        ch[f] = { from: p[f] == null ? "" : String(p[f]), to: String(to).trim() };
+      });
+      const optAfter = ch.opt ? ch.opt.to : String(p.opt || "").trim();
+      if (ch.spec && !optAfter) warn.push("opt");                          // 규격이 바뀌는데 색상·옵션이 비게 됨 → 색이 사라질 수 있음
+      let err = "";
+      if (ch.name || ch.spec) { const nk = `${p.cat}|${ch.name ? ch.name.to : p.name}|${ch.spec ? ch.spec.to : p.spec}`; if (nk !== p.k && keys.has(nk)) err = "같은 상품명·규격 제품이 이미 있어요"; }
+      Object.keys(ch).forEach((f) => { count[f]++; });
+      const ent = { row: fr.row, fileKey: key, k: p.k, by, name: p.name, spec: p.spec, ch, warn, err, also: [], file: fr };
+      seen.set(p.k, ent); list.push(ent);
+    });
+    return { list, miss, count };
+  }
+
+  G.MXL = { COLS, SECRET, SHARE, colsFor, TITLE, txt, money, codeKey, codeList, cardIdx, cardMfg, costOf, stockMap, keysOf, recOf, titleOf, build, zip, crc32,
+    MATCH_F, HDR, parseFile, planMatch };
+})(typeof window !== "undefined" ? window : globalThis);
+</script>
 <script id="pcc-core">
 (function (G) {
   "use strict";

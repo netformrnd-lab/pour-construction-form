@@ -3583,6 +3583,260 @@ table.pm-lot td.cs-t{white-space:pre-wrap;min-width:240px;max-width:520px}table.
 <!-- 인쇄 전용 영역 (@media print 에서만 보임) -->
 <div id="printArea"></div>
 <!-- 분해원가 계산 코어 — pourstore-cost.html 과 같은 블록 (scripts/cost-breakdown/core_sync_test.js 가 둘이 같은지 봄 · 2026-12-01 상품 마스터) -->
+<script id="pcc-mxl">
+/* ══ 상품 MASTER 엑셀 2종 · 본부장 파일 맞추기 (2026-12-09 송희님 26 · 정태준 본부장 양식 '상품 MASTER') ══
+   분해원가(pourstore-cost.html)·가격·마진 대시보드 두 화면에 똑같이 들어 있는 블록 — 둘이 같은지 = scripts/cost-breakdown/mxl_test.js
+   · 전체용(대외비) 25칸 = 마스터·경영 열람만 · 공유용 19칸 = 원가 4칸·제조사·공급처 칸이 아예 없음(허용 목록 SHARE 만 읽음)
+   · 칸 값 = 화면이 모아 준 것만 · 모르면 빈칸 — '확인 필요'·'입력 전'·'해당 없음'·'(분해원가)' 꼬리표·0원은 넣지 않음
+   · 원가 = 분해원가 카드 '지금 기준'(본품·부자재·물류·1회·1개당 원가 = pcc-core buySplit) · 카드가 없으면 총상품원가 = 가격정책표 원가만
+   · KEY = 재고·품목코드(본부장 KEY) → 비면 3PL 코드 · 바코드(내부 물류용) = 3PL 물류코드(상품 바코드 880… 아님)
+   · 엑셀 받기만 — Firebase 에 쓰지 않음 · 본부장 파일 맞추기 계산(planMatch)도 여기(쓰기는 대시보드가 마스터만) */
+(function (G) {
+  "use strict";
+  // [id, 칸 이름(4행 그대로), 묶음, 폭, 형식 t 글자 · m 돈 · n 정수, 전체용만, 숨김]
+  const COLS = [
+    ["key", "재고·품목코드 (KEY)", "코드정보", 16, "t"],
+    ["ucode", "통합 예정코드", "코드정보", 14, "t"],
+    ["ustart", "코드 적용 시작일", "코드정보", 12, "t"],
+    ["brand", "브랜드", "상품 기본정보", 12, "t"],
+    ["name", "상품명 (원본/기준)", "상품 기본정보", 32, "t"],
+    ["l1", "대분류(안)", "상품 기본정보", 14, "t"],
+    ["l2", "중분류(안)", "상품 기본정보", 16, "t"],
+    ["l3", "소분류(안)", "상품 기본정보", 12, "t"],
+    ["opt", "색상·옵션", "상품정보", 12, "t"],
+    ["spec", "규격·용량", "상품정보", 12, "t"],
+    ["shelf", "유통기한 기준\n(개월)", "상품정보", 10, "n"],
+    ["cert", "인증·신고 번호", "상품정보", 14, "t"],
+    ["cp", "상품원가\n(VAT 제외)", "원가정보", 13, "m", 1],
+    ["cs", "부자재원가\n(VAT 제외)", "원가정보", 13, "m", 1],
+    ["cl", "물류비\n(VAT 제외)", "원가정보", 13, "m", 1],
+    ["tot", "총상품원가\n(VAT 제외)", "원가정보", 13, "m", 1],
+    ["lbc", "바코드(내부 물류용)", "재고·물류정보", 16, "t"],
+    ["owner", "재고관리 주체", "재고·물류정보", 12, "t"],
+    ["mfg", "제조사", "제조정보", 18, "t", 1],
+    ["sup", "공급처", "제조정보", 18, "t", 1],
+    ["origin", "원산지/제조국", "제조정보", 12, "t"],
+    ["stock", "현재 재고(개)", "제조정보", 11, "n"],
+    ["dim", "상품 크기", "나중에 채움 (숨김)", 12, "t", 0, 1],
+    ["box", "출고박스 크기", "나중에 채움 (숨김)", 12, "t", 0, 1],
+    ["wt", "중량", "나중에 채움 (숨김)", 10, "t", 0, 1],
+  ];
+  const SECRET = COLS.filter((c) => c[5]).map((c) => c[0]);              // 원가 4칸 · 제조사 · 공급처
+  const SHARE = COLS.filter((c) => !c[5]).map((c) => c[0]);              // 공유용 = 이 칸만 읽고 씀(허용 목록)
+  const colsFor = (kind) => (kind === "full" ? COLS : COLS.filter((c) => !c[5]));
+  const TITLE = { full: "상품 MASTER · 전체용(대외비)", share: "상품 MASTER · 공유용" };
+  const FILE = { full: "상품MASTER_전체용_대외비", share: "상품MASTER_공유용" };
+
+  // ── 값 다듬기: 모르면 빈칸 ──
+  const BLANK = /^(확인 필요|입력 전|해당 없음|기준 없음|잠김|마스터 전용|수량 필요|근거 없음|없음|—|–|-|_)$/;
+  function txt(v) {
+    if (v == null) return "";
+    let s = Array.isArray(v) ? v.filter(Boolean).join("/") : String(v);
+    s = s.replace(/\s*\((분해원가|가격정책표|노션|본부장 파일)\)\s*$/, "").trim();
+    return BLANK.test(s) ? "" : s;
+  }
+  function money(v) { const n = typeof v === "number" ? v : v == null || v === "" ? NaN : Number(v); if (!isFinite(n) || Math.abs(n) < 0.005) return ""; return Math.round(n * 100) / 100; }
+  function posInt(v) { const n = v == null || v === "" ? NaN : Number(v); return isFinite(n) && n > 0 ? n : ""; }
+  // 3PL 코드 비교 (대시보드 재고 화면 exCodeKey 와 같은 규칙: 숫자가 4자리 넘으면 숫자만 — BZLG03031 ↔ 03031)
+  const codeKey = (s) => { const t = String(s == null ? "" : s).trim().toUpperCase(), d = t.replace(/\D/g, ""); return d.length >= 4 ? d : t; };
+  const codeList = (s) => String(s == null ? "" : s).split(/[,\s]+/).map((x) => x.trim()).filter(Boolean);
+  const keyNorm = (s) => String(s == null ? "" : s).replace(/\s+/g, "").toUpperCase();
+
+  // 제품마다 고를 카드: 휴지통 아닌 카드 중 차수 높은 것 → 최근 (상품 마스터·가격정책표 꼬리표와 같은 규칙)
+  function cardIdx(cards) {
+    const idx = {}, rn = (x) => { const m = String(x || "").match(/\d+/); return m ? +m[0] : 0; };
+    (cards || []).forEach((c) => { if (!c || c.deleted || !c.prodKey) return; const b = idx[c.prodKey];
+      if (!b || rn(c.round) > rn(b.round) || (rn(c.round) === rn(b.round) && String(c.updatedAt || "") > String(b.updatedAt || ""))) idx[c.prodKey] = c; });
+    return idx;
+  }
+  // 제조사 실명 (카드 '완제품 제조사' → OEM 단가·내용물·충전 줄 적용 업체) — 상품 마스터 pmCardWho(real) 와 같은 규칙 · 전체용에서만 부름
+  function cardMfg(card, nm, sups) {
+    const P = G.PCC; if (!card) return ""; nm = nm || {}; sups = sups || {};
+    const direct = String(nm.mfg || "").trim(); if (direct) return direct;
+    const rows = (card.rows || []).filter((r) => !(P && P.rowEmpty && P.rowEmpty(r)));
+    const who = (r) => { const vs = P && P.vendorsOf ? P.vendorsOf(r) : r.vendors || []; const v = vs.find((x) => x.vid === (r.sel || "A")); if (!v) return "";
+      const m = (nm.vsup || {})[r.id] || {}; return String(m[v.vid] || (v.nsid && sups[v.nsid] && sups[v.nsid].name) || "").trim(); };
+    for (const kd of ["OEM 단가", "내용물·충전"]) { const r = rows.find((x) => x.kind === kd && who(x)); if (r) return who(r); }
+    return "";
+  }
+  // 원가 4칸 — 카드 '지금 기준'(본품·부자재·물류·1회·1개당) · 카드가 없거나 못 씀(분해 필요·수량 필요·0원) = 총상품원가만 가격정책표 원가
+  function costOf(card, pt) {
+    const P = G.PCC, o = { cp: "", cs: "", cl: "", tot: "" };
+    if (card && !card.deleted && !card.need && P && P.cardCalc && P.buySplit && !(P.qtyNeed && P.qtyNeed(card))) {
+      const x = P.cardCalc(card), b = P.buySplit(card, x);
+      o.cp = money(b.main); o.cs = money(b.sep); o.cl = money(b.logi); o.tot = money(b.unit);
+      if (o.tot !== "") return o;
+    }
+    o.cp = o.cs = o.cl = ""; o.tot = money(pt); return o;
+  }
+  // 현재 재고 = 공용 재고(expiryLots)의 마지막 올림 로트 중 이 제품 3PL 코드와 같은 것의 수량 합 · 맞는 로트가 없으면 빈칸
+  function stockMap(lots, p3map) {
+    const own = new Map(), out = {};
+    Object.keys(p3map || {}).forEach((k) => codeList(p3map[k]).forEach((c) => { const ck = codeKey(c); if (ck && !own.has(ck)) own.set(ck, k); }));
+    (lots || []).forEach((l) => { const k = own.get(codeKey(l && l.code)); if (!k) return; const q = Number(l.qty); out[k] = (out[k] || 0) + (isFinite(q) ? q : 0); });
+    return out;
+  }
+  // 제품 1개 → 한 줄 값 (kind = 'full' | 'share') — 공유용은 원가·제조사·공급처 자리를 아예 안 읽음
+  //  s = { mkey, p3, brand, name, l1, l2, l3, mat, opt, spec, shelfD, cardShelfD, lcode, stock, [전체용만] card, pt, mfg, nm, sups, hsup }
+  // KEY 목록 = 재고·품목코드(여러 개 · 첫째 = 대표) → 비면 3PL 코드 — 엑셀은 코드마다 한 줄(같은 제품 값 반복 · 2026-12-09 26 추가 정정)
+  function keysOf(s) { const a = codeList(txt(s.mkey)); return a.length ? a : codeList(txt(s.p3)); }
+  function recOf(s, kind) {
+    const r = {};
+    r.key = keysOf(s)[0] || "";
+    r.ucode = ""; r.ustart = "";
+    r.brand = txt(s.brand); r.name = txt(s.name); r.l1 = txt(s.l1); r.l2 = txt(s.l2); r.l3 = txt(s.l3) || txt(s.mat);
+    r.opt = txt(s.opt); r.spec = txt(s.spec);
+    r.shelf = posInt(s.shelfD) !== "" ? posInt(s.shelfD) : posInt(s.cardShelfD);
+    r.cert = ""; r.lbc = txt(s.lcode); r.owner = ""; r.origin = "";
+    r.stock = s.stock == null || s.stock === "" || !isFinite(Number(s.stock)) ? "" : Number(s.stock);
+    r.dim = ""; r.box = ""; r.wt = "";
+    if (kind === "full") {
+      Object.assign(r, costOf(s.card, s.pt));
+      r.mfg = txt(s.mfg) || txt(cardMfg(s.card, s.nm, s.sups));
+      r.sup = txt(s.hsup);   // 공급처 = '공급처(본부장 기준)' (실제 공급사 칸과 따로 · 2026-12-09 26 추가)
+    }
+    return r;
+  }
+  // ── 엑셀 파일 (한 시트 '상품 MASTER') ──
+  const xe = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "");
+  const colL = (i) => { let s = ""; i++; while (i > 0) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; };
+  function sheetXml(recs, kind, title) {
+    const cols = colsFor(kind), last = colL(cols.length - 1), n = recs.length, merges = [], rows = [];
+    const cell = (ref, v, s, f) => {
+      if (v === "" || v == null) return `<c r="${ref}" s="${s}"/>`;
+      if (f !== "t" && typeof v === "number") return `<c r="${ref}" s="${s}"><v>${v}</v></c>`;
+      return `<c r="${ref}" s="${s}" t="inlineStr"><is><t xml:space="preserve">${xe(v)}</t></is></c>`;
+    };
+    const vis = cols.filter((c) => !c[6]).length;
+    rows.push(`<row r="1" ht="24" customHeight="1">${cell("A1", title, 1, "t")}</row>`); merges.push(`A1:${colL(vis - 1)}1`);
+    rows.push(`<row r="2"/>`);
+    let g0 = 0; const gc = [];
+    cols.forEach((c, i) => { if (i === cols.length - 1 || cols[i + 1][2] !== c[2]) { gc.push(cell(colL(g0) + "3", c[2], 2, "t")); for (let j = g0 + 1; j <= i; j++) gc.push(`<c r="${colL(j)}3" s="2"/>`); if (i > g0) merges.push(`${colL(g0)}3:${colL(i)}3`); g0 = i + 1; } });
+    rows.push(`<row r="3" ht="20" customHeight="1">${gc.join("")}</row>`);
+    rows.push(`<row r="4" ht="34" customHeight="1">${cols.map((c, i) => cell(colL(i) + "4", c[1], 3, "t")).join("")}</row>`);
+    recs.forEach((r, ri) => { const rn = ri + 5;
+      rows.push(`<row r="${rn}">${cols.map((c, i) => cell(colL(i) + rn, r[c[0]], c[4] === "m" ? 5 : c[4] === "n" ? 6 : 4, c[4])).join("")}</row>`); });
+    const colsX = cols.map((c, i) => `<col min="${i + 1}" max="${i + 1}" width="${c[3]}" customWidth="1"${c[6] ? ' hidden="1"' : ""}/>`).join("");
+    return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">`
+      + `<sheetPr filterMode="0"/><dimension ref="A1:${last}${Math.max(4, n + 4)}"/>`
+      + `<sheetViews><sheetView workbookViewId="0" zoomScale="90"><pane ySplit="4" topLeftCell="A5" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="A5" sqref="A5"/></sheetView></sheetViews>`
+      + `<sheetFormatPr defaultRowHeight="16"/><cols>${colsX}</cols><sheetData>${rows.join("")}</sheetData>`
+      + `<autoFilter ref="A4:${last}${Math.max(4, n + 4)}"/>`
+      + `<mergeCells count="${merges.length}">${merges.map((m) => `<mergeCell ref="${m}"/>`).join("")}</mergeCells>`
+      + `<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/></worksheet>`;
+  }
+  const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">`
+    + `<numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0.00"/></numFmts>`
+    + `<fonts count="4"><font><sz val="10"/><name val="맑은 고딕"/><family val="2"/></font><font><b/><sz val="14"/><name val="맑은 고딕"/><family val="2"/></font><font><b/><sz val="10"/><color rgb="FFFFFFFF"/><name val="맑은 고딕"/><family val="2"/></font><font><b/><sz val="10"/><name val="맑은 고딕"/><family val="2"/></font></fonts>`
+    + `<fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF0A4A27"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE2EFDA"/><bgColor indexed="64"/></patternFill></fill></fills>`
+    + `<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FFBFBFBF"/></left><right style="thin"><color rgb="FFBFBFBF"/></right><top style="thin"><color rgb="FFBFBFBF"/></top><bottom style="thin"><color rgb="FFBFBFBF"/></bottom><diagonal/></border></borders>`
+    + `<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>`
+    + `<cellXfs count="7">`
+    + `<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>`
+    + `<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"><alignment vertical="center"/></xf>`
+    + `<xf numFmtId="0" fontId="2" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>`
+    + `<xf numFmtId="0" fontId="3" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>`
+    + `<xf numFmtId="49" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment vertical="center"/></xf>`
+    + `<xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment vertical="center"/></xf>`
+    + `<xf numFmtId="3" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment vertical="center"/></xf>`
+    + `</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+  const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  const crc32 = (b) => { let c = 0xffffffff; for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+  function zip(files) {   // 압축 없음(store) · UTF-8 이름
+    const enc = new TextEncoder(), u16 = (v) => [v & 255, (v >>> 8) & 255], u32 = (v) => [v & 255, (v >>> 8) & 255, (v >>> 16) & 255, (v >>> 24) & 255];
+    const parts = [], cen = []; let off = 0;
+    files.forEach((f) => { const nm = enc.encode(f.name), data = typeof f.data === "string" ? enc.encode(f.data) : f.data, crc = crc32(data), n = data.length;
+      const lh = new Uint8Array([...u32(0x04034b50), ...u16(20), ...u16(0x0800), ...u16(0), ...u16(0), ...u16(0x21), ...u32(crc), ...u32(n), ...u32(n), ...u16(nm.length), ...u16(0)]);
+      parts.push(lh, nm, data);
+      cen.push(new Uint8Array([...u32(0x02014b50), ...u16(20), ...u16(20), ...u16(0x0800), ...u16(0), ...u16(0), ...u16(0x21), ...u32(crc), ...u32(n), ...u32(n), ...u16(nm.length), ...u16(0), ...u16(0), ...u16(0), ...u16(0), ...u32(0), ...u32(off)]), nm);
+      off += lh.length + nm.length + n; });
+    const cs = cen.reduce((a, b) => a + b.length, 0), end = new Uint8Array([...u32(0x06054b50), ...u16(0), ...u16(0), ...u16(files.length), ...u16(files.length), ...u32(cs), ...u32(off), ...u16(0)]);
+    const all = [...parts, ...cen, end], out = new Uint8Array(all.reduce((a, b) => a + b.length, 0)); let p = 0; all.forEach((b) => { out.set(b, p); p += b.length; }); return out;
+  }
+  // 제목 1행: "상품 MASTER · 전체용(대외비) · 받은 날짜 2026-12-09 · 재고 기준일 2026-12-08 (POUR스토어) · …"
+  function titleOf(kind, day, stockAt) {
+    const sa = (stockAt || []).filter((x) => x && x.at).map((x) => `${String(x.at).slice(0, 10)}${x.brand ? ` (${x.brand})` : ""}`);
+    return `${TITLE[kind]} · 받은 날짜 ${day} · 재고 기준일 ${sa.length ? sa.join(" · ") : "없음"}`;
+  }
+  // build(srcs, {kind, day, stockAt}) → { bytes, name, rows, cols } — srcs = recOf 에 넣을 제품 목록(가격정책표 순서)
+  function build(srcs, o) {
+    const kind = o && o.kind === "full" ? "full" : "share", day = (o && o.day) || new Date().toISOString().slice(0, 10);
+    const recs = [];
+    (srcs || []).forEach((s) => { const base = recOf(s, kind), ks = keysOf(s); if (!ks.length) recs.push(base); else ks.forEach((k) => recs.push({ ...base, key: k })); });
+    const title = titleOf(kind, day, o && o.stockAt);
+    const files = [
+      { name: "[Content_Types].xml", data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>` },
+      { name: "_rels/.rels", data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>` },
+      { name: "xl/workbook.xml", data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><bookViews><workbookView/></bookViews><sheets><sheet name="상품 MASTER" sheetId="1" r:id="rId1"/></sheets><definedNames><definedName name="_xlnm._FilterDatabase" localSheetId="0" hidden="1">'상품 MASTER'!$A$4:$${colL(colsFor(kind).length - 1)}$${Math.max(4, recs.length + 4)}</definedName></definedNames></workbook>` },
+      { name: "xl/_rels/workbook.xml.rels", data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>` },
+      { name: "xl/styles.xml", data: STYLES },
+      { name: "xl/worksheets/sheet1.xml", data: sheetXml(recs, kind, title) },
+    ];
+    return { bytes: zip(files), name: `${FILE[kind]}_${day.replace(/-/g, "")}.xlsx`, rows: recs, cols: colsFor(kind), title };
+  }
+
+  // ── 본부장 파일 맞추기 (마스터 · 대시보드 상품 마스터 '도구') — 재고·품목코드(KEY) 또는 3PL 코드가 같은 제품만 짝지음 · 이름으로는 안 짝지음 ──
+  //  바꿀 수 있는 칸 = 상품명 · 규격·용량 · 유통기한 기준(개월) · 색상·옵션 · 공급처(본부장 기준) · 3PL 물류코드 (원가·제조사·실제 공급사·상품 바코드는 절대 안 바꿈)
+  //  파일 칸이 비면 그 칸은 안 바꿈(빈칸으로 덮지 않음) · 규격이 바뀌는데 색상·옵션이 비게 되는 줄 = 주황 경고(warn 'opt')
+  const MATCH_F = [["name", "상품명"], ["spec", "규격·용량"], ["shelf", "유통기한 기준(개월)"], ["opt", "색상·옵션"], ["hsup", "공급처(본부장 기준)"], ["lcode", "3PL 물류코드"]];
+  const HDR = { key: "재고·품목코드(KEY)", name: "상품명(원본/기준)", spec: "규격·용량", shelf: "유통기한기준(개월)", opt: "색상·옵션", hsup: "공급처", lcode: "바코드(내부물류용)" };
+  const hz = (s) => String(s == null ? "" : s).replace(/\s+/g, "");
+  // aoa = 시트 값 2차원 배열 → { rows:[{row, key, name, spec, shelf, opt, hsup, lcode}], err }
+  function parseFile(aoa) {
+    const A = Array.isArray(aoa) ? aoa : []; let h = -1;
+    for (let i = 0; i < Math.min(A.length, 12); i++) if ((A[i] || []).some((v) => hz(v) === HDR.key)) { h = i; break; }
+    if (h < 0) return { rows: [], err: "'재고·품목코드 (KEY)' 칸 이름이 있는 줄을 못 찾았어요 (본부장 '상품 MASTER' 양식 4행)" };
+    const idx = {}; (A[h] || []).forEach((v, i) => { const z = hz(v); Object.keys(HDR).forEach((f) => { if (z === HDR[f] && idx[f] == null) idx[f] = i; }); });
+    const rows = [];
+    for (let i = h + 1; i < A.length; i++) { const r = A[i] || [], g = (f) => (idx[f] == null ? "" : String(r[idx[f]] == null ? "" : r[idx[f]]).trim());
+      const o = { row: i + 1 }; Object.keys(HDR).forEach((f) => { o[f] = g(f); });
+      if (Object.keys(HDR).every((f) => !o[f])) continue;
+      rows.push(o); }
+    return { rows, cols: idx, err: "" };
+  }
+  const sameTxt = (a, b) => String(a == null ? "" : a).trim() === String(b == null ? "" : b).trim();
+  // prods = [{k, cat, name, spec, mkey, p3, shelf, opt, hsup, lcode}] (지금 값) → { list:[{row, fileKey, k, by, ch:{f:{from,to}}, warn:[], err}], miss:[{row, key, why}], count:{f:n} }
+  function planMatch(fileRows, prods) {
+    const byKey = new Map(), by3 = new Map(), keys = new Set();
+    (prods || []).forEach((p) => { codeList(p.mkey).forEach((c) => { const z = keyNorm(c); if (z && !byKey.has(z)) byKey.set(z, p); });   // 재고·품목코드 여러 개 모두로 짝
+
+      codeList(p.p3).forEach((c) => { const z = codeKey(c); if (z && !by3.has(z)) by3.set(z, p); });
+      keys.add(`${p.cat}|${p.name}|${p.spec}`); });
+    const list = [], miss = [], seen = new Map(), count = {}; MATCH_F.forEach(([f]) => { count[f] = 0; });
+    (fileRows || []).forEach((fr) => {
+      const key = String(fr.key || "").trim();
+      if (!key) { miss.push({ row: fr.row, key: "", name: fr.name, why: "KEY 없음" }); return; }
+      let p = byKey.get(keyNorm(key)), by = "KEY";
+      if (!p && /^\d{4,}$/.test(key.replace(/\s+/g, ""))) { p = by3.get(codeKey(key)); by = "3PL"; }
+      if (!p) { miss.push({ row: fr.row, key, name: fr.name, why: "맞는 제품 없음" }); return; }
+      if (seen.has(p.k)) {   // 같은 제품의 다른 코드 줄(예 통합예정 코드 3개) — 첫 줄 값으로 · 값이 다르면 경고
+        const e = seen.get(p.k); e.also.push({ row: fr.row, key });
+        if (MATCH_F.some(([f]) => String(fr[f] || "").trim() && String(e.file[f] || "").trim() && !sameTxt(fr[f], e.file[f])) && !e.warn.includes("dup")) e.warn.push("dup");
+        return; }
+      const ch = {}, warn = [];
+      MATCH_F.forEach(([f]) => {
+        const to = fr[f];
+        if (to == null || String(to).trim() === "") return;                // 파일 칸이 비면 안 바꿈
+        if (f === "shelf") { const n = Number(String(to).replace(/[^\d.]/g, "")); if (!isFinite(n) || n <= 0) { warn.push("shelf-bad"); return; } if (Number(p.shelf) === n) return; ch.shelf = { from: p.shelf == null ? "" : p.shelf, to: n }; return; }
+        if (f === "spec") { const cur = p.spec === "-" ? "" : p.spec; if (sameTxt(cur, to)) return; ch.spec = { from: cur || "", to: String(to).trim() }; return; }
+        if (sameTxt(p[f], to)) return;
+        ch[f] = { from: p[f] == null ? "" : String(p[f]), to: String(to).trim() };
+      });
+      const optAfter = ch.opt ? ch.opt.to : String(p.opt || "").trim();
+      if (ch.spec && !optAfter) warn.push("opt");                          // 규격이 바뀌는데 색상·옵션이 비게 됨 → 색이 사라질 수 있음
+      let err = "";
+      if (ch.name || ch.spec) { const nk = `${p.cat}|${ch.name ? ch.name.to : p.name}|${ch.spec ? ch.spec.to : p.spec}`; if (nk !== p.k && keys.has(nk)) err = "같은 상품명·규격 제품이 이미 있어요"; }
+      Object.keys(ch).forEach((f) => { count[f]++; });
+      const ent = { row: fr.row, fileKey: key, k: p.k, by, name: p.name, spec: p.spec, ch, warn, err, also: [], file: fr };
+      seen.set(p.k, ent); list.push(ent);
+    });
+    return { list, miss, count };
+  }
+
+  G.MXL = { COLS, SECRET, SHARE, colsFor, TITLE, txt, money, codeKey, codeList, cardIdx, cardMfg, costOf, stockMap, keysOf, recOf, titleOf, build, zip, crc32,
+    MATCH_F, HDR, parseFile, planMatch };
+})(typeof window !== "undefined" ? window : globalThis);
+</script>
 <script id="pcc-core">
 (function (G) {
   "use strict";
@@ -17334,6 +17588,221 @@ async function vdSaveAlias(m){   // 지우지 않음: 풀기 = to '' + 기록
   catch(e){ console.error('[vendor-alias] 저장 실패', e); uiToast('저장 실패: '+(e.code||e.message||e),'err'); }
 }
 
+/* ══════════ 상품 MASTER (2026-12-09 송희님 26 · 26 추가 "1가 2나") — 한 덩어리 ══════════
+   ① 제품 새 칸 4개 (본부장 '상품 MASTER' 기준 · 기존 칸과 뜻이 달라 따로)
+      · product-meta/prod-mx {map: 제품키 → {mkey 재고·품목코드(여러 개 · 첫째 = 대표 · 쉼표), opt 색상·옵션, lcode 3PL 물류코드(BZLG…), at, by, via}, hist: 제품키 → [{at, by, f, from, to, via}]}
+      · cost-names/_mxsup {map: 제품키 → 공급처(본부장 기준), hist: 제품키 → [...]} — 공급처는 대외비 자리(마스터 쓰기 · 경영 열람 읽기 · 부마스터·열람·팀원 못 읽음 · 지금 규칙)
+      · 고치기 = 마스터만(📐 창 '본부장 기준' 칸) · 부마스터 = 보기만(공급처 칸 없음) · 지우기 = 빈 값 + 이력(문서 지우기 없음)
+      · 상품명·규격을 바꾸면 새 제품키로 따라감(renameProduct → mxRename)
+   ② 상품 MASTER 엑셀 2종 (받기만 · Firebase 에 안 씀 · 활동 기록도 안 남김) — 엑셀 만드는 규칙 = pcc-mxl 블록(window.MXL · 분해원가와 같은 코드)
+      · 공유용 = 모든 관리자 계정 · 전체용(대외비) = 마스터·경영 열람만 (함수 안에서 다시 확인)
+      · 분해원가 화면(같은 틀 안)의 [엑셀 받기] 메뉴도 이 함수(window.mxlDownload)를 부름
+   ③ [본부장 파일 맞추기] (마스터 · 상품 마스터 '도구') — 재고·품목코드 또는 3PL 코드로만 짝 · 미리 보기 → 고른 줄만 반영 · 칸마다 전 값 이력 */
+let PMX={map:{}, hist:{}}, PMX_OK=false, PMXSUP={map:{}, hist:{}}, PMXSUP_OK=false, _mxBusy=null;
+const MX_F=[['mkey','재고·품목코드 (KEY)','본부장 파일 KEY · 여러 개면 쉼표(첫째 = 대표) · 비면 3PL 코드를 KEY로'],['opt','색상·옵션','예: 백색'],['lcode','3PL 물류코드','예: BZLG03032 · 상품 바코드(880…)와 따로'],['hsup','공급처(본부장 기준)','실제 공급사 칸과 따로 · 대외비']];
+const mxIsMgmt=()=>{ const e=_emailLc(); return !TEAM_MODE && VIEW_AS==='' && !!e && !!(curUser&&curUser.emailVerified) && (ACCESS&&Array.isArray(ACCESS.mgmtEmails)?ACCESS.mgmtEmails:[]).some(x=>String(x).toLowerCase()===e); };
+const mxCanEdit=()=>!TEAM_MODE && secAllowed;                       // 새 칸 고치기 · 본부장 파일 맞추기 = 마스터만
+const mxlCanFull=()=>!TEAM_MODE && (secAllowed || mxIsMgmt());      // 전체용(대외비) = 마스터·경영 열람
+const mxSeeSup=()=>!TEAM_MODE && (secAllowed || mxIsMgmt());        // 공급처(본부장 기준) 보기
+async function mxLoad(force){
+  if(TEAM_MODE) return; if(_mxBusy) return _mxBusy; if(PMX_OK&&(PMXSUP_OK||!mxSeeSup())&&!force) return;
+  _mxBusy=(async()=>{
+    try{ const d=await db.collection('product-meta').doc('prod-mx').get(), x=d.exists?d.data():{}; PMX={map:(x.map&&typeof x.map==='object')?{...x.map}:{}, hist:(x.hist&&typeof x.hist==='object')?{...x.hist}:{}}; PMX_OK=true; console.log(`[prod-mx] 본부장 기준 칸 ${Object.keys(PMX.map).length}개`); }
+    catch(e){ PMX_OK=false; console.warn('[prod-mx] 못 읽음 — 재고·품목코드·색상·3PL 물류코드는 빈칸으로', e.code||e); }
+    if(mxSeeSup()){ try{ const d=await db.collection('cost-names').doc('_mxsup').get(), x=d.exists?d.data():{}; PMXSUP={map:(x.map&&typeof x.map==='object')?{...x.map}:{}, hist:(x.hist&&typeof x.hist==='object')?{...x.hist}:{}}; PMXSUP_OK=true; console.log(`[cost-names/_mxsup] 공급처(본부장 기준) ${Object.keys(PMXSUP.map).length}개`); }
+      catch(e){ PMXSUP_OK=false; console.warn('[cost-names/_mxsup] 못 읽음 — 공급처(본부장 기준)는 빈칸으로', e.code||e); } }
+  })();
+  try{ await _mxBusy; } finally{ _mxBusy=null; }
+}
+const mxOf=k=>{ const m=PMX.map[k]||{}; return {mkey:String(m.mkey||''), opt:String(m.opt||''), lcode:String(m.lcode||''), hsup:String(PMXSUP.map[k]||'')}; };
+const mxNormKey=s=>MXL.codeList(s).join(', ');
+/* 여러 제품 한 번에 저장 — 칸마다 바뀐 것만 · 전 값은 hist (누가·언제) · 트랜잭션(다른 사람이 같이 고쳐도 안 덮음) · patch = {제품키: {mkey?, opt?, lcode?, hsup?}} */
+async function mxPut(patch, via){
+  if(!mxCanEdit()) throw new Error('마스터 계정만 고칠 수 있어요');
+  const at=new Date().toISOString(), by=(curUser&&curUser.email)||'', out={n:0, sup:0};
+  const pm={}, ps={}; Object.entries(patch||{}).forEach(([k,v])=>{ ['mkey','opt','lcode'].forEach(f=>{ if(f in v){ (pm[k]=pm[k]||{})[f]=f==='mkey'?mxNormKey(v[f]):String(v[f]??'').trim().slice(0,200); } }); if('hsup' in v) ps[k]=String(v.hsup??'').trim().slice(0,200); });
+  if(Object.keys(pm).length){ const ref=db.collection('product-meta').doc('prod-mx'); let res=null;
+    await db.runTransaction(async tx=>{ res=null; const d=await tx.get(ref), x=d.exists?d.data():{}, M=(x.map&&typeof x.map==='object')?x.map:{}, H=(x.hist&&typeof x.hist==='object')?x.hist:{}, map={}, hist={};
+      Object.entries(pm).forEach(([k,v])=>{ const cur=M[k]||{}, h=Array.isArray(H[k])?H[k]:[], add=[];
+        Object.entries(v).forEach(([f,to])=>{ const from=String(cur[f]??''); if(from!==to) add.push({at, by, f, from, to, via:via||''}); });
+        if(!add.length) return; const nx={mkey:String(cur.mkey??''), opt:String(cur.opt??''), lcode:String(cur.lcode??''), ...v, at, by, via:via||''};
+        map[k]=nx; hist[k]=[...add.reverse(), ...h].slice(0,60); });
+      if(!Object.keys(map).length) return; tx.set(ref, {map, hist, updatedAt:at, updatedBy:by}, {merge:true}); res={map, hist}; });
+    if(res){ Object.assign(PMX.map, res.map); Object.assign(PMX.hist, res.hist); PMX_OK=true; out.n=Object.keys(res.map).length; } }
+  if(Object.keys(ps).length){ const ref=db.collection('cost-names').doc('_mxsup'); let res=null;
+    await db.runTransaction(async tx=>{ res=null; const d=await tx.get(ref), x=d.exists?d.data():{}, M=(x.map&&typeof x.map==='object')?x.map:{}, H=(x.hist&&typeof x.hist==='object')?x.hist:{}, map={}, hist={};
+      Object.entries(ps).forEach(([k,to])=>{ const from=String(M[k]??''); if(from===to) return; map[k]=to; hist[k]=[{at, by, f:'hsup', from, to, via:via||''}, ...(Array.isArray(H[k])?H[k]:[])].slice(0,60); });
+      if(!Object.keys(map).length) return; tx.set(ref, {map, hist, updatedAt:at, updatedBy:by}, {merge:true}); res={map, hist}; });
+    if(res){ Object.assign(PMXSUP.map, res.map); Object.assign(PMXSUP.hist, res.hist); PMXSUP_OK=true; out.sup=Object.keys(res.map).length; } }
+  if(out.n||out.sup) logAct('상품 마스터', '본부장 기준 칸', `${Math.max(out.n,out.sup)}개 제품 · ${via||'화면'}`);   // 업체 이름은 기록에 안 남김
+  return out;
+}
+/* 상품명·규격이 바뀌면 새 제품키로 옮김 (renameProduct 끝에서 부름 · 옛 열쇠 칸 = 지움 표시 없이 값만 옮김 · 이력도 같이) */
+async function mxRename(oldKey, newKey){
+  if(TEAM_MODE||oldKey===newKey) return; await mxLoad();
+  const FV=firebase.firestore.FieldValue, at=new Date().toISOString(), by=(curUser&&curUser.email)||'';
+  const mv=(S,doc)=>{ const has=(oldKey in S.map)||(oldKey in S.hist); if(!has) return null; const o={map:{[oldKey]:FV.delete()}, hist:{[oldKey]:FV.delete()}, updatedAt:at, updatedBy:by};
+    if(oldKey in S.map){ o.map[newKey]=S.map[oldKey]; S.map[newKey]=S.map[oldKey]; delete S.map[oldKey]; } if(oldKey in S.hist){ o.hist[newKey]=S.hist[oldKey]; S.hist[newKey]=S.hist[oldKey]; delete S.hist[oldKey]; }
+    return db.collection(doc[0]).doc(doc[1]).set(o,{merge:true}).catch(e=>console.warn(`[${doc.join('/')}] 이름 변경 따라 옮기기 실패`, e.code||e)); };
+  await Promise.all([mv(PMX,['product-meta','prod-mx']), ...(secAllowed&&PMXSUP_OK?[mv(PMXSUP,['cost-names','_mxsup'])]:[])].filter(Boolean));
+}
+/* 📐 창 안 '본부장 기준' 칸 — 마스터 = 고침 · 부마스터 = 보기만(공급처 칸 없음) */
+function mxFields(k){
+  const v=mxOf(k), ed=mxCanEdit(), seeS=mxSeeSup(), fs=MX_F.filter(f=>f[0]!=='hsup'||seeS);
+  const h=[...(PMX.hist[k]||[]), ...(seeS?(PMXSUP.hist[k]||[]):[])].sort((a,b)=>String(b.at).localeCompare(String(a.at))).slice(0,8), lb=f=>(MX_F.find(x=>x[0]===f)||[])[1]||f;
+  return `<div class="pm-shf mx-f"><div class="pm-shf-h"><b>본부장 기준 칸</b> <span class="dim">상품 MASTER 엑셀 · 본부장 파일 맞추기에 씀${ed?'':' · 마스터만 고침'}</span></div>
+    <div class="pm-grid pm-grid2">${fs.map(([f,l,ph])=>ed?`<label class="bcdlg-l">${l}<input id="mxF_${f}" value="${esc(v[f])}" autocomplete="off" placeholder="${esc(ph)}"></label>`:`<div class="bcdlg-l">${l}<div class="mx-ro">${esc(v[f])||'<span class="dim">비어 있음</span>'}</div></div>`).join('')}</div>
+    ${h.length?`<div class="bcdlg-gone"><b>본부장 기준 칸 바뀌기 전</b>${h.map(x=>`<div class="dim">${fmtTs(x.at)} ${esc(String(x.by||'').split('@')[0])} · ${esc(lb(x.f))} ${esc(x.from||'(빈칸)')} → ${esc(x.to||'(빈칸)')}${x.via?` · ${esc(x.via)}`:''}</div>`).join('')}</div>`:''}</div>`;
+}
+async function mxSaveFrom(root, k){
+  if(!mxCanEdit()) return 0; const g=f=>{ const i=root.querySelector('#mxF_'+f); return i?String(i.value||'').trim():null; }, v={};
+  MX_F.forEach(([f])=>{ const x=g(f); if(x!=null) v[f]=x; });
+  const r=await mxPut({[k]:v}, '📐 창'); return (r.n||0)+(r.sup||0);
+}
+
+/* ── ② 상품 MASTER 엑셀 — 제품마다 MXL.recOf 에 넣을 값 모으기 (공유용은 원가·제조사·공급처를 아예 안 모음) ── */
+async function mxlSecret(){   // 전체용만: 분해원가 카드 + 실제 이름 (마스터 = 상품 마스터가 읽은 것 · 경영 열람 = 직접 읽기)
+  if(costAllowed){ await pmLoadCards(); return {cards:PMS.cards||[], names:PMS.names||{}, sups:(PMS.notion&&PMS.notion.suppliers)||{}}; }
+  const o={cards:[], names:{}, sups:{}};
+  try{ const s=await db.collection('cost-cards').get(); o.cards=s.docs.map(d=>({id:d.id, ...d.data()})); console.log(`[cost-cards] 상품 MASTER 전체용 ${o.cards.length}장`); }catch(e){ console.warn('[cost-cards] 못 읽음', e.code||e); }
+  try{ const s=await db.collection('cost-names').get(); s.docs.forEach(d=>{ if(!/^_(ev|po|ck|org)-/.test(d.id)) o.names[d.id]=d.data(); }); o.sups=(o.names._notion&&o.names._notion.suppliers)||{}; }catch(e){ console.warn('[cost-names] 못 읽음', e.code||e); }
+  return o;
+}
+async function mxlSrcs(kind){
+  const full=kind==='full', miss=[];
+  await mxLoad(); if(!PMX_OK) miss.push('재고·품목코드·색상·3PL 물류코드');
+  let lots=[], stockAt=[];
+  try{ await exLoadLots(); lots=(EX.lots||[]).map(l=>({code:l.code, qty:l.qty})); stockAt=Object.entries(EX.meta||{}).filter(([b,m])=>m&&m.at).map(([b,m])=>({brand:b, at:m.at})); }
+  catch(e){ console.warn('[상품 MASTER] 공용 재고 못 읽음 — 현재 재고는 빈칸', e.code||e); miss.push('현재 재고'); }
+  const live=P.filter(p=>!isDeletedProd(p)), p3={}; live.forEach(p=>{ const k=pKey(p); if(P3PL[k]) p3[k]=P3PL[k]; });
+  const stock=MXL.stockMap(lots, p3);
+  let sec=null, cards=null;
+  if(full){ sec=await mxlSecret(); cards=sec.cards; } else if(costAllowed&&!TEAM_MODE){ await pmLoadCards(); cards=PMS.cards||[]; }   // 공유용 = 카드는 유통기한(개월) 칸에만
+  const idx=MXL.cardIdx(cards||[]), ref=full?(((sec.names||{})._ref||{}).map||{}):null;
+  const srcs=live.map(p=>{ const k=pKey(p), pc=pcat(p), set=isPackage(p), card=set?null:(idx[k]||null), mx=mxOf(k);
+    const s={mkey:mx.mkey, p3:P3PL[k]||'', brand:pbrand(p), name:p.name, l1:pc.l1, l2:pc.l2, l3:pc.l3, mat:PMAT[k]||'', opt:mx.opt, spec:p.spec, shelfD:(PSHELF[k]||{}).disp, cardShelfD:card?card.shelfD:null, lcode:mx.lcode, stock:stock[k]};
+    if(full){ s.card=card; s.pt=effCost(p); s.mfg=set?'':(mfgOf(p)||((ref[k]||{}).mfg)||''); s.nm=card?((sec.names||{})[card.id]||{}):{}; s.sups=sec.sups; s.hsup=mx.hsup; }
+    return s; });
+  return {srcs, stockAt, miss};
+}
+/* 받기 — kind 'full' | 'share' · 권한을 여기서 다시 확인(전체용은 마스터·경영 열람만 · 다른 계정이면 만들지 않음) · Firebase 에 쓰지 않음 */
+async function mxlDownload(kind){
+  kind=kind==='full'?'full':'share';
+  if(TEAM_MODE||!dataAllowed) { uiToast('관리자 계정으로 로그인해야 받을 수 있어요','warn'); return {err:'no-access'}; }
+  if(kind==='full'&&!mxlCanFull()){ uiToast('상품 MASTER 전체용(대외비)은 마스터·경영 열람 계정만 받을 수 있어요','warn'); console.warn('[상품 MASTER] 전체용 거부 — 권한 없음'); return {err:'no-full'}; }
+  try{ const {srcs, stockAt, miss}=await mxlSrcs(kind), day=pmToday();
+    const out=MXL.build(srcs, {kind, day, stockAt});
+    pmDl(new Blob([out.bytes],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}), out.name);
+    console.log(`[상품 MASTER] ${kind==='full'?'전체용':'공유용'} ${out.rows.length}줄 · 칸 ${out.cols.length}개 · 제품 ${srcs.length}개`);
+    gridToast(`상품 MASTER ${kind==='full'?'전체용(대외비)':'공유용'} · ${out.rows.length}줄${miss.length?` · 못 읽어 빈칸: ${miss.join(', ')}`:''}`);
+    return {ok:true, name:out.name, rows:out.rows.length, cols:out.cols.length, miss}; }
+  catch(e){ console.error('[상품 MASTER] 엑셀 못 만듦', e); uiToast('상품 MASTER 엑셀을 못 만들었어요: '+(e.message||e),'err'); return {err:String(e.message||e)}; }
+}
+window.mxlDownload=mxlDownload;   // 분해원가 화면(같은 틀 안 iframe)의 [엑셀 받기] 메뉴가 부름
+function mxlSyncBtns(){
+  const f=$('#mxlFull'), t=$('#mxTools'); if(f) f.hidden=!mxlCanFull(); if(t) t.hidden=!mxCanEdit();
+}
+
+/* ── ③ 본부장 파일 맞추기 (마스터) ── */
+const MXM={plan:null, file:'', on:{}, fon:{}, busy:false, done:null};
+function mxmOpen(){
+  if(!mxCanEdit()) return uiToast('마스터 계정만 쓸 수 있어요','warn');
+  MXM.plan=null; MXM.file=''; MXM.on={}; MXM.fon={}; MXM.done=null; MX_MATCH_F_INIT();
+  let el=$('#mxmDlg'); if(el) el.remove();
+  el=document.createElement('div'); el.id='mxmDlg'; el.className='bcdlg-bg'; el.setAttribute('role','dialog'); el.setAttribute('aria-label','본부장 파일 맞추기');
+  el.innerHTML=`<div class="bcdlg pm-dlg mxm"><div class="bcdlg-h"><b>본부장 파일 맞추기</b><span>상품 MASTER</span><button type="button" class="bcdlg-x" aria-label="닫기">✕</button></div><div class="bcdlg-b" id="mxmBody"></div></div>`;
+  document.body.appendChild(el);
+  const onKey=e=>{ if(e.key==='Escape') close(); }, close=()=>{ el.remove(); document.removeEventListener('keydown',onKey); };
+  document.addEventListener('keydown',onKey);
+  el.addEventListener('click',e=>{ if(e.target===el||e.target.closest('.bcdlg-x')) return close();
+    const t=e.target;
+    if(t.closest('#mxmApply')) return mxmApply();
+    if(t.closest('[data-mxmall]')){ const v=t.closest('[data-mxmall]').dataset.mxmall==='1'; (MXM.plan.list||[]).forEach(x=>{ if(!x.err&&mxmHas(x)) MXM.on[x.k]=v; }); return mxmDraw(); } });
+  el.addEventListener('change',e=>{ const t=e.target;
+    if(t.id==='mxmFile'){ const fl=t.files&&t.files[0]; t.value=''; if(fl) mxmRead(fl); return; }
+    if(t.dataset.mxmk!=null){ MXM.on[t.dataset.mxmk]=t.checked; return mxmDraw(); }
+    if(t.dataset.mxmf!=null){ MXM.fon[t.dataset.mxmf]=t.checked; return mxmDraw(); } });
+  mxmDraw();
+}
+function MX_MATCH_F_INIT(){ MXL.MATCH_F.forEach(([f])=>{ MXM.fon[f]=true; }); }
+const mxmHas=x=>Object.keys(x.ch).some(f=>MXM.fon[f]);
+async function mxmRead(fl){
+  const body=$('#mxmBody'); if(body) body.insertAdjacentHTML('afterbegin','<div class="pm-load">파일 읽는 중…</div>');
+  try{ await ensureXLSX(); await mxLoad(true);
+    const wb=XLSX.read(await fl.arrayBuffer(), {type:'array'}), names=wb.SheetNames||[];
+    const order=[...names.filter(n=>n.replace(/\s+/g,'')==='상품MASTER'), ...names.filter(n=>n.replace(/\s+/g,'')!=='상품MASTER')];
+    let pr=null, used='';
+    for(const n of order){ const aoa=XLSX.utils.sheet_to_json(wb.Sheets[n], {header:1, raw:false, defval:''}), r=MXL.parseFile(aoa); if(!r.err){ pr=r; used=n; break; } if(!pr) pr=r; }
+    if(!pr||pr.err){ MXM.plan={err:(pr&&pr.err)||'시트를 못 읽었어요'}; MXM.file=fl.name; return mxmDraw(); }
+    const prods=P.filter(p=>!isDeletedProd(p)).map(p=>{ const k=pKey(p), mx=mxOf(k); return {k, cat:p.cat, name:p.name, spec:p.spec, mkey:mx.mkey, p3:P3PL[k]||'', shelf:pmN((PSHELF[k]||{}).disp), opt:mx.opt, hsup:mx.hsup, lcode:mx.lcode}; });
+    MXM.plan=MXL.planMatch(pr.rows, prods); MXM.plan.sheet=used; MXM.plan.nRows=pr.rows.length; MXM.file=fl.name; MXM.on={};
+    MXM.plan.list.forEach(x=>{ MXM.on[x.k]=!x.err&&Object.keys(x.ch).length>0; });
+    console.log(`[본부장 파일] '${used}' ${pr.rows.length}줄 · 짝 ${MXM.plan.list.length} · 못 짝 ${MXM.plan.miss.length}`);
+  }catch(e){ console.error('[본부장 파일] 읽기 실패', e); MXM.plan={err:'파일을 못 읽었어요: '+(e.message||e)}; MXM.file=fl.name; }
+  mxmDraw();
+}
+function mxmDraw(){
+  const body=$('#mxmBody'); if(!body) return; const pl=MXM.plan, F=MXL.MATCH_F;
+  const top=`<div class="mx-up"><label class="tbtn primary" for="mxmFile">📄 본부장 파일 고르기</label><input type="file" id="mxmFile" accept=".xlsx,.xls" hidden>
+    <span class="dim">${MXM.file?esc(MXM.file)+(pl&&pl.sheet?` › '${esc(pl.sheet)}'`:''):'시트 \'상품 MASTER\' · 4행 칸 이름 · 5행부터'}</span></div>
+    <div class="bcdlg-note" style="margin:6px 0 0">짝 = <b>재고·품목코드(KEY)</b> 또는 <b>3PL 코드</b>가 같은 제품만(이름으로는 안 짝지음) · 파일 칸이 비면 안 바꿈 · 원가·제조사·실제 공급사·상품 바코드는 안 바꿈 · 상품명·규격을 바꾸면 바코드·원가·분해원가 카드 연결 등은 새 이름으로 따라가요</div>`;
+  if(!pl){ body.innerHTML=top; return; }
+  if(pl.err){ body.innerHTML=top+`<div class="mx-err">✕ ${esc(pl.err)}</div>`; return; }
+  if(MXM.done){ const d=MXM.done; body.innerHTML=top+`<div class="mx-done"><b>반영했어요</b> · 제품 ${d.ok}개${d.fail.length?` · <span class="bad">못 한 것 ${d.fail.length}개</span>`:''}<ul>${d.fail.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`; return; }
+  const L=pl.list, act=L.filter(x=>!x.err&&mxmHas(x)), sel=act.filter(x=>MXM.on[x.k]);
+  const chips=F.map(([f,lb])=>`<label class="mx-chip${MXM.fon[f]?' on':''}"><input type="checkbox" data-mxmf="${f}"${MXM.fon[f]?' checked':''}> ${esc(lb)} <b>${pl.count[f]||0}</b></label>`).join('');
+  const cell=(x,f)=>{ const c=x.ch[f]; if(!c) return '<td class="dim">—</td>'; const off=!MXM.fon[f];
+    return `<td class="${off?'mx-off':''}"><span class="mx-from">${esc(c.from===''?'(빈칸)':c.from)}</span> → <b>${esc(c.to)}</b></td>`; };
+  const rows=L.map(x=>{ const w=x.warn.includes('opt')&&MXM.fon.spec&&x.ch.spec, d=x.warn.includes('dup'), dis=!!x.err||!mxmHas(x);
+    return `<tr class="${w?'mx-warn':''}${x.err?' mx-bad':''}"><td><input type="checkbox" data-mxmk="${esc(x.k)}"${MXM.on[x.k]&&!dis?' checked':''}${dis?' disabled':''} aria-label="이 줄 반영"></td>
+      <td class="mono">${esc(x.fileKey)}<div class="dim">${x.by==='3PL'?'3PL 코드':'KEY'} · ${x.row}행${x.also.length?` · 같은 제품 코드 ${x.also.length+1}개`:''}</div></td>
+      <td>${esc(x.name)}${x.spec&&x.spec!=='-'?` <span class="dim">${esc(x.spec)}</span>`:''}${x.err?`<div class="bad">${esc(x.err)}</div>`:''}${w?'<div class="mx-wt">⚠ 규격이 바뀌는데 색상·옵션이 비어요 — 색이 사라질 수 있어요</div>':''}${d?'<div class="mx-wt">⚠ 같은 제품의 다른 코드 줄 값이 달라요 — 첫 줄 값으로</div>':''}</td>
+      ${F.map(([f])=>cell(x,f)).join('')}</tr>`; }).join('');
+  const miss=pl.miss.length?`<details class="mx-miss"><summary>짝 못 지은 줄 ${pl.miss.length}개</summary><ul>${pl.miss.slice(0,300).map(m=>`<li>${m.row}행 · ${esc(m.key||'KEY 없음')} · ${esc(m.name||'')} — ${esc(m.why)}</li>`).join('')}</ul></details>`:'';
+  body.innerHTML=top+`<div class="mx-sum"><span>파일 ${pl.nRows}줄 · 짝 <b>${L.length}</b> · 바뀔 제품 <b>${act.length}</b></span>${chips}</div>
+    <div class="mx-tw"><table class="mx-t"><thead><tr><th><button type="button" class="tbtn" data-mxmall="${sel.length===act.length?'0':'1'}" title="모두 고르기/풀기">${sel.length===act.length&&act.length?'☑':'☐'}</button></th><th>KEY</th><th>제품 (지금)</th>${F.map(([,lb])=>`<th>${esc(lb)}<div class="dim">지금 → 파일</div></th>`).join('')}</tr></thead><tbody>${rows||`<tr><td colspan="${F.length+3}" class="dim">짝지은 제품이 없어요</td></tr>`}</tbody></table></div>
+    ${miss}
+    <div class="bcdlg-btns"><span class="dim" style="flex:1">고른 제품 ${sel.length}개 · 칸마다 전 값은 기록에 남아요(지우지 않음)</span><button type="button" class="tbtn primary" id="mxmApply"${sel.length&&!MXM.busy?'':' disabled'}>선택한 것 반영 (${sel.length})</button></div>`;
+}
+async function mxmApply(){
+  if(!mxCanEdit()||MXM.busy) return; const pl=MXM.plan; if(!pl||!pl.list) return;
+  const sel=pl.list.filter(x=>!x.err&&MXM.on[x.k]&&mxmHas(x)); if(!sel.length) return;
+  const nRen=sel.filter(x=>(MXM.fon.name&&x.ch.name)||(MXM.fon.spec&&x.ch.spec)).length;
+  if(!confirm(`본부장 파일 값으로 제품 ${sel.length}개를 바꿀까요?${nRen?`\n\n· 상품명·규격이 바뀌는 제품 ${nRen}개 — 바코드·원가·분해원가 카드 연결 등은 새 이름으로 따라가요`:''}\n· 칸마다 전 값은 기록에 남아요`)) return;
+  MXM.busy=true; mxmDraw(); const fail=[], patch={}; let ok=0;
+  for(const x of sel){ try{
+      let p=P.find(q=>pKey(q)===x.k&&!isDeletedProd(q)); if(!p){ fail.push(`${x.name} — 제품을 못 찾음(이미 바뀜?)`); continue; }
+      const nm=MXM.fon.name&&x.ch.name?x.ch.name.to:p.name, sp=MXM.fon.spec&&x.ch.spec?x.ch.spec.to:p.spec;
+      if(nm!==p.name||sp!==p.spec){ const r=await renameProduct(p, nm, sp); if(r&&r.err){ fail.push(`${x.name} — ${r.err}`); continue; } }
+      const k=pKey(p);
+      if(MXM.fon.shelf&&x.ch.shelf) await pmShelfPut(k,(cur,o)=>pmShelfApply(cur,{disp:x.ch.shelf.to},o),'본부장 파일');
+      const v={}; ['opt','hsup','lcode'].forEach(f=>{ if(MXM.fon[f]&&x.ch[f]) v[f]=x.ch[f].to; }); if(Object.keys(v).length) patch[k]=v;
+      ok++;
+    }catch(e){ console.error('[본부장 파일] 반영 실패', x, e); fail.push(`${x.name} — ${e.code||e.message||e}`); } }
+  try{ if(Object.keys(patch).length) await mxPut(patch, '본부장 파일'); }catch(e){ console.error('[본부장 파일] 색상·공급처·물류코드 저장 실패', e); fail.push('색상·공급처·3PL 물류코드 저장 실패: '+(e.code||e.message||e)); }
+  MXM.busy=false; MXM.done={ok, fail}; mxmDraw(); renderMaster();
+}
+/* 단추 · 메뉴 */
+document.addEventListener('click',e=>{
+  const t=e.target; if(!t||!t.closest) return;
+  if(t.closest('#mxlShare')){ mxlDownload('share'); return; }
+  if(t.closest('#mxlFull')){ mxlDownload('full'); return; }
+  const tb=t.closest('#mxToolsBtn'); if(tb){ const m=$('#mxToolsMenu'); if(m){ m.hidden=!m.hidden; tb.setAttribute('aria-expanded', String(!m.hidden)); } return; }
+  if(t.closest('#mxMatchOpen')){ const m=$('#mxToolsMenu'); if(m) m.hidden=true; mxmOpen(); return; }
+  if(!t.closest('#mxTools')){ const m=$('#mxToolsMenu'); if(m&&!m.hidden) m.hidden=true; }
+});
+(()=>{ const st=document.createElement('style'); st.textContent=`
+#sh-master .mx-tools{position:relative;display:inline-block}#sh-master .mx-menu{position:absolute;right:0;top:calc(100% + 4px);z-index:40;background:#fff;border:1px solid var(--line,#E5E7EB);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.14);padding:6px;min-width:200px;display:flex;flex-direction:column;gap:4px}
+#sh-master .mx-menu[hidden]{display:none}#sh-master .mx-menu .tbtn{justify-content:flex-start;width:100%}
+.mx-f .mx-ro{padding:7px 9px;border:1px solid #E5E7EB;border-radius:8px;background:#F9FAFB;min-height:18px;font-size:13px;word-break:break-all}
+.bcdlg.mxm{width:min(1180px,100%)}.mxm .mx-up{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.mxm .mx-sum{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:10px 0 8px;font-size:13px}.mxm .mx-chip{display:inline-flex;gap:4px;align-items:center;border:1px solid #CFE3D6;border-radius:999px;padding:3px 9px;background:#fff;font-size:12.5px;cursor:pointer}.mxm .mx-chip.on{background:#ECF7EF;border-color:#107C41}
+.mxm .mx-tw{overflow-x:auto;border:1px solid #E5E7EB;border-radius:8px;max-height:58vh}.mxm table.mx-t{border-collapse:collapse;font-size:12.5px;min-width:980px;width:100%}
+.mxm .mx-t th{position:sticky;top:0;background:#F3FAF5;text-align:left;padding:6px 7px;border-bottom:1px solid #D5E5DA;font-weight:700;z-index:1}.mxm .mx-t td{padding:6px 7px;border-bottom:1px solid #F0F0F0;vertical-align:top}
+.mxm .mx-t td.mono{font-family:var(--mono,monospace);white-space:nowrap}.mxm .mx-from{color:#6B7280;text-decoration:line-through}.mxm .mx-off{opacity:.4}
+.mxm tr.mx-warn td{background:#FFF7ED}.mxm .mx-wt{color:#B45309;font-size:12px;margin-top:2px}.mxm tr.mx-bad td{background:#F9FAFB;color:#6B7280}.mxm .bad{color:#B91C1C}.mxm .mx-err{color:#B91C1C;margin-top:10px}
+.mxm .mx-miss{margin-top:8px;font-size:12.5px}.mxm .mx-miss ul{max-height:160px;overflow:auto;margin:6px 0 0;padding-left:18px}.mxm .mx-done{margin-top:10px}
+@media(max-width:700px){.mxm .mx-t{font-size:12px}#sh-master .mx-menu{right:auto;left:0}}`; document.head.appendChild(st); })();
 /* ══ 상품 마스터 엑셀 (6장) — 초록 머리줄 · 틀 고정 · 필터 · '확인 필요' 노란 칸 ══ */
 function xlsxBook(sheets){
   const enc=new TextEncoder(), E=s=>enc.encode(s);

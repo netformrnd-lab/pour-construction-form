@@ -48,16 +48,29 @@ console.log("■ 제조사 CS 한 줄 (채팅형)");
 ok("요약 칸이 있으면 그 글", () => assert.equal(C.csSum({ summary: "2차 · 뚜껑 불량 30개", text: "긴 글…" }), "2차 · 뚜껑 불량 30개"));
 ok("'[발주 N차]' 글 = 'N차 · 1,000개 · USD 1.95' · 구분 표시 '발주' (저장 값 그대로)", () => {
   const x = { kind: "기타", text: "[발주 2차] 주문번호 GA-0001 · 결제일 2025-09-01 · 수량 1000개 · 단가 USD 1.95 · 배송비 USD 120" };
-  assert.equal(C.csSum(x), "2차 · 1,000개 · USD 1.95"); assert.equal(C.csKindOf(x), "발주"); assert.equal(x.kind, "기타");
-  assert.equal(C.csSum({ text: "[발주 3차] 2,000 ea 1,850원" }), "3차 · 2,000개 · 1,850원"); assert.equal(C.csSum({ text: "[발주 1차]" }), "1차"); });
+  assert.equal(C.csSum(x), "1,000개 · USD 1.95"); assert.equal(C.csKindOf(x), "발주"); assert.equal(x.kind, "기타");   // 6가: 알리바바 'N차'는 요약에 안 씀
+  assert.equal(C.csSum({ text: "[발주 3차] 2,000 ea 1,850원" }), "2,000개 · 1,850원"); assert.equal(C.csSum({ text: "[발주 1차]" }), "발주");
+  assert.equal(C.csSum({ text: "[발주 15차] 견본 다시 보냄" }), "견본 다시 보냄"); });
 ok("그 밖 = 앞 30자 · 구분 그대로", () => { const t = "용기 뚜껑이 잘 안 닫힌다는 고객 문의가 세 건 들어와서 확인 요청드립니다";
   assert.equal(C.csSum({ text: t }), t.slice(0, 30) + "…"); assert.equal(C.csSum({ text: "짧은 글" }), "짧은 글"); assert.equal(C.csKindOf({ kind: "불량", text: "x" }), "불량"); assert.equal(C.csKindOf({ text: "x" }), "기타"); });
 
 console.log("■ CS ↔ 발주 차수 (보여 주기만)");
-ok("남길 때 고른 차수(po) → 그 차수 · 없으면 '[발주 N차]' 이름이 같은 차수", () => {
-  const p2 = { id: "p2", name: "2차" }, p3 = { id: "p3", name: "3 차" };
-  assert.equal(C.csOfPo({ po: "p2", text: "x" }, p2), true); assert.equal(C.csOfPo({ po: "p2", text: "[발주 3차]" }, p3), false);
-  assert.equal(C.csOfPo({ text: "[발주 3차] 1,000개" }, p3), true); assert.equal(C.csOfPo({ text: "3차 이야기" }, p3), false); assert.equal(C.csPoName({ text: " [발주 12 차] x" }), "12차"); });
+ok("남길 때 고른 차수(po) → 그 차수 · 없으면 날짜로 카드 차수 (6가 · '[발주 N차]' 이름으로 짝짓지 않음)", () => {
+  const p1 = { id: "p1", name: "1차", date: "2025-03-02" }, p2 = { id: "p2", name: "2차", date: "2025-07-22" }, p3 = { id: "p3", name: "3 차", date: "2025-10-01" };
+  const pz = { id: "pz", name: "4차", date: "2025-09-01", hidden: true }, pn = { id: "pn", name: "새", date: "2025-09-15", isNew: true }, L = [p3, p1, pz, p2, pn];
+  assert.equal(C.csOfPo({ po: "p2", text: "x" }, p2, L), true); assert.equal(C.csOfPo({ po: "p2", text: "[발주 3차]" }, p3, L), false);
+  // 알리바바 '15차' · 날짜 2025-09-20 → 발주일이 그날이거나 그 전인 가장 가까운 차수 = 2차 (숨긴 4차·새 차수 칸은 안 셈)
+  const a = { date: "2025-09-20", text: "[발주 15차] 1,000개" };
+  assert.equal(C.csPoOf(a, L).name, "2차"); assert.equal(C.csOfPo(a, p2, L), true); assert.equal(C.csOfPo(a, p3, L), false);
+  // 같은 날 = 그 차수 · 말풍선 날짜가 비면 글 안 날짜(결제일)
+  assert.equal(C.csPoOf({ date: "2025-10-01", text: "[발주 4차] x" }, L).name, "3 차");
+  assert.equal(C.csPoOf({ text: "[발주 4차] 결제일 2025.7.30 · 수량 500개" }, L).name, "2차");
+  // 못 찾으면 없음 = 꼬리표 없음 (첫 차수보다 이른 날 · 날짜 없음 · 차수 목록 없음)
+  assert.equal(C.csPoOf({ date: "2025-01-05", text: "[발주 1차] x" }, L), null); assert.equal(C.csPoOf({ text: "[발주 2차] 날짜 없음" }, L), null);
+  assert.equal(C.csPoOf({ date: "2025-09-20", text: "[발주 2차] x" }, []), null);
+  // '[발주 …]'로 시작하지 않는 CS = 차수 꼬리표 없음 (예전과 같음) · 저장 값은 안 바뀜
+  assert.equal(C.csPoOf({ date: "2025-09-20", text: "3차 이야기" }, L), null);
+  assert.equal(a.po, undefined); assert.equal(a.text, "[발주 15차] 1,000개"); assert.equal(C.csPoName({ text: " [발주 12 차] x" }), "12차"); });
 
 console.log("■ 입고검사 (25+ · 가짜)");
 const qdoc = { items: {

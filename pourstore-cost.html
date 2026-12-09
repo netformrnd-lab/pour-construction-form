@@ -1416,12 +1416,24 @@ details.pbasic>summary .rt{margin-left:8px}
     if (m) { const rest = t.slice(m[0].length), q = rest.match(/(\d[\d,]*)\s*(?:개|ea|EA|pcs|PCS)/);
       const p1 = rest.match(/(USD|CNY|RMB|EUR|JPY|KRW|\$)\s*(\d[\d,]*(?:\.\d+)?)/), p2 = p1 ? null : rest.match(/(\d[\d,]*(?:\.\d+)?)\s*(USD|CNY|RMB|EUR|JPY|KRW|원)/);
       const cur = p1 ? (p1[1] === "$" ? "USD" : p1[1]) : p2 ? p2[2] : "", val = p1 ? p1[2] : p2 ? p2[1] : "";
-      return [m[1] + "차", q ? comma(q[1].replace(/,/g, "")) + "개" : "", val ? (cur === "원" || cur === "KRW" ? val + "원" : cur + " " + val) : ""].filter(Boolean).join(" · "); }
+      const pts = [q ? comma(q[1].replace(/,/g, "")) + "개" : "", val ? (cur === "원" || cur === "KRW" ? val + "원" : cur + " " + val) : ""].filter(Boolean);   // 알리바바 주문 차수(N차)는 [자세히] 안에만 (2026-12-09 6가)
+      if (pts.length) return pts.join(" · "); const r2 = rest.trim(); return r2.length > 30 ? r2.slice(0, 30) + "…" : r2 || "발주"; }
     return t.length > 30 ? t.slice(0, 30) + "…" : t;
   }
   //  CS 가 어느 발주 차수 이야기인지 = 남길 때 고른 차수(po) → 글이 '[발주 N차]'로 시작하면 'N차' 이름이 같은 차수 (보여 주기만)
   const csPoName = (x) => { const m = String((x && x.text) || "").match(/^\s*\[발주\s*(\d+)\s*차\]/); return m ? m[1] + "차" : ""; };
-  const csOfPo = (x, p) => !!(x && p) && ((x.po && x.po === p.id) || (!x.po && !!csPoName(x) && String(p.name || "").replace(/\s+/g, "") === csPoName(x)));
+  //  6가 (2026-12-09 송희님 "추천안대로해"): '[발주 N차]'의 N차 = 알리바바 주문 차수라 카드 차수와 다름 → 말풍선 날짜(비면 글 안 날짜)로
+  //   카드 차수(숨기지 않은 것) 중 발주일이 그날이거나 그 전인 가장 가까운 차수 · 못 찾으면 없음 · 남길 때 고른 차수(po)가 있으면 그것 · 저장 값은 안 바꿈(보여 주기만)
+  const csYmd = (s) => { const m = String(s || "").match(/(\d{4})[-./](\d{1,2})[-./](\d{1,2})/); return m ? `${m[1]}-${m[2].padStart(2, "0")}-${m[3].padStart(2, "0")}` : ""; };
+  function csPoOf(x, list) {
+    const L = (list || []).filter((p) => p && !p.isNew); if (!x) return null;
+    if (x.po) return L.find((p) => p.id === x.po) || null;
+    if (!csPoName(x)) return null;
+    const d = csYmd(x.date) || csYmd(String(x.text || "").replace(/^\s*\[발주[^\]]*\]/, "")); if (!d) return null;
+    let best = null; L.forEach((p) => { if (p.hidden) return; const pd = csYmd(p.date); if (!pd || pd > d) return; if (!best || pd > csYmd(best.date)) best = p; });
+    return best;
+  }
+  const csOfPo = (x, p, list) => !!(x && p) && (x.po ? x.po === p.id : (() => { const b = csPoOf(x, list); return !!b && b.id === p.id; })());
   // ── 25+) 입고검사(QC) 기록 (2026-12-09 송희님 "가") — cost-names/_qc-{카드} {card, items:{id:{po(차수 id), date, insp, inQty, openQty, badQty, badTxt, verdict, photos, reports, video, memo, hidden, at0, by0, at, by, hist}}} ──
   //  판정 = 합격(초록) · 조건부(주황) · 불합격(빨강) · 비면 '판정 전' · 원가 계산엔 안 씀
   const QC_V = ["합격", "조건부", "불합격"], QC_CLS = { 합격: "ok", 조건부: "warn", 불합격: "bad" };
@@ -1439,7 +1451,7 @@ details.pbasic>summary .rt{margin-left:8px}
   }
   //  링크 칸 글(경로·주소 여러 개 · '|'·줄바꿈 구분) → [{t, web}] · web = http(s) 주소(새 탭으로 열기) · 아니면 경로(복사)
   const qcLinks = (s) => String(s || "").split(/\s*[|\n]\s*/).map((t) => t.trim()).filter(Boolean).map((t) => ({ t, web: /^https?:\/\//i.test(t) }));
-  Object.assign(G.PCC, { EXP_CUT_DEF, expCut, poMatchLot, baseChan, ptMargin, salesMonths, sellOut, csKindOf, csSum, csPoName, csOfPo, QC_V, qcCls, qcList, qcSum, qcLinks });   // 25) · 25+) (2026-12-09)
+  Object.assign(G.PCC, { EXP_CUT_DEF, expCut, poMatchLot, baseChan, ptMargin, salesMonths, sellOut, csKindOf, csSum, csPoName, csPoOf, csOfPo, QC_V, qcCls, qcList, qcSum, qcLinks });   // 25) · 25+) (2026-12-09)
 })(typeof window !== "undefined" ? window : globalThis);
 </script>
 <script>
@@ -3928,7 +3940,7 @@ function CsChat({ ctx, prodKey, prodLb, defVendor, vendors, po, poList }) {   //
   const [more, setMore] = useState({}), [open, setOpen] = useState({}), [busy, setBusy] = useState(false);
   const last = all.length ? String(all[all.length - 1].vendor || "").trim() : "";
   const [f, setF] = useState({ kind: "문의", text: "", summary: "", ev: "", vendor: null, po: null });
-  const poId = f.po != null ? f.po : (po && !po.isNew ? po.id : ""), PL = (poList || []).filter((y) => y && !y.isNew), poNm = (x) => { const y = x.po ? PL.find((z) => z.id === x.po) : null; return y ? y.name : C.csPoName(x); };
+  const poId = f.po != null ? f.po : (po && !po.isNew ? po.id : ""), PL = (poList || []).filter((y) => y && !y.isNew), poNm = (x) => { const y = C.csPoOf(x, PL); return y ? y.name : ""; };   // 카드 차수 이름만 (알리바바 N차 = [자세히] 안 · 6가)
   const vend = f.vendor != null ? f.vendor : last || defVendor || "";
   const send = async () => {
     const text = String(f.text || "").trim(), v = String(vend || "").trim(); if (!isM || busy) return;
@@ -3940,16 +3952,16 @@ function CsChat({ ctx, prodKey, prodLb, defVendor, vendors, po, poList }) {   //
     setBusy(false);
   };
   const KC = { 불량: "bad", 발주: "po" };
-  const bubble = (x) => { const k = C.csKindOf(x), o = !!open[x.id], sm = C.csSum(x) || "(글 없음)", mine = !!po && C.csOfPo(x, po), pn = poNm(x);
+  const bubble = (x) => { const k = C.csKindOf(x), o = !!open[x.id], sm = C.csSum(x) || "(글 없음)", mine = !!po && C.csOfPo(x, po, PL), pn = poNm(x);
     return html`<div class=${"csb" + (k === "불량" ? " bad" : "") + (mine ? " mine" : "")} key=${x.id}>
       <div class="csm">${x.date ? dTxt(x.date) : ""} · <span class=${"csk2 " + (KC[k] || "")}>${k}</span> · ${who(x.by0 || x.by)}${pn ? html` · <span class=${"cspo" + (mine ? " on" : "")} title=${mine ? "지금 고른 차수 이야기" : "이 차수 이야기"}>${pn}</span>` : ""}${(x.hist || []).some((h) => h && h.v) ? html` · <span class="dim">고침</span>` : ""}</div>
-      <div class="csbody"><span class="cssum" title=${String(x.text || "")}>${sm}</span> <button type="button" class="lnk" onClick=${() => setOpen((y) => ({ ...y, [x.id]: !y[x.id] }))} aria-expanded=${o}>${o ? "접기" : "자세히"}</button></div>
+      <div class="csbody"><span class="cssum" title=${sm}>${sm}</span> <button type="button" class="lnk" onClick=${() => setOpen((y) => ({ ...y, [x.id]: !y[x.id] }))} aria-expanded=${o}>${o ? "접기" : "자세히"}</button></div>
       ${o && html`<div class="csfull"><div class="cst">${x.text || ""}</div>
         ${x.lotLb ? html`<div class="dim">로트 · ${x.lotLb}</div>` : ""}${x.ev ? html`<div class="dim">근거 경로 · ${x.ev}</div>` : ""}
         ${x.link && /^https?:\/\//i.test(x.link) ? html`<div><a href=${x.link} target="_blank" rel="noopener">링크 열기 ↗</a></div>` : ""}${(x.files || []).length ? html`<div class="dim">첨부 ${x.files.length}개 · 가격·마진 대시보드 › CS 이력에서 열어요</div>` : ""}</div>`}
     </div>`; };
   const vid = "cs-vend-" + String(prodKey || "").replace(/[^\w가-힣]/g, "").slice(0, 20);
-  const nMine = po ? all.filter((x) => C.csOfPo(x, po)).length : 0;
+  const nMine = po ? all.filter((x) => C.csOfPo(x, po, PL)).length : 0;
   return html`<div class="panel cschat" id="cschat"><div class="ph">제조사 CS 이력<span class="rt">대외비 · 마스터·경영 열람만 · ${all.length}건${nBad ? html` · <span class="csbadn">불량 ${nBad}건</span>` : ""}${po ? html` · <span class="cspo on">${po.name || "차수"}</span> ${nMine}건` : ""}</span></div><div class="pb">
     ${groups.length ? groups.map((g) => { const nb = g.L.filter((x) => C.csKindOf(x) === "불량").length, n = more[g.v] ? g.L.length : Math.min(3, g.L.length), hid = g.L.length - n;
       return html`<div class="csg" key=${g.v}><div class="csg-h"><b>${g.v}</b><span>${g.L.length}건${nb ? html` · <span class="csbadn">불량 ${nb}건</span>` : ""}</span></div>
@@ -4125,7 +4137,7 @@ function PoHead({ ctx, card, live, x, prodKey, D, sel, setSel, onAdd, aux, qcAll
       <span>최근 3개월 판매 ${salesTxt}</span></div>`; }
   else { const soon = lots.filter((l) => l.exp).slice(0, 1)[0], tq = lots.reduce((a, l) => a + (C.num(l.qty) || 0), 0), un = lots.filter((l) => !l.po).length;
     L3 = html`<div class="pol"><span class="pol-l">유통·재고</span>${lots.length ? html`<span>로트 <b>${lots.length}개</b> · 재고 <b>${won(tq)}개</b></span><i>·</i><span>가장 빠른 유통기한 <b>${soon ? dTxt(soon.exp) : "—"}</b> ${soon ? lfTag(soon.exp) : ""}</span>${un ? html`<i>·</i><span class="dim">차수 못 맞춘 로트 ${un}개 (확인 필요)</span>` : ""}` : html`<span class="dim">재고 데이터 없음 (상품 마스터 로트 · 3PL 재고)</span>`}<i>·</i><span>최근 3개월 판매 ${salesTxt}</span></div>`; }
-  const csN = sp ? Object.values((csAll && csAll.items) || {}).filter((y) => y && !y.hidden && y.prodKey === prodKey && C.csOfPo(y, sp)).length : 0;
+  const csN = sp ? Object.values((csAll && csAll.items) || {}).filter((y) => y && !y.hidden && y.prodKey === prodKey && C.csOfPo(y, sp, vis)).length : 0;
   return html`<div class="pohead">
     <div class="pobtns" role="tablist" aria-label="원가 기준 — 지금 기준 · 발주 차수">${btn(null)}${vis.map(btn)}${isM && html`<button type="button" class="pob add" onClick=${onAdd}>＋ 차수 추가</button>`}</div>
     <div class="polines">${L1}${chTbl}${L2}${L3}</div>

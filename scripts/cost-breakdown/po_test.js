@@ -149,7 +149,7 @@ ok("칸 = '지금 카드 부자재 포함(O/X)' 바로 다음 '부자재 금액(
   assert.equal(K9("subAmt"), K9("incSub") + 1); assert.equal(K9("subTxt"), K9("subAmt") + 1);
   assert.equal(C.PO_XL[K9("subAmt")][1], "부자재 금액(원/개·V-)"); assert.equal(C.PO_XL[K9("subTxt")][1], "부자재 내역");
   assert.equal(C.PO_XL[K9("subAmt")][2], "po"); assert.equal(C.PO_XL[K9("subTxt")][2], "po"); assert.ok(C.PO_NUM.includes("subAmt")); assert.ok(!C.PO_NUM.includes("subTxt"));
-  assert.deepEqual(C.PO_SNAP.slice(-2), ["subAmt", "subTxt"]); assert.equal(C.PO_SNAP_MIN, 15); assert.equal(C.poNorm({}).subAmt, ""); assert.equal(C.poNorm({}).subTxt, ""); });
+  assert.deepEqual(C.PO_SNAP.slice(18, 20), ["subAmt", "subTxt"]); assert.equal(C.PO_SNAP_MIN, 15); assert.equal(C.poNorm({}).subAmt, ""); assert.equal(C.poNorm({}).subTxt, ""); });
 ok("부자재 금액이 있으면 그 값(지금 카드 부자재 O/X 무시): 1.6 USD × 1,380 + 404 + 200 = 2,812", () => {
   const p = { ...PO[0], subAmt: 404, subTxt: "스티커 97원 · 헤라 307원 (가짜)" }, r = C.poCalc(card(), p);
   near(r.sub, 404); assert.equal(r.subFrom, "po"); near(r.unit, 2208 + 404 + 200); near(r.diff, 404 - 155);

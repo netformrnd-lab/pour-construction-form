@@ -217,7 +217,13 @@ $('#fSave').addEventListener('click',async()=>{
   if(!d.name){ toast('상품명은 필수입니다.',true); return; }
   d.pr = d.pr||{}; d.updatedAt=new Date().toISOString(); d.updatedBy=(curUser&&curUser.email)||'';
   try{
-    if(editId){ await db.collection('products-added').doc(editId).set(d,{merge:true}); toast('수정 저장됨 ✓'); }
+    if(editId){
+      // 2A) 분류·상품명·규격이 바뀌면 '이전 이름'을 먼저 남김(product-meta/prod-prev · 더하기만) → 가격·마진 대시보드가 옛 이름 기록(판매 상태·단종·메모·판매·CS·원가 이력)을 계속 이어 찾음 · 못 남기면 저장 안 함 (2026-12-10)
+      const p0=ADDED.find(x=>x.docId===editId), oldK=p0?pdKey(p0):'', newK=pdKey({...(p0||{}),...d});
+      if(p0&&oldK!==newK){ const at=d.updatedAt, by=d.updatedBy;
+        try{ await db.collection('product-meta').doc('prod-prev').set({map:{['a:'+editId]:firebase.firestore.FieldValue.arrayUnion({k:oldK, cat:p0.cat||'', name:p0.name||'', spec:p0.spec||'', at, by, via:'소싱 원장'})}, updatedAt:at, updatedBy:by},{merge:true}); }
+        catch(e2){ toast('이전 이름 기록을 못 남겨서 저장 안 했어요: '+(e2.code||e2.message||e2),true); return; } }
+      await db.collection('products-added').doc(editId).set(d,{merge:true}); toast('수정 저장됨 ✓'); }
     else { d.seq = ADDED.length; await db.collection('products-added').add(d); toast('등록됨 ✓'); }
     clearForm();
   }catch(e){ toast('저장 실패: '+(e.code||e.message||e),true); }

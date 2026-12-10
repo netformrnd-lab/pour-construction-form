@@ -15,6 +15,8 @@ rules_version = '2';
 //   · config/access.perms {이메일:{barcode,newProd,cost}} = 팀원별 입력 권한 (소유자 마스터만 고침)
 //   · 팀원: 바코드 고치기(barcode) · 제품 등록 = 출시준비·원가 없이(newProd) · 자체상품코드는 '새 칸 추가'만
 //   · 바코드 상태(product-meta/prod-barcode-st · 2026-11-26): 팀원 모두 읽기 · 바코드 권한 팀원만 상태 표(map) 만들기·고치기
+//  2026-12-10 송희님 1B: 경영 열람이 product-meta 의 6개 문서(분류 prod-cat · 3PL 코드 prod-3pl · 소재 prod-material · 유통기한 prod-shelf · 본부장 기준 새 칸 prod-mx · 택배비 prod-ship)를 읽기만
+//   (상품 MASTER 전체용 엑셀 빈칸 없애기 · 분해원가 마진 줄 택배비) — 쓰기·지우기·다른 문서·팀원·부마스터 권한은 그대로 · 붙여 넣을 글 scripts/cost-breakdown/MGMT_READ_RULE.md
 //  2026-11-26 송희님 "데이터 영구 삭제되지 않도록": 문서 지우기(delete) 금지 — 분해원가(cost-cards·cost-names·cost-ref + 이력 보관함 versions)
 //   · 지금 어느 화면도 문서를 지우지 않는 자리도 같이 막음: product-meta · promotions · mkt-links · mkt-perf · team-catalog · sales-orders · config/seckey
 //   · 아직 못 막는 자리(main 화면이 지금 지우기를 씀 → 막으면 옛 화면이 깨짐): products-added(소싱 원장) · cost-private(원가 보여 주기 끔)
@@ -198,6 +200,8 @@ service cloud.firestore {
     match /product-meta/{doc} {
       allow read, create, update: if isAllowedReader();
       allow delete: if false;   // 2026-11-26 지우기 금지 (칸 값 고치기·비우기는 update)
+      // 경영 열람(config/access.mgmtEmails + 이메일 인증): 상품 MASTER 전체용 엑셀·분해원가 화면에 필요한 문서만 '읽기만' (2026-12-10 송희님 1B · 쓰기·지우기 없음)
+      allow read: if isMgmt() && doc in ['prod-cat', 'prod-3pl', 'prod-material', 'prod-shelf', 'prod-mx', 'prod-ship'];
       // 팀원: 원가 없는 문서만 (행사 구성 순서 · 판매 엑셀 상품 연결 기억 · 자체상품코드 · 바코드)
       //  · 제조사 가칭(mfg-alias)은 2026-11-03 부터 팀원에게 안 보임
       allow read: if isTeam() && doc in ['promo-types', 'sales-map', 'prod-code', 'prod-barcode', 'prod-barcode-st'];

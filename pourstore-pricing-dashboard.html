@@ -3661,10 +3661,11 @@ table.pm-lot.exr tr.risk td{background:#FFFBF5}
   const keyNorm = (s) => String(s == null ? "" : s).replace(/\s+/g, "").toUpperCase();
 
   // 제품마다 고를 카드: 휴지통 아닌 카드 중 차수 높은 것 → 최근 (상품 마스터·가격정책표 꼬리표와 같은 규칙)
-  function cardIdx(cards) {
+  //  keyOf = 카드에 적힌 제품 열쇠(옛 이름일 수도) → 지금 열쇠 (2026-12-10 2A · 없으면 그대로)
+  function cardIdx(cards, keyOf) {
     const idx = {}, rn = (x) => { const m = String(x || "").match(/\d+/); return m ? +m[0] : 0; };
-    (cards || []).forEach((c) => { if (!c || c.deleted || !c.prodKey) return; const b = idx[c.prodKey];
-      if (!b || rn(c.round) > rn(b.round) || (rn(c.round) === rn(b.round) && String(c.updatedAt || "") > String(b.updatedAt || ""))) idx[c.prodKey] = c; });
+    (cards || []).forEach((c) => { if (!c || c.deleted || !c.prodKey) return; const k = keyOf ? keyOf(c.prodKey) || c.prodKey : c.prodKey, b = idx[k];
+      if (!b || rn(c.round) > rn(b.round) || (rn(c.round) === rn(b.round) && String(c.updatedAt || "") > String(b.updatedAt || ""))) idx[k] = c; });
     return idx;
   }
   // 제조사 실명 (카드 '완제품 제조사' → OEM 단가·내용물·충전 줄 적용 업체) — 상품 마스터 pmCardWho(real) 와 같은 규칙 · 전체용에서만 부름
@@ -8122,7 +8123,8 @@ function crmPriceBook(){
     CRM_PLATFORMS.forEach(pf=>{ const code=map[pf]; const uid=code?byCode[String(code).toUpperCase()]:null;
       const v=uid?effPrice(p,uid):null; if(v!=null) prices[pf]=Math.round(v); });
     const c=pcat(p);
-    return { key:pKey(p), name:p.name, spec:p.spec||'', cat:p.cat||'',
+    const pv=prevKeysOf(p);   // 2A) CRM 이 옛 이름 문서와 같은 제품임을 알 수 있게 — 고유번호 + 이전 이름 (문서 열쇠는 그대로 지금 이름)
+    return { key:pKey(p), pid:pidOf(p), ...(pv.length?{prevKeys:pv}:{}), name:p.name, spec:p.spec||'', cat:p.cat||'',
       group:[c.l1,c.l2].filter(Boolean).join(' › '),
       base:base==null?null:Math.round(base),
       supply:base==null?null:Math.round(base/1.1),        // 부가세 제외 공급가(원가 아님)
@@ -9599,6 +9601,113 @@ async function saveCatConfig(){ try{ await db.collection('product-meta').doc('ca
    키는 '원래' 이름(분류|제품명|규격) 이라서 여러 번 바꿔도 원본을 계속 찾아간다. */
 let PNAME={};
 async function savePname(){ try{ await db.collection('product-meta').doc('prod-rename').set({map:PNAME, updatedAt:new Date().toISOString(), updatedBy:(curUser&&curUser.email)||''}); }catch(e){ console.warn('[prod-rename] 저장 실패', e.code||e); uiToast('저장 실패(prod-rename): '+(e.code||e.message||e),'err'); alert('이름 변경 저장 실패: '+(e.code||e.message||e)); } }
+/* ══ 2A) 제품 고유번호 · 이전 이름 — 이름·규격이 바뀌어도 기록이 안 끊기게 (2026-12-10 송희님 "추천대로해" = 2A) ══
+   · 고유번호(pid) = 등록 제품 'a:'+products-added 문서 id · 기본 제품 'o:'+서버 원래 열쇠(분류|원래 이름|원래 규격)
+     (기본 제품의 서버 원본은 앱이 못 바꿈 — prod-rename 도 이 열쇠로 찾음 → 이름을 몇 번 바꿔도 그대로)
+   · 이전 이름 = product-meta/prod-prev {map:{pid:[{k, cat, name, spec, at, by, via}]}, updatedAt, updatedBy}
+     · 이름·규격을 바꿀 때마다 하나 더함(arrayUnion · 지우기 없음) — renameProduct 하나(제품 수정 창 · 본부장 파일 맞추기 · 그로홈 · 이름 정리) + 소싱 원장(Sourcing/registry.html)
+     · 기본 제품은 서버 원래 이름도 이전 이름으로 셈(기록이 없어도 · 예전에 바꾼 것까지)
+   · 찾는 순서 = 고유번호 칸('#'+pid) → 지금 이름 칸 → 이전 이름 칸(최근 것부터)
+     · 이전 이름은 '지금 그 이름을 쓰는 제품이 없고 · 다른 제품의 이전 이름과도 안 겹칠 때만' → 엉뚱한 제품에 안 붙음
+     · 지금 이름 칸이 다른 제품의 이전 이름이고 그 제품이 고유번호 칸으로 옮겨 갔으면(=그 칸은 그 제품의 옛 기록) 건너뜀
+   · 새로 저장 = 고유번호 칸 + 지금 이름 칸(같은 값 · 이름으로 읽는 옛 화면·다른 화면도 그대로) · 기록 줄(판매·CS·원가 이력)은 pid 칸을 같이 남김
+   · 이미 이름으로 저장된 기록은 다시 쓰지 않음(읽을 때만 찾아 붙임 · 일괄 고치기 없음)
+     · 이름을 바꾸는 그 순간에만 그 제품 하나의 상태·단종·출시·프로모션·메모 값을 고유번호 칸에 한 번 적음(옛 이름 칸은 그대로) */
+let PPREV={}, PPREV_GEN=0, PPREV_OK=false;
+const PID_K='#';
+function pidOf(p){ if(!p) return ''; if(p.docId) return 'a:'+p.docId;
+  return 'o:'+`${p.cat}|${p.origName!=null?p.origName:p.name}|${p.origSpec!=null?p.origSpec:p.spec}`; }
+const pidKey=p=>PID_K+pidOf(p);
+const keyParts=k=>{ const s=String(k||''), i=s.indexOf('|'), j=s.lastIndexOf('|'); return i<0||j<=i?{cat:'',name:s,spec:''}:{cat:s.slice(0,i), name:s.slice(i+1,j), spec:s.slice(j+1)}; };
+let _pkI=null;
+function pkIdx(){
+  if(_pkI&&_pkI.P===P&&_pkI.n===P.length&&_pkI.g===PNAME_GEN&&_pkI.v===PPREV_GEN) return _pkI;
+  const cur={}, byPid={}, own={}, prevOf={};
+  P.forEach(p=>{ const k=pKey(p), id=pidOf(p); if(!(k in cur)) cur[k]=p; if(!(id in byPid)) byPid[id]=p; });
+  P.forEach(p=>{ const id=pidOf(p), k=pKey(p); if(prevOf[id]) return; const L=[];
+    (Array.isArray(PPREV[id])?PPREV[id]:[]).filter(e=>e&&e.k).sort((a,b)=>String(b.at||'').localeCompare(String(a.at||''))).forEach(e=>{ if(e.k!==k&&!L.includes(e.k)) L.push(e.k); });
+    if(!p.docId&&p.origName!=null){ const o=id.slice(2); if(o!==k&&!L.includes(o)) L.push(o); }   // 기본 제품 = 서버 원래 이름
+    prevOf[id]=L; L.forEach(x=>{ (own[x]=own[x]||new Set()).add(id); }); });
+  const usable=x=>!(x in cur)&&!!own[x]&&own[x].size===1;
+  const leave={}; Object.entries(PPREV).forEach(([id,L])=>{ (Array.isArray(L)?L:[]).forEach(e=>{ if(e&&e.k&&e.at) (leave[e.k]=leave[e.k]||[]).push({at:String(e.at), id}); }); });
+  Object.values(leave).forEach(L=>L.sort((a,b)=>a.at.localeCompare(b.at)));   // 이름마다 '그 이름을 떠난 때' 순서 (기록 시각 → 그때 그 이름이던 제품)
+  _pkI={P, n:P.length, g:PNAME_GEN, v:PPREV_GEN, cur, byPid, own, prevOf, usable, leave, keys:{}};
+  return _pkI;
+}
+/* 이 제품을 찾을 칸 순서 (curK = 그 저장소의 '지금 열쇠' · 제품 메모는 자체상품코드가 먼저) */
+function pkeys(p, curK){ const I=pkIdx(), id=pidOf(p), ck=curK||pKey(p), m=id+'\u0001'+ck; if(I.keys[m]) return I.keys[m];
+  const L=[PID_K+id, ck]; if(ck!==pKey(p)) L.push(pKey(p));
+  (I.prevOf[id]||[]).forEach(x=>{ if(I.usable(x)&&!L.includes(x)) L.push(x); });
+  return I.keys[m]=L; }
+const _has=(m,k)=>Object.prototype.hasOwnProperty.call(m,k);
+function pgetK(m, p, curK){ if(!m||!p) return ''; const I=pkIdx(), id=pidOf(p);
+  for(const k of pkeys(p,curK)){ if(!_has(m,k)) continue;
+    if(k.charAt(0)!==PID_K && I.own[k] && [...I.own[k]].some(q=>q!==id && _has(m,PID_K+q))) continue;   // 다른 제품이 이 이름을 떠나며 고유번호 칸으로 옮겨 간 옛 기록
+    return k; }
+  return ''; }
+function pget(m, p, curK){ const k=pgetK(m,p,curK); return k?m[k]:undefined; }
+/* 기록에 적힌 제품 열쇠(옛 이름일 수도 · pid 가 있으면 그것 먼저) → 지금 제품
+   when = 그 기록의 날짜·시각(판매일·CS 남긴 때·원가 이력 때) — 그 뒤에 이 이름을 떠난 제품이 있으면 그 제품(그때 이 이름이던 제품)
+   · 예: A '씰맥스' → '씰맥스프로'로 바꾼 뒤 새 제품 C 가 '씰맥스' → 바꾸기 전 '씰맥스' 판매·CS 는 A, 그 뒤 것은 C */
+function pByKey(k, pid, when){ const I=pkIdx(); if(pid&&I.byPid[pid]) return I.byPid[pid]; if(!k) return null; const s=String(k);
+  if(s.charAt(0)===PID_K) return I.byPid[s.slice(1)]||null;
+  if(when&&I.leave[s]){ const w=String(when), e=I.leave[s].find(x=>w<x.at); if(e&&I.byPid[e.id]) return I.byPid[e.id]; }
+  if(s in I.cur) return I.cur[s];
+  if(I.usable(s)) return I.byPid[[...I.own[s]][0]]||null;
+  return null; }
+const keyNow=(k, pid, when)=>{ const p=pByKey(k,pid,when); return p?pKey(p):(k||''); };
+function prevKeysOf(p, all){ const I=pkIdx(); return (I.prevOf[pidOf(p)]||[]).filter(k=>all||I.usable(k)); }
+/* 이름 → 제품 찾기 표(판매 엑셀·CRM 판매 기록·3PL 재고)에 이전 이름 더하기 — 지금 이름이 먼저, 이전 이름은 쓸 수 있는 것만 · 같은 글자가 두 제품이면 안 붙임 */
+function prevNameIdx(norm, live){ const out={}, dup=new Set(), I=pkIdx();
+  (live||P).forEach(p=>{ prevKeysOf(p).forEach(k=>{ const x=keyParts(k), a=norm(x.name), b=norm(x.name+(x.spec&&x.spec!=='-'?x.spec:''));
+    [b,a].forEach(n=>{ if(!n) return; if(n in out && out[n]!==pKey(p)) dup.add(n); else out[n]=pKey(p); }); }); });
+  dup.forEach(n=>{ delete out[n]; }); return out; }
+async function pprevLoad(get){ try{ const d=await (get||(n=>db.collection('product-meta').doc(n).get()))('prod-prev'); PPREV=(d.exists&&d.data().map&&typeof d.data().map==='object')?{...d.data().map}:{}; PPREV_OK=true; PPREV_GEN++; prodIndexReset();
+    console.log(`[prod-prev] 이전 이름 기록 ${Object.keys(PPREV).length}개 제품`); }catch(e){ console.warn('[prod-prev] 로드 실패 — 기본 제품의 원래 이름만으로 찾음', e.code||e); } }
+async function pprevAdd(p, oldKey, via){ const id=pidOf(p), at=new Date().toISOString(), by=(curUser&&curUser.email)||'', o=keyParts(oldKey);
+  const e={k:oldKey, cat:o.cat, name:o.name, spec:o.spec, at, by, via:via||'제품 수정'};
+  await db.collection('product-meta').doc('prod-prev').set({map:{[id]:firebase.firestore.FieldValue.arrayUnion(e)}, updatedAt:at, updatedBy:by},{merge:true});
+  (PPREV[id]=Array.isArray(PPREV[id])?PPREV[id]:[]).push(e); PPREV_GEN++; prodIndexReset(); return e; }
+
+/* 제품마다 값 하나인 저장소(상태·단종·출시 검토·프로모션 설계·제품 메모) — 원본(raw) ↔ 지금 이름 칸 보기(view)
+   · 화면 코드는 예전처럼 PSTATUS[pKey(p)] … 로 읽음 → 보기 = 제품마다 고유번호 → 지금 이름 → 이전 이름 순서로 찾은 값
+   · 저장 = 바뀐 제품만 고유번호 칸 + 지금 이름 칸(옛 이름 칸·제품에 안 붙은 칸은 원본 그대로) */
+const PMV={
+  status:{doc:'prod-status', cur:p=>pKey(p)},
+  eol:{doc:'prod-eol', cur:p=>pKey(p)},
+  launch:{doc:'launch-plans', cur:p=>pKey(p)},
+  promo:{doc:'promo-plans', cur:p=>pKey(p)},
+  notes:{doc:'prod-notes', cur:p=>pnKey(p)} };
+Object.values(PMV).forEach(s=>{ s.raw={}; s.last={}; s.own={}; s.ok=false; });
+function pmvSet(name, raw){ const s=PMV[name]; s.raw=(raw&&typeof raw==='object')?{...raw}:{}; s.ok=true; return pmvView(name); }
+function pmvView(name){ const s=PMV[name], v={}, own={};
+  if(TEAM_MODE){ Object.entries(s.raw).forEach(([k,x])=>{ if(k.charAt(0)!==PID_K&&x!=null) v[k]=x; }); s.own={}; s.last=JSON.parse(JSON.stringify(v)); return v; }
+  P.forEach(p=>{ const k=s.cur(p); if(!k||_has(own,k)) return; own[k]=p; const x=pget(s.raw,p,k); if(x!==undefined&&x!==null) v[k]=x; });
+  s.own=own; s.last=JSON.parse(JSON.stringify(v)); return v; }
+let _pmvSig='';
+function pmvRefresh(force){
+  const sig=PPREV_GEN+'|'+P.length+'|'+P.map(p=>pidOf(p)+'='+pKey(p)+'='+(pcodeOf(p)||'')).join('\n');
+  if(!force&&sig===_pmvSig) return; _pmvSig=sig;
+  if(PMV.status.ok) PSTATUS=pmvView('status'); if(PMV.eol.ok) PEOL=pmvView('eol');
+  if(PMV.launch.ok) LPLAN=pmvView('launch'); if(PMV.promo.ok) PRPLAN=pmvView('promo');
+  if(PMV.notes.ok&&typeof PN!=='undefined'&&PN.loaded) PN.map=pmvView('notes'); }
+/* 통째 저장(상태·단종): 보기에서 바뀐 제품만 원본에 씀 */
+async function pmvSaveWhole(name, view){ const s=PMV[name]; if(!s.ok) throw new Error(`${s.doc} 을(를) 못 불러와서 저장 안 함(덮어쓰기 막음)`);
+  const raw={...s.raw}, at=new Date().toISOString(), by=(curUser&&curUser.email)||'';
+  new Set([...Object.keys(view),...Object.keys(s.last)]).forEach(k=>{ const a=s.last[k], b=view[k]; if(JSON.stringify(a)===JSON.stringify(b)) return;
+    const p=s.own[k]||pByKey(k), idk=p?pidKey(p):'';
+    if(b===undefined){ delete raw[k]; if(idk) raw[idk]=null; }   // 이름 칸은 예전처럼 비움 · 고유번호 칸 = 비었음 표시(옛 이름 값으로 되돌아가지 않게)
+    else { raw[k]=b; if(idk) raw[idk]=b; } });
+  await db.collection('product-meta').doc(s.doc).set({map:raw, updatedAt:at, updatedBy:by});
+  s.raw=raw; s.last=JSON.parse(JSON.stringify(view)); }
+/* 한 제품만 저장(출시 검토·프로모션 설계·제품 메모): {map: pmvPut(…)} 으로 merge */
+function pmvPut(name, key, val, p){ const s=PMV[name], q=p||s.own[key]||pByKey(key), o={[key]:val};
+  if(q) o[pidKey(q)]=val; Object.assign(s.raw,o); return o; }
+/* 이름 바꾸기 직전: 이 제품 값을 고유번호 칸에 한 번 적음(그 제품 하나 · 옛 이름 칸은 그대로) — 나중에 다른 제품이 옛 이름을 써도 안 섞이게 */
+async function pmvPinBeforeRename(p){ const idk=pidKey(p), at=new Date().toISOString(), by=(curUser&&curUser.email)||'';
+  for(const s of Object.values(PMV)){ if(!s.ok||_has(s.raw,idk)) continue; const v=pget(s.raw,p,s.cur(p)); if(v===undefined||v===null) continue;
+    try{ await db.collection('product-meta').doc(s.doc).set({map:{[idk]:v}, updatedAt:at, updatedBy:by},{merge:true}); s.raw[idk]=v; }
+    catch(e){ console.warn(`[${s.doc}] 이름 바꾸기 전 고유번호 칸 기록 실패 — 이전 이름으로 계속 찾음`, e.code||e); } } }
 let PDEL={};   // pKey → {at,by,name} 삭제된 제품 ← product-meta/prod-deleted
 let CHDEL={};  // uid  → {at,by,code,name} 삭제된 채널 ← product-meta/chan-deleted
 function isDeletedProd(p){ return !!PDEL[pKey(p)]; }
@@ -9778,7 +9887,7 @@ function renderStatusSeg(){
   const n=v=>live.filter(p=>hasStatus(p,v)).length;
   el.innerHTML=[['','전체'],...STATUS_LIST.map(v=>[v,v])].map(([v,l])=>`<button data-s="${esc(v)}" class="${STATUS_FILTER===v?'on':''}">${esc(l)}<span class="n">${n(v)}</span></button>`).join('');
 }
-async function savePstatus(){ await db.collection('product-meta').doc('prod-status').set({map:PSTATUS, updatedAt:new Date().toISOString(), updatedBy:(curUser&&curUser.email)||''}); }
+async function savePstatus(){ await pmvSaveWhole('status', PSTATUS); }   // 2A) 바뀐 제품만 고유번호 칸 + 지금 이름 칸 (2026-12-10)
 /* 출시 전 확인 (2026-11-03 사장님 5B): '원가·제조사를 몰라요'로 넘긴 제품은 둘 다 채워져야 출시 · 원가 없는 단품은 출시 안 됨 */
 function pNeedCost(p){ if(!p||!p.docId) return false; const r=PADD.find(x=>x.docId===p.docId); return !!(r&&r.needCost); }
 function launchMissing(p){
@@ -10089,7 +10198,7 @@ async function migratePcodeRule(){
   try{
     for(const [from,to] of PNAME_FIXES){
       const p=P.find(x=>!isDeletedProd(x) && x.name===from);
-      if(p && !P.some(x=>x.name===to)){ const rr=await renameProduct(p,to,p.spec||'-'); console.log('[이름 정리]',from,'→',to,rr); }
+      if(p && !P.some(x=>x.name===to)){ const rr=await renameProduct(p,to,p.spec||'-','이름 정리'); console.log('[이름 정리]',from,'→',to,rr); }
     }
     const targets=pcodeTargets(), old={...PCODE};
     targets.forEach(p=>{ delete PCODE[pKey(p)]; });
@@ -11193,9 +11302,17 @@ function findProd(str){
   const key=String(str==null?'':str);
   if(_fp.find.has(key)) return _fp.find.get(key);
   const it=splitNameSpec(str); let r=null;
-  if(it.raw){ const live=P.filter(x=>!isDeletedProd(x)); r=_pickProd(live,it) || _pickProd(P,it); }   // 휴지통 제품도 마지막에 한 번 (기존 구성이 깨지지 않게)
+  if(it.raw){ const live=P.filter(x=>!isDeletedProd(x)); r=_pickProd(live,it) || _pickProd(P,it) || _pickPrev(it); }   // 휴지통 제품도 마지막에 한 번 (기존 구성이 깨지지 않게) · 그다음 이전 이름(2A)
   _fp.find.set(key,r); return r;
 }
+/* 2A) 세트 구성에 적힌 이름이 바꾸기 전 이름이면 그 제품 (2026-12-10 · 구성 글자는 그대로 · 읽을 때만)
+   · 이전 이름은 '지금 쓰는 제품 없음 + 한 제품에만 있음'일 때만 · 규격 없이 적힌 옛 구성은 그 이름을 거친 제품이 하나일 때만 */
+function _pickPrev(it){ const hits=new Map();
+  P.forEach(p=>{ prevKeysOf(p).forEach(k=>{ const x=keyParts(k);
+    const ok=it.spec?((x.name===it.name&&x.spec===it.spec)||(_sq(x.name)===_sq(it.name)&&_sq(x.spec)===_sq(it.spec)))
+                    :(x.name===it.raw||_sq(x.name)===_sq(it.raw)||x.name===it.name||_sq(x.name)===_sq(it.name));
+    if(ok) hits.set(pidOf(p),p); }); });
+  return hits.size===1?[...hits.values()][0]:null; }
 function setRowsFromStr(str){ SET_ROWS=parseSetItems(str).map(it=>{ const pr=findProd(it.name); return {name:pr?compLabel(pr):it.name, qty:it.qty}; }); }
 function setItemsStr(){ return SET_ROWS.filter(r=>(r.name||'').trim()).map(r=>`${r.name.trim()}×${Math.max(1,+r.qty||1)}`).join(', '); }
 /* 구성행의 매칭 결과(규격·원가·제조사) — renderSetBuilder와 실시간 입력 갱신이 공용 */
@@ -11282,13 +11399,13 @@ let PN={map:{},loaded:false}, PN_CUR=null, PN_SHOWDONE=false, PN_EL='#adNotes', 
 const pnKey=p=>(pcodeOf(p)||'').trim()||pKey(p);
 const pnWho=()=>((curUser&&curUser.email)||'').split('@')[0]||'?';
 const pnAt=s=>String(s||'').slice(5,16).replace('T',' ');
-async function pnLoad(){ const d=await db.collection('product-meta').doc('prod-notes').get(); PN.map=(d.exists&&d.data().map)||{}; PN.loaded=true; console.log(`[제품 메모] ${Object.keys(PN.map).length}개 제품 로드`); }
+async function pnLoad(){ const d=await db.collection('product-meta').doc('prod-notes').get(); PN.loaded=true; PN.map=pmvSet('notes', d.exists&&d.data().map); console.log(`[제품 메모] ${Object.keys(PN.map).length}개 제품 로드`); }
 async function pnSave(k,fn){ const box=$('#pnMsg');
   try{ await pnLoad(); const cur=PN.map[k]||{notes:[],qna:[]}; const nx=fn({notes:[...(cur.notes||[])],qna:[...(cur.qna||[])]});
-    await db.collection('product-meta').doc('prod-notes').set({map:{[k]:nx},updatedAt:new Date().toISOString(),updatedBy:(curUser&&curUser.email)||''},{merge:true});
+    await db.collection('product-meta').doc('prod-notes').set({map:pmvPut('notes',k,nx,PN_CUR&&PN_CUR.k===k?PN_CUR.p:null),updatedAt:new Date().toISOString(),updatedBy:(curUser&&curUser.email)||''},{merge:true});
     PN.map[k]=nx; pnRender(); }
   catch(e){ console.error('[제품 메모] 저장 실패:',e); if(box){ box.textContent='저장하지 못했어요: '+(e.code==='permission-denied'?'이 계정은 메모 권한이 없어요':(e.code||e.message)); box.style.color='var(--red)'; } } }
-async function pnOpen(p,elSel){ PN_EL=elSel||'#adNotes'; PN_CUR=p?{k:pnKey(p),name:p.name}:null; const el=$(PN_EL); if(!el) return; el.style.display=p?'':'none'; if(!p) return;
+async function pnOpen(p,elSel){ PN_EL=elSel||'#adNotes'; PN_CUR=p?{k:pnKey(p),name:p.name,p}:null; const el=$(PN_EL); if(!el) return; el.style.display=p?'':'none'; if(!p) return;
   el.innerHTML='<div class="footnote">메모·QnA 불러오는 중…</div>';
   try{ await pnLoad(); }catch(e){ console.error('[제품 메모] 불러오기 실패:',e); el.innerHTML='<div class="footnote" style="color:var(--red)">메모를 불러오지 못했어요 ('+esc(e.code||e.message)+')</div>'; return; }
   pnRender(); }
@@ -11407,13 +11524,18 @@ function openCopyModal(p){
    제품명|규격이 그 제품에 붙은 모든 값(업체단가·정가·직접조정·미정·고정·원가·분류·유형·구성·순서)의
    열쇠라서, 이름만 바꾸면 값이 통째로 미아가 된다. 그래서 이름을 바꿀 때 값도 같이 옮긴다.
    이 제품을 구성으로 쓰는 패키지의 구성 문자열도 새 이름으로 고쳐 쓴다. */
-async function renameProduct(p, newName, newSpec){
+async function renameProduct(p, newName, newSpec, via){
   const nm=String(newName||'').trim(), sp=String(newSpec||'').trim()||'-';
   if(!nm) return {err:'제품명은 필수입니다.'};
   const oldName=p.name, oldSpec=p.spec||'';
   if(nm===oldName && sp===oldSpec) return {ok:false};              // 바뀐 것 없음
   const oldKey=pKey(p), newKey=`${p.cat}|${nm}|${sp}`;
   if(P.some(x=>x!==p && !isDeletedProd(x) && pKey(x)===newKey)) return {err:'같은 제품명·규격이 이미 있습니다.'};
+  /* 0) 2A (2026-12-10): 이전 이름을 이 제품에 남김(지우기 없음) — 못 남기면 이름을 안 바꿈
+        + 상태·단종·출시 검토·프로모션·메모 값을 이 제품 고유번호 칸에 한 번 적음(그 제품 하나 · 옛 이름 칸은 그대로) */
+  await pmvPinBeforeRename(p);
+  try{ await pprevAdd(p, oldKey, via||'제품 수정'); }
+  catch(e){ console.error('[prod-prev] 이전 이름 기록 실패 — 이름을 안 바꿈', e); return {err:'이전 이름 기록을 못 남겨서 이름을 안 바꿨어요: '+(e.code||e.message||e)}; }
   // 1) 이 제품에 붙은 값들을 새 열쇠로 옮긴다
   const move=m=>{ if(m && (oldKey in m)){ m[newKey]=m[oldKey]; delete m[oldKey]; } };
   const _oldCode=PCODE[oldKey], _old3pl=P3PL[oldKey];
@@ -11444,7 +11566,7 @@ async function renameProduct(p, newName, newSpec){
     if(hit) PKGSET[k]=out.join(', ');
   });
   // 3) 화면 상태
-  p.name=nm; p.spec=sp; prodIndexReset();
+  p.name=nm; p.spec=sp; prodIndexReset(); pmvRefresh(true);   // 2A) 보기 = 새 이름 칸 (값은 고유번호·이전 이름으로 찾음)
   // 4) 저장 — 등록상품은 문서 자체를, 기본 제품은 이름 변경 기록(PNAME)을 쓴다
   if(p.docId){ await db.collection('products-added').doc(p.docId).set({name:nm,spec:sp,updatedAt:new Date().toISOString()},{merge:true});
     const r=PADD.find(x=>x.docId===p.docId); if(r){ r.name=nm; r.spec=sp; } }
@@ -11524,7 +11646,7 @@ async function submitAddProduct(){
         const from=`${AD_EDIT.name}${AD_EDIT.spec&&AD_EDIT.spec!=='-'?' ('+AD_EDIT.spec+')':''}`;
         const to=`${nName}${nSpec!=='-'?' ('+nSpec+')':''}`;
         if(!confirm(`제품명·규격을 바꿉니다.\n\n${from}\n  → ${to}\n\n이 제품의 업체단가·채널 단가·원가·분류·구성도 함께 옮겨집니다.`)){ btn.disabled=false; btn.textContent=old; return; }
-        const rr=await renameProduct(AD_EDIT, nName, nSpec);
+        const rr=await renameProduct(AD_EDIT, nName, nSpec, '제품 수정');
         if(rr&&rr.err){ $('#adStatus').innerHTML=`<span style="color:var(--red)">${esc(rr.err)}</span>`; btn.disabled=false; btn.textContent=old; return; }
       }
       setPcat(AD_EDIT, l1, l2, l3); await savePcat();
@@ -12436,7 +12558,7 @@ async function applyGhImport(){
         const keys=GH_LINKED_ALL[r.id]||[]; const p=keys.length===1?P.find(x=>pKey(x)===keys[0]):null;
         if(!p){ failed++; errs.push(`${r.name}: 이미 여러 줄로 나뉘어 있어 건너뜀`); continue; }
         const nm=r.base||p.name;
-        const rr=await renameProduct(p, nm, opts[0].label);
+        const rr=await renameProduct(p, nm, opts[0].label, '그로홈 옵션 나눔');
         if(rr&&rr.err){ failed++; errs.push(`${r.name}: ${rr.err}`); continue; }
         for(const o of opts.slice(1)) await addOne(r, p.cat, nm, o.label, o.price||ghPrice(r.g), r.optCodes&&r.optCodes[o.label], r.optWms&&r.optWms[o.label]);
         { const w=r.optWms&&r.optWms[opts[0].label], k1=pKey(p); if(w&&!P3PL[k1]){ P3PL[k1]=w; p3Patch[k1]=w; } }
@@ -12538,8 +12660,10 @@ async function loadSales(){
     // 출고요청번호 → 전산등록일(주문 접수일)
     const regDate={}; ships.forEach(x=>{ const no=String(x['출고요청번호']||'').trim().replace(/^0+/,''), d=String(x['전산등록일']||'').slice(0,10); if(no&&/^\d{4}-\d\d-\d\d$/.test(d)) regDate[no]=d; });
     // 제품 → 브랜드 연결: 그로홈 제품 id(PGHLINK 역방향), POUR 제품명(가격대시보드 제품명)
-    const gh2key={}; Object.entries(PGHLINK).forEach(([k,gid])=>{ gh2key[gid]=k; });
+    const gh2key={}; Object.entries(PGHLINK).forEach(([k,gid])=>{ gh2key[gid]=keyNow(k); });
     const name2key={}; P.filter(p=>!isDeletedProd(p)).forEach(p=>{ const a=ghNorm(p.name), b=ghNorm(p.name+(p.spec&&p.spec!=='-'?p.spec:'')); if(!(b in name2key)) name2key[b]=pKey(p); if(!(a in name2key)) name2key[a]=pKey(p); });
+    /* 2A) CRM 판매 기록(제품 이름 글자)이 바꾸기 전 이름이어도 그 제품으로 — 지금 이름이 먼저 · 이전 이름은 한 제품에만 있을 때만 (2026-12-10) */
+    Object.entries(prevNameIdx(ghNorm, P.filter(p=>!isDeletedProd(p)))).forEach(([n,k])=>{ if(!(n in name2key)) name2key[n]=k; });
     const prodBrand=k=>{ if(!k) return null; const l=pbrandKey(k); return l.includes('POUR스토어')?'POUR스토어':l[0]; };
     const rows=[]; let redated=0, unknownCh={};
     gRecs.forEach(r=>{ const c=slChan(r.platform); if(!c.known) unknownCh[c.ch]=(unknownCh[c.ch]||0)+1;
@@ -12549,15 +12673,15 @@ async function loadSales(){
     // 📥 판매 엑셀 기록: 그로홈에 넣은 줄·이미 그로홈에 있던 날짜의 줄(mir 1·2)은 그로홈 salesRecords 로 이미 들어와 있으니 빼고, POUR스토어 줄이 있는 날은 CRM 기록 대신 이것을 쓴다
     const upDays=new Set(); let upN=0;
     /* 색상(옵션)별 판매: 판매 엑셀 줄은 가격대시보드 제품(pk = 색상별 제품)으로 남아 있다 → 그로홈 판매 기록(색상 구분 없음)을 색상별로 나누는 비율로 쓴다(재고·유통기한) */
-    SL.opt=[]; uSnap.docs.filter(d=>!d.id.startsWith('batch-')).forEach(d=>{ (d.data().rows||[]).forEach(r=>{ if(r.pk&&+r.qty>0) SL.opt.push({date:d.id,key:r.pk,qty:+r.qty}); }); });
+    SL.opt=[]; uSnap.docs.filter(d=>!d.id.startsWith('batch-')).forEach(d=>{ (d.data().rows||[]).forEach(r=>{ if(r.pk&&+r.qty>0) SL.opt.push({date:d.id,key:keyNow(r.pk,r.pid,d.id),qty:+r.qty}); }); });   // 2A) 옛 이름 pk → 지금 제품
     uSnap.docs.filter(d=>!d.id.startsWith('batch-')).forEach(d=>{ (d.data().rows||[]).forEach(r=>{ if(r.mir) return; const c=slChan(r.ch);
       if(r.brand==='POUR스토어') upDays.add(d.id);
-      rows.push({src:'판매엑셀',brand:r.brand||'POUR스토어',date:d.id,ch:c.ch,grp:c.grp,amt:Math.round(+r.amt||0),qty:+r.qty||0,name:r.name||'',key:r.pk||null}); upN++; }); });
+      rows.push({src:'판매엑셀',brand:r.brand||'POUR스토어',date:d.id,ch:c.ch,grp:c.grp,amt:Math.round(+r.amt||0),qty:+r.qty||0,name:r.name||'',key:r.pk?keyNow(r.pk,r.pid,d.id):null}); upN++; }); });   // 2A) pid 먼저 → 지금 이름 → 이전 이름
     pRecs.forEach(r=>{ if(upDays.has(String(r.date||'').slice(0,10))) return;
       const c=slChan(r.channel||r.platform); if(!c.known) unknownCh[c.ch]=(unknownCh[c.ch]||0)+1;
       let date=String(r.date||'').slice(0,10);
       if(r.recordSource==='shipment'){ const d=regDate[String(r.orderNo||'').trim().replace(/^0+/,'')]; if(d&&d!==date){ date=d; redated++; } }
-      const nm=String(r.productName||'').replace(/^%/,''), k=name2key[ghNorm(nm)]||null, src='POUR스토어';
+      const nm=String(r.productName||'').replace(/^%/,''), k0=name2key[ghNorm(nm)]||null, k=k0?keyNow(k0,null,date):null, src='POUR스토어';   // 2A) 판매일에 그 이름이던 제품
       const brand=(c.grp==='shared'&&prodBrand(k))||src;
       const vatEx=+r.amount||+r.supplyPrice||+r.totalPrice||0;
       rows.push({src,brand,date,ch:c.ch,grp:c.grp,amt:Math.round(vatEx*1.1),qty:+r.qty||+r.quantity||0,name:nm,key:k}); });
@@ -12761,6 +12885,7 @@ function suIndex(){
   const byCode={},byName={};
   P.filter(p=>!isDeletedProd(p)).forEach(p=>{const k=pKey(p),pc=pcodeOf(p);if(pc)byCode[pc.toUpperCase()]=k;if(p.ghCode)byCode[String(p.ghCode).toUpperCase()]=k;
     const a=ghNorm(p.name),b=ghNorm(p.name+(p.spec&&p.spec!=='-'?p.spec:''));if(!(b in byName))byName[b]=k;if(!(a in byName))byName[a]=k;});
+  Object.entries(prevNameIdx(ghNorm,P.filter(p=>!isDeletedProd(p)))).forEach(([n,k])=>{if(!(n in byName))byName[n]=k;});   // 2A) 파일 상품명이 바꾸기 전 이름이어도 (지금 이름 먼저)
   return {byCode,byName};
 }
 function suBrandOfKey(k){if(!k)return null;const l=pbrandKey(k);return l.includes('POUR스토어')?'POUR스토어':l.includes('GROHOME')?'GROHOME':(l[0]||null);}
@@ -12768,7 +12893,7 @@ function suResolve(r,ix){
   const code=String(r.code||'').trim().toUpperCase();let k=null,brand=null,how='';
   if(code){k=ix.byCode[code]||null;if(/^PS-/.test(code))brand='POUR스토어';else if(/^GH-/.test(code))brand='GROHOME';if(k||brand)how='코드';}
   const lk=ghNorm(r.name+'|'+(r.opt||''));
-  if(!k&&SU.learn[lk]){k=SU.learn[lk].pk||null;brand=brand||SU.learn[lk].brand||null;how=how||'기억';}
+  if(!k&&SU.learn[lk]){k=SU.learn[lk].pk?keyNow(SU.learn[lk].pk,SU.learn[lk].pid,SU.learn[lk].at)||null:null;brand=brand||SU.learn[lk].brand||null;how=how||'기억';}   // 2A) 기억한 연결 = pid 먼저 → 지금 이름 → 이전 이름
   if(!k){const n1=ghNorm(r.name+(r.opt||'')),n2=ghNorm(r.name);k=ix.byName[n1]||ix.byName[n2]||null;if(k)how=how||'이름';}
   if(!brand)brand=suBrandOfKey(k);
   return {k,brand,how,learnKey:lk};
@@ -12917,7 +13042,7 @@ async function suSave(){
           made.gh.push(ref.id);x.keys.forEach(k=>mirrored.add(k));}
         catch(e){ghFail++;console.error('[판매엑셀] 그로홈 기록 실패',x,e);}
       }
-      const rows=L.map(r=>({k:r.key,ch:r.ch,raw:r.rawCh,order:r.order,code:r.code,name:r.name,opt:r.opt,qty:r.qty,amt:r.amt,brand:r.brand,pk:r.k||'',mir:mirrored.has(r.key)?1:(r.brand==='GROHOME'&&ghSkip?2:0),batch,src:SU.files[r.fi]?SU.files[r.fi].fmt:''}));
+      const rows=L.map(r=>({k:r.key,ch:r.ch,raw:r.rawCh,order:r.order,code:r.code,name:r.name,opt:r.opt,qty:r.qty,amt:r.amt,brand:r.brand,pk:r.k||'',pid:(r.k&&pByKey(r.k))?pidOf(pByKey(r.k)):'',mir:mirrored.has(r.key)?1:(r.brand==='GROHOME'&&ghSkip?2:0),batch,src:SU.files[r.fi]?SU.files[r.fi].fmt:''}));
       const ref=db.collection('sales-orders').doc(d);const cur=await ref.get();const prev=(cur.exists&&cur.data().rows)||[];
       await ref.set({date:d,rows:prev.concat(rows),updatedAt:now,updatedBy:by});made.orders[d]=rows.map(r=>r.k);
       const s=rows.filter(r=>r.brand==='POUR스토어'),g=rows.filter(r=>r.brand==='GROHOME');nS+=s.length;nG+=g.length;aS+=s.reduce((a,r)=>a+r.amt,0);aG+=g.reduce((a,r)=>a+r.amt,0);
@@ -12979,7 +13104,7 @@ async function openSUReport(){
   const tp=$('#suTpl');if(tp)tp.addEventListener('click',suTemplate);
   document.addEventListener('change',async e=>{const t=e.target;if(!t)return;
     if(t.dataset&&t.dataset.sumap){const fi=+t.dataset.fi,k=t.dataset.sumap,f=SU.files[fi];if(!f)return;if(t.value==='')delete f.map[k];else f.map[k]=+t.value;suSaveMapMemo(f.sig,f.map);suBuildRows();await suLoadExisting();renderSU();return;}
-    if(t.dataset&&t.dataset.sulearn!==undefined&&t.value){const k=t.value;SU.learn[t.dataset.sulearn]={pk:k,brand:suBrandOfKey(k),at:new Date().toISOString()};try{await suSaveLearn();}catch(err){console.error('[판매엑셀] 연결 기억 실패',err);uiToast('연결을 저장하지 못했어요: '+(err.code||err.message),'warn');}suBuildRows();renderSU();return;}
+    if(t.dataset&&t.dataset.sulearn!==undefined&&t.value){const k=t.value,lp=pByKey(k);SU.learn[t.dataset.sulearn]={pk:k,...(lp?{pid:pidOf(lp)}:{}),brand:suBrandOfKey(k),at:new Date().toISOString()};try{await suSaveLearn();}catch(err){console.error('[판매엑셀] 연결 기억 실패',err);uiToast('연결을 저장하지 못했어요: '+(err.code||err.message),'warn');}suBuildRows();renderSU();return;}
     if(t.dataset&&t.dataset.suagain){SU.again=SU.again||{};SU.again[t.dataset.suagain]=t.checked;renderSU();return;}
     if(t.id==='surDate')openSUReport();});
   document.addEventListener('click',async e=>{const b=e.target.closest('[data-subrand],#suUndo,#suRep2,[data-surcopy],[data-surd]');if(!b)return;
@@ -13513,7 +13638,7 @@ async function saveChannelMarkup(){ try{ await db.collection('product-meta').doc
 async function loadVendorConfig(){
   /* 폰에서 느리던 부팅: 문서 29개를 하나씩 기다리던 것을 한꺼번에 요청(처리 순서·실패 처리는 그대로) */
   const PM_PRE={}; const pmGet=n=>PM_PRE[n]||(PM_PRE[n]=db.collection('product-meta').doc(n).get());
-  ['vendor-prices','retail-prices','price-overrides','price-todo','price-fixed','prod-cost','prod-ship','crm-map','channel-markup','cat-config','prod-order','chan-order','custom-channels','prod-cat','pkg-set','prod-type','prod-deleted','prod-rename','prod-code','prod-3pl','prod-barcode','prod-brand','brands','prod-status','promo-types','mfg-alias','prod-eol','promo-plans','launch-plans','chan-deleted','prod-material'].forEach(n=>{ pmGet(n).catch(()=>{}); });   // 먼저 모두 출발 — 실패는 아래 각 줄에서 그대로 처리
+  ['vendor-prices','retail-prices','price-overrides','price-todo','price-fixed','prod-cost','prod-ship','crm-map','channel-markup','cat-config','prod-order','chan-order','custom-channels','prod-cat','pkg-set','prod-type','prod-deleted','prod-rename','prod-code','prod-3pl','prod-barcode','prod-brand','brands','prod-status','promo-types','mfg-alias','prod-eol','promo-plans','launch-plans','chan-deleted','prod-material','prod-prev'].forEach(n=>{ pmGet(n).catch(()=>{}); });   // 먼저 모두 출발 — 실패는 아래 각 줄에서 그대로 처리
   try{ const d=await pmGet('vendor-prices'); if(d.exists&&d.data().map) VBASE=d.data().map; }catch(e){ console.warn('[vendor-prices] 로드 실패', e.code||e); }
   try{ const d=await pmGet('retail-prices'); if(d.exists&&d.data().map) VRETAIL=d.data().map; }catch(e){ console.warn('[retail-prices] 로드 실패', e.code||e); }
   try{ const d=await pmGet('price-overrides'); if(d.exists&&d.data().map) POVR=d.data().map; console.log(`[price-overrides] 직접 조정 ${Object.keys(POVR).length}칸`); }catch(e){ console.warn('[price-overrides] 로드 실패', e.code||e); }
@@ -13537,6 +13662,7 @@ async function loadVendorConfig(){
   try{ const d=await pmGet('prod-type'); if(d.exists&&d.data().map&&typeof d.data().map==='object') PTYPE=d.data().map; }catch(e){ console.warn('[prod-type] 로드 실패', e.code||e); }
   try{ const d=await pmGet('prod-deleted'); if(d.exists&&d.data().map&&typeof d.data().map==='object') PDEL=d.data().map; }catch(e){ console.warn('[prod-deleted] 로드 실패', e.code||e); }
   try{ const d=await pmGet('prod-rename'); if(d.exists&&d.data().map&&typeof d.data().map==='object'){ PNAME=d.data().map; console.log(`[prod-rename] 이름 변경 ${Object.keys(PNAME).length}건`); } }catch(e){ console.warn('[prod-rename] 로드 실패', e.code||e); }
+  await pprevLoad(pmGet);   // 2A) 이전 이름 (2026-12-10)
   try{ const d=await pmGet('prod-code'); PCODE=(d.exists&&d.data().map&&typeof d.data().map==='object')?{...d.data().map}:{}; PCODE_RULE=(d.exists&&d.data().rule)||''; PCODE_LOADED=true; console.log(`[prod-code] 자체상품코드 ${Object.keys(PCODE).length}개`); }catch(e){ console.warn('[prod-code] 로드 실패 — 자동 부여 보류', e.code||e); }
   try{ const d=await pmGet('prod-3pl'); P3PL=(d.exists&&d.data().map&&typeof d.data().map==='object')?{...d.data().map}:{}; console.log(`[prod-3pl] 3PL 코드 ${Object.keys(P3PL).length}개`); }catch(e){ console.warn('[prod-3pl] 로드 실패', e.code||e); }
   if(typeof pmLoadLogi==='function') await pmLoadLogi();   // 상품 마스터 규격·중량 · 같은 업체 묶기 (2026-12-01)
@@ -13547,15 +13673,16 @@ async function loadVendorConfig(){
   try{ const d=await pmGet('prod-barcode'); PBARCODE=(d.exists&&d.data().map&&typeof d.data().map==='object')?{...d.data().map}:{}; console.log(`[prod-barcode] 바코드 ${Object.keys(PBARCODE).length}개`); }catch(e){ console.warn('[prod-barcode] 로드 실패', e.code||e); }
   try{ const d=await pmGet('prod-brand'); if(d.exists){ const x=d.data()||{}; if(x.map&&typeof x.map==='object') PBRAND=x.map; if(x.gh&&typeof x.gh==='object') PGHLINK=x.gh; } console.log(`[prod-brand] 브랜드 지정 ${Object.keys(PBRAND).length}건 · 그로홈 연결 ${Object.keys(PGHLINK).length}건`); }catch(e){ console.warn('[prod-brand] 로드 실패', e.code||e); }
   try{ const d=await pmGet('brands'); BRAND_REG=(d.exists&&Array.isArray(d.data().list))?d.data().list:[]; applyBrandList(BRAND_REG); console.log(`[brands] 브랜드 ${BRAND_LIST.length}개`); }catch(e){ console.warn('[brands] 로드 실패 — 기본 2개로', e.code||e); }
-  try{ const d=await pmGet('prod-status'); PSTATUS=(d.exists&&d.data().map&&typeof d.data().map==='object')?{...d.data().map}:{}; console.log(`[prod-status] 상태 지정 ${Object.keys(PSTATUS).length}건`); }catch(e){ console.warn('[prod-status] 로드 실패', e.code||e); }
+  try{ const d=await pmGet('prod-status'); PSTATUS=pmvSet('status', d.exists&&d.data().map); console.log(`[prod-status] 상태 지정 ${Object.keys(PSTATUS).length}건`); }catch(e){ console.warn('[prod-status] 로드 실패', e.code||e); }
   try{ const d=await pmGet('promo-types'); if(d.exists&&Array.isArray(d.data().order)) PC_ORDER=d.data().order; }catch(e){ console.warn('[promo-types] 로드 실패', e.code||e); }
   try{ const d=await pmGet('mfg-alias'); MFG_ALIAS=(d.exists&&d.data().prod&&typeof d.data().prod==='object')?{...d.data().prod}:{}; console.log(`[mfg-alias] 제조사 가칭 ${Object.keys(MFG_ALIAS).length}건`); }catch(e){ console.warn('[mfg-alias] 로드 실패', e.code||e); }
-  try{ const d=await pmGet('prod-eol'); PEOL=(d.exists&&d.data().map&&typeof d.data().map==='object')?{...d.data().map}:{}; console.log(`[prod-eol] 단종예정 기록 ${Object.keys(PEOL).length}건`); }catch(e){ console.warn('[prod-eol] 로드 실패', e.code||e); }
+  try{ const d=await pmGet('prod-eol'); PEOL=pmvSet('eol', d.exists&&d.data().map); console.log(`[prod-eol] 단종예정 기록 ${Object.keys(PEOL).length}건`); }catch(e){ console.warn('[prod-eol] 로드 실패', e.code||e); }
   setTimeout(()=>{ try{ eolAutoCheck(); }catch(e){ console.warn('[단종예정] 확인 실패', e); } }, 1500);
-  try{ const d=await pmGet('promo-plans'); PRPLAN=(d.exists&&d.data().map&&typeof d.data().map==='object')?{...d.data().map}:{}; console.log(`[promo-plans] 프로모션 설계 ${Object.keys(PRPLAN).length}건`); }catch(e){ console.warn('[promo-plans] 로드 실패', e.code||e); }
-  try{ const d=await pmGet('launch-plans'); LPLAN=(d.exists&&d.data().map&&typeof d.data().map==='object')?{...d.data().map}:{}; console.log(`[launch-plans] 신제품 검토 ${Object.keys(LPLAN).length}건`); }catch(e){ console.warn('[launch-plans] 로드 실패', e.code||e); }
+  try{ const d=await pmGet('promo-plans'); PRPLAN=pmvSet('promo', d.exists&&d.data().map); console.log(`[promo-plans] 프로모션 설계 ${Object.keys(PRPLAN).length}건`); }catch(e){ console.warn('[promo-plans] 로드 실패', e.code||e); }
+  try{ const d=await pmGet('launch-plans'); LPLAN=pmvSet('launch', d.exists&&d.data().map); console.log(`[launch-plans] 신제품 검토 ${Object.keys(LPLAN).length}건`); }catch(e){ console.warn('[launch-plans] 로드 실패', e.code||e); }
   try{ const d=await pmGet('chan-deleted'); if(d.exists&&d.data().map&&typeof d.data().map==='object') CHDEL=d.data().map; }catch(e){ console.warn('[chan-deleted] 로드 실패', e.code||e); }
   await loadDraft();
+  pmvRefresh(true);   // 2A) 상태·단종·출시·프로모션 보기를 지금 제품 목록으로
   console.log(`[vendor] 업체단가 ${Object.keys(VBASE).length} · 정가override ${Object.keys(VRETAIL).length} · 분류 ${CATCFG.length}개 · 개정안 ${draftCount()}건(${DRAFT_META.status||'없음'})`);
 }
 /* ══════════ 제품별 채널 단가 직접 조정(오버라이드) ══════════
@@ -14267,7 +14394,7 @@ function checkSourcingImport(){
     try{
       if(P.some(p=>pKey(p)===key)){
         LPLAN[key]={...(LPLAN[key]||laNewPlan(null)),...plan};
-        await db.collection('product-meta').doc('launch-plans').set({map:{[key]:{...LPLAN[key],updatedAt:new Date().toISOString(),updatedBy:(curUser&&curUser.email)||''}}},{merge:true});
+        await db.collection('product-meta').doc('launch-plans').set({map:pmvPut('launch',key,{...LPLAN[key],updatedAt:new Date().toISOString(),updatedBy:(curUser&&curUser.email)||''})},{merge:true});
         logAct('신제품검토',name,'소싱앱 값으로 검토 업데이트');
       }else{
         await registerLaunchProduct({cat,name,spec,brand:j.brand||BRAND_DEFAULT,plan,source:'소싱앱'});
@@ -14283,7 +14410,7 @@ async function registerLaunchProduct({cat,name,spec,brand,plan,source}){
     seq:P.length, updatedAt:now, createdBy:by, source:source||'신제품 검토' });
   setPbrandKey(key,[brand||BRAND_DEFAULT]); await savePbrand();
   LPLAN[key]={...laNewPlan(null), ...(plan||{})};
-  await db.collection('product-meta').doc('launch-plans').set({map:{[key]:{...LPLAN[key],updatedAt:now,updatedBy:by}}},{merge:true});
+  await db.collection('product-meta').doc('launch-plans').set({map:pmvPut('launch',key,{...LPLAN[key],updatedAt:now,updatedBy:by})},{merge:true});
   logAct('신제품검토', `${name}${spec!=='-'?' ('+spec+')':''}`, '출시준비로 등록'+(source?` (${source})`:''));
   return key;
 }
@@ -14346,7 +14473,7 @@ const SOURCING_URL='Sourcing/Sourcing-os.html';
 function laSrcOf(k){ const pl=LPLAN[k]||{}; const pa=PADD.find(r=>`${r.cat}|${r.name}|${r.spec}`===k); return (pl.srcId||(pa&&pa.source==='소싱앱'))?{id:pl.srcId||''}:null; }
 /* 단종예정 표시 ← product-meta/prod-eol {map: pKey → {at, by, doneAt?, auto?, stockAt?}} (지우지 않고 기록으로 남김) */
 let PEOL={}, EOL_STOCK={};
-async function savePeol(){ await db.collection('product-meta').doc('prod-eol').set({map:PEOL, updatedAt:new Date().toISOString(), updatedBy:(curUser&&curUser.email)||''}); }
+async function savePeol(){ await pmvSaveWhole('eol', PEOL); }   // 2A) 바뀐 제품만 고유번호 칸 + 지금 이름 칸 (2026-12-10)
 function eolPending(p){ const e=PEOL[pKey(p)]; return !!(e && e.at && !e.doneAt && !e.off); }
 function laGroupOf(p){ const s=pstatus(p); return s==='출시' && eolPending(p) ? '단종예정' : s; }
 /* 검토 진행: 원가 · 판매가 · 마진(목표 이상) · 시장조사 → 다음 할 일 한 줄 */
@@ -14736,7 +14863,7 @@ function laQueueSave(){
   clearTimeout(_laTimer);
   _laTimer=setTimeout(async()=>{
     try{ const pl={...LPLAN[k], updatedAt:new Date().toISOString(), updatedBy:(curUser&&curUser.email)||''};
-      await db.collection('product-meta').doc('launch-plans').set({map:{[k]:pl}},{merge:true});
+      await db.collection('product-meta').doc('launch-plans').set({map:pmvPut('launch',k,pl)},{merge:true});
       $('#laSaved').textContent='저장됨 ✓ '+new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'}); uiSaved('신제품 검토');
     }catch(e){ console.error('[launch-plans] 저장 실패', e); uiToast('신제품 검토 저장 실패: '+(e.code||e.message||e),'err'); $('#laSaved').innerHTML=`<span style="color:var(--red)">저장 실패: ${esc(e.code||e.message||e)}</span>`; }
   }, 900);
@@ -14919,7 +15046,7 @@ function prEnsure(){ if(!PRPLAN[PR_KEY]) PRPLAN[PR_KEY]=prNewPlan(prProducts().f
 function prQueueSave(){
   const k=PR_KEY; $('#prSaved').textContent='저장 대기…'; clearTimeout(_prTimer);
   _prTimer=setTimeout(async()=>{
-    try{ await db.collection('product-meta').doc('promo-plans').set({map:{[k]:{...PRPLAN[k],updatedAt:new Date().toISOString(),updatedBy:(curUser&&curUser.email)||''}}},{merge:true});
+    try{ await db.collection('product-meta').doc('promo-plans').set({map:pmvPut('promo',k,{...PRPLAN[k],updatedAt:new Date().toISOString(),updatedBy:(curUser&&curUser.email)||''})},{merge:true});
       $('#prSaved').textContent='저장됨 ✓ '+new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'}); uiSaved('프로모션 설계'); }
     catch(e){ console.error('[promo-plans] 저장 실패', e); uiToast('프로모션 설계 저장 실패: '+(e.code||e.message||e),'err'); $('#prSaved').innerHTML=`<span style="color:var(--red)">저장 실패: ${esc(e.code||e.message||e)}</span>`; }
   },900);
@@ -15071,18 +15198,22 @@ function exIndex(){
     (Array.isArray(g.options)?g.options:[]).forEach(o=>(Array.isArray(o.wms)?o.wms:[]).forEach(w=>{ const k=exCodeKey(w); if(k&&!ghBy.has(k)) ghBy.set(k,g); }));
     const n=exNorm(g.name); if(n) ghName.push({g,n}); });
   ghName.sort((a,b)=>b.n.length-a.n.length);
-  const p3=new Map(); Object.entries(P3PL).forEach(([k,v])=>String(v||'').split(/[,\s]+/).forEach(w=>{ const c=exCodeKey(w); if(c&&!p3.has(c)&&P.some(p=>pKey(p)===k&&!isDeletedProd(p))) p3.set(c,k); }));
+  const p3=new Map(); Object.entries(P3PL).forEach(([k0,v])=>{ const k=keyNow(k0)||k0; String(v||'').split(/[,\s]+/).forEach(w=>{ const c=exCodeKey(w); if(c&&!p3.has(c)&&P.some(p=>pKey(p)===k&&!isDeletedProd(p))) p3.set(c,k); }); });   /* 2A) 옛 이름 칸 코드도 지금 제품 */
   /* 그로홈은 색상이 옵션인 제품 1개, 가격대시보드는 색상마다 제품 → 그로홈 제품에 이어진 제품이 여럿이면 재고 이름의 색상(규격)이 맞는 것을 고른다 */
   const ghKeys={}; Object.entries(PGHLINK).forEach(([k,gid])=>{ (ghKeys[gid]=ghKeys[gid]||[]).push(k); });
   const specOf=k=>{ const p=P.find(x=>pKey(x)===k); return p&&p.spec&&p.spec!=='-'?exNorm(p.spec):''; };
-  const pickGh=(ids,n)=>{ const ks=[...new Set(ids.flatMap(id=>ghKeys[id]||[]))]; if(!ks.length) return null;
-    return ks.find(k=>{ const sp=specOf(k); return sp.length>=2&&n.includes(sp); }) || (ks.length===1?ks[0]:null); };
+  /* 2A) 재고 이름에 바꾸기 전 규격(색상)·이름이 남아 있어도 — 지금 것 먼저, 이전 것은 쓸 수 있는 것만 (2026-12-10) */
+  const specsOf=k=>{ const p=P.find(x=>pKey(x)===k); if(!p) return []; return [specOf(k), ...prevKeysOf(p).map(x=>{ const sp=keyParts(x).spec; return sp&&sp!=='-'?exNorm(sp):''; })].filter(sp=>sp.length>=2); };
+  const pickGh=(ids,n)=>{ const ks=[...new Set(ids.flatMap(id=>ghKeys[id]||[]).map(k=>keyNow(k)||k))]; if(!ks.length) return null;
+    return ks.find(k=>{ const sp=specOf(k); return sp.length>=2&&n.includes(sp); }) || ks.find(k=>specsOf(k).some(sp=>n.includes(sp))) || (ks.length===1?ks[0]:null); };
   const pName=P.filter(p=>!isDeletedProd(p)).map(p=>({k:pKey(p),n:exNorm(p.name)})).filter(x=>x.n.length>=3).sort((a,b)=>b.n.length-a.n.length);
+  const pPrev=(()=>{ const m=new Map(), dup=new Set(); P.filter(p=>!isDeletedProd(p)).forEach(p=>prevKeysOf(p).forEach(x=>{ const n=exNorm(keyParts(x).name); if(n.length<3||pName.some(y=>y.n===n)) return; if(m.has(n)&&m.get(n)!==pKey(p)) dup.add(n); else m.set(n,pKey(p)); }));
+    return [...m].filter(([n])=>!dup.has(n)).map(([n,k])=>({k,n})).sort((a,b)=>b.n.length-a.n.length); })();
   return lot=>{
     const c=exCodeKey(lot.code), n=exNorm(lot.name);
     let g=null; if(lot.brand==='GROHOME'){ g=(c&&ghBy.get(c))||(ghName.find(x=>n===x.n||n.startsWith(x.n))||{}).g||null; }
     const ghIds=g?[g.id,...(legacy[g.id]||[]),...(Array.isArray(g.options)?g.options.map(o=>o&&o.legacyId).filter(Boolean):[])]:[];
-    const key=(c&&p3.get(c)) || (g&&pickGh([g.id,...ghIds],n)) || (pName.find(x=>n===x.n||n.startsWith(x.n))||{}).k || null;
+    const key=(c&&p3.get(c)) || (g&&pickGh([g.id,...ghIds],n)) || (pName.find(x=>n===x.n||n.startsWith(x.n))||{}).k || (pPrev.find(x=>n===x.n||n.startsWith(x.n))||{}).k || null;
     return {g, ghIds:[...new Set(ghIds)], key};
   };
 }
@@ -16043,7 +16174,7 @@ async function ccApplyCost(key,cost){
   const p=ccProducts().find(x=>pKey(x)===key); if(!p||isPackage(p)||!(cost>0)) return null;
   const prev=p.cost>0?p.cost:null; if(prev===cost) return prev;
   PCOST[key]=cost; p.cost=cost;
-  if(LPLAN[key]){ LPLAN[key].cost=cost; db.collection('product-meta').doc('launch-plans').set({map:{[key]:{cost}}},{merge:true}).catch(e=>console.warn('[launch-plans] 원가 반영 실패',e)); }
+  if(LPLAN[key]){ LPLAN[key].cost=cost; db.collection('product-meta').doc('launch-plans').set({map:pmvPut('launch',key,{...LPLAN[key]})},{merge:true}).catch(e=>console.warn('[launch-plans] 원가 반영 실패',e)); }
   return prev;
 }
 async function ccSave(note){
@@ -16273,6 +16404,7 @@ function buildState(){                        // Firestore 로드본으로 앱 �
   BASE_N=P.length;
   loadSaved();                                // localStorage 편집 오버레이 적용
   applyRenames();                             // 바뀐 제품명·규격 반영(옛 로컬 캐시보다 우선)
+  pmvRefresh();                               // 2A) 제품 이름·목록이 바뀌었으면 상태·단종·출시·프로모션·메모 보기 다시 (2026-12-10)
 }
 /* 저장된 이름 변경을 화면 제품에 입힌다. 등록상품(products-added)은 문서 자체가 바뀌므로 제외. */
 function applyRenames(){
@@ -16560,11 +16692,21 @@ function costLogDiff(){
     const a=(k in last)?last[k]:base(), b=(k in PCOST)?PCOST[k]:base(); if(a===b) return;
     const p=cpProd(k); if(!p) return;   // 이름 바뀐 옛 열쇠 등
     const rec={at:now,by,from:a,to:b}; if(via) rec.via=via;
-    db.collection('cost-log').doc(cpHash(k)).set({key:k,name:p.name,spec:p.spec||'',updatedAt:now,hist:firebase.firestore.FieldValue.arrayUnion(rec)},{merge:true})
+    db.collection('cost-log').doc(cpHash(k)).set({key:k,pid:pidOf(p),name:p.name,spec:p.spec||'',updatedAt:now,hist:firebase.firestore.FieldValue.arrayUnion(rec)},{merge:true})   /* 2A) 고유번호 칸도 */
       .catch(e=>console.warn('[원가 이력] 기록 실패', e.code||e));
   });
   PCOST_LAST={...PCOST};
 }
+/* 2A) 원가 변경 이력 읽기 = 고유번호(pid 칸) 문서 → 지금 이름 문서 → 이전 이름 문서를 모두 합침 (같은 제품의 이력 · 겹친 줄은 한 번) (2026-12-10) */
+async function costLogOf(p){ const id=pidOf(p), keys=[pKey(p),...prevKeysOf(p,true)], seen=new Set(), out=[];
+  /* 2A) 고유번호가 적힌 문서 = 그 제품 것만 · 고유번호 없는 옛 문서 = 줄마다 '그때 그 이름이던 제품'(이름을 떠난 때 기준)이 이 제품일 때만 */
+  const add=(d,k0)=>{ if(!d||!d.exists||seen.has(d.id)) return; seen.add(d.id); const x=d.data()||{}; if(x.pid&&x.pid!==id) return; const kk=x.key||k0||'';
+    (Array.isArray(x.hist)?x.hist:[]).forEach(h=>{ if(!x.pid){ const o=pByKey(kk,null,h&&h.at); if(!o||pidOf(o)!==id) return; } out.push(h); }); };
+  const [q, ...docs]=await Promise.all([db.collection('cost-log').where('pid','==',id).get().catch(e=>{ console.warn('[원가 이력] 고유번호로 찾기 실패', e.code||e); return null; }),
+    ...keys.map(k=>db.collection('cost-log').doc(cpHash(k)).get().catch(e=>{ console.warn('[원가 이력] 읽기 실패', k, e.code||e); return null; }))]);
+  if(q) q.docs.forEach(d=>add(d)); docs.forEach((d,i)=>add(d,keys[i]));
+  const u=new Map(); out.forEach(h=>{ const t=JSON.stringify([h.at,h.by,h.from,h.to,h.via||'']); if(!u.has(t)) u.set(t,h); });
+  console.log(`[원가 이력] ${prodLabel(p)} ${u.size}줄 (문서 ${seen.size}개)`); return [...u.values()]; }
 /* 제품 수정 창: 누가 넣었나 · 이력 · (마스터) 이 제품 원가·제조사를 볼 팀원 */
 async function cpRenderEditInfo(p){
   const box=$('#adCpInfo'); if(!box) return;
@@ -16583,9 +16725,8 @@ async function cpRenderEditInfo(p){
   const render=()=>{ if(!parts.length) return; box.innerHTML=parts.join('<div style="height:6px"></div>'); box.style.display=''; };
   render();
   try{
-    const d=await db.collection('cost-log').doc(cpHash(k)).get();
-    const hist=(d.exists&&Array.isArray(d.data().hist))?d.data().hist.slice():[];
-    const mh=(secAllowed&&SECKEY_DOC&&SECKEY_DOC.mfgHist&&Array.isArray(SECKEY_DOC.mfgHist[k]))?SECKEY_DOC.mfgHist[k]:[];
+    const hist=await costLogOf(p);
+    const mh=[k,...prevKeysOf(p)].flatMap(x=>(secAllowed&&SECKEY_DOC&&SECKEY_DOC.mfgHist&&Array.isArray(SECKEY_DOC.mfgHist[x]))?SECKEY_DOC.mfgHist[x]:[]);   // 2A) 이전 이름의 제조사 이력도
     const all=hist.map(h=>({at:h.at,t:`원가 ${cpWon(h.from)} → ${cpWon(h.to)}`,by:h.by,via:h.via})).concat(mh.map(h=>({at:h.at,t:`제조사 ${esc(h.from||'—')} → ${esc(h.to||'—')}`,by:h.by,via:h.via})))
       .sort((a,b)=>String(b.at).localeCompare(String(a.at))).slice(0,6);
     if(all.length && AD_EDIT===p){ parts.push(`<b>변경 이력</b><ul class="cp-hist">${all.map(h=>`<li>${esc(String(h.at).slice(0,16).replace('T',' '))} · ${h.t} · ${esc(h.by||'')}${h.via?` <span class="dim">(${esc(h.via)})</span>`:''}</li>`).join('')}</ul>`); render(); }
@@ -16747,7 +16888,8 @@ function costRefPayload(){
   // 채널 = 가격정책표 열 그대로 + 채널 수수료(config/calc.chVar · 분해원가 '채널 고르면 수수료 자동')
   const channels=dispSortCols(COLS().filter(c=>c.role!=='export')).map(c=>({uid:c.uid, code:chCode(c)||c.code||'', name:chDisp(c)||c.code||'', fee:+((CH_VAR_DEFAULT[c.code]||{}).fee)||0, brands:chBrands(c), retail:c.uid===retailUid(), vat:chVat(c)}));   // vat = 부가세 기준 → 분해원가 '판매가를 넣으면 마진'이 같은 기준(2026-12-02) · code = 화면 코드
   const list=P.filter(p=>!isDeletedProd(p)).map(p=>{ const k=pKey(p), c=effCost(p);
-    const o={k, cat:p.cat, name:p.name, spec:p.spec, brand:pbrand(p), st:pstatus(p), type:isPackage(p)?'세트':'단품', cost:(c==null||!isFinite(c))?null:c};
+    const o={k, cat:p.cat, name:p.name, spec:p.spec, brand:pbrand(p), st:pstatus(p), type:isPackage(p)?'세트':'단품', cost:(c==null||!isFinite(c))?null:c, pid:pidOf(p)};
+    const pv=prevKeysOf(p); if(pv.length) o.prev=pv;   // 2A) 이전 이름(쓸 수 있는 것만) → 분해원가가 옛 이름 카드·CS·원가 이력도 지금 제품으로
     const code=PCODE[k]||p.ghCode||''; if(code) o.code=code;
     const pr={}; channels.forEach(ch=>{ const v=effPrice(p,ch.uid); if(v!=null&&isFinite(v)) pr[ch.uid]=v; }); if(Object.keys(pr).length) o.pr=pr;   // 채널 판매가 → 계산기 [넣기]
     return o; });
@@ -16756,7 +16898,7 @@ function costRefPayload(){
 function startCostSum(){
   if(_costSumOff||TEAM_MODE||!costAllowed) return;
   _costSumOff=db.collection('cost-ref').doc('cards').onSnapshot(d=>{ const map=d.exists?(d.data().map||{}):{}, idx={}, rn=x=>{ const m=String(x||'').match(/\d+/); return m?+m[0]:0; };
-      Object.entries(map).forEach(([id,s])=>{ if(!s||!s.k||s.del) return; const b=idx[s.k];   /* s.del = 휴지통 카드(요약에 남겨만 둠 · 2026-11-26) */ if(!b||rn(s.r)>rn(b.r)||(rn(s.r)===rn(b.r)&&String(s.at||'')>String(b.at||''))) idx[s.k]={...s,id}; });   // 1차·2차… 높은 차수 → 최근
+      Object.entries(map).forEach(([id,s0])=>{ if(!s0||!s0.k||s0.del) return; const s={...s0, k:keyNow(s0.k)||s0.k}, b=idx[s.k];   /* 2A) 옛 이름 연결 카드도 */   /* s.del = 휴지통 카드(요약에 남겨만 둠 · 2026-11-26) */ if(!b||rn(s.r)>rn(b.r)||(rn(s.r)===rn(b.r)&&String(s.at||'')>String(b.at||''))) idx[s.k]={...s,id}; });   // 1차·2차… 높은 차수 → 최근
       COSTIDX=idx; console.log(`[cost-ref/cards] 원가 분해 요약 ${Object.keys(map).length}장`); GRID_DIRTY=true; refreshAll(); },
     e=>{ console.warn('[cost-ref/cards] 못 읽음(새 규칙 게시 전이면 정상) — 매입원가 옆 표시 없이 그대로', e.code||e.message||e); COSTIDX=null; });
 }
@@ -16996,7 +17138,7 @@ async function pmLoadCards(force){
 function pmCk(id){ return PMS.ck?PCC.ckMapOf(PMS.ck[id]):((PMS.ckm||{})[id]||null); }
 /* 제품마다 고를 카드: 휴지통 아닌 카드 중 차수 높은 것 → 최근 (가격정책표 꼬리표와 같은 규칙) */
 function pmCardIdx(){ const idx={}, rn=x=>{ const m=String(x||'').match(/\d+/); return m?+m[0]:0; };
-  (PMS.cards||[]).forEach(c=>{ if(c.deleted||!c.prodKey) return; const b=idx[c.prodKey]; if(!b||rn(c.round)>rn(b.round)||(rn(c.round)===rn(b.round)&&String(c.updatedAt||'')>String(b.updatedAt||''))) idx[c.prodKey]=c; });
+  (PMS.cards||[]).forEach(c=>{ if(c.deleted||!c.prodKey) return; const ck=keyNow(c.prodKey)||c.prodKey, b=idx[ck]; if(!b||rn(c.round)>rn(b.round)||(rn(c.round)===rn(b.round)&&String(c.updatedAt||'')>String(b.updatedAt||''))) idx[ck]=c; });   // 2A) 카드가 옛 이름에 연결돼 있어도
   return idx; }
 const pmN=v=>(v==null||v===''||!isFinite(+v))?null:+v;
 function pmLogiOf(k){ return PLOGI[k]||{}; }
@@ -17650,8 +17792,10 @@ const CS={q:'', v:'', kind:'', hid:false};
 const csItems=()=>Object.values((PMS.cs&&PMS.cs.items)||{}).filter(x=>x&&x.id);
 const csSort=(a,b)=>String(b.date||'').localeCompare(String(a.date||''))||String(b.at0||b.at||'').localeCompare(String(a.at0||a.at||''));
 const csVKey=n=>{ const s=String(n||'').trim(); return s?vdResolve(vdNorm(s)||s.toLowerCase()):''; };
-function csOfProd(k, all){ return csItems().filter(x=>x.prodKey===k&&(all||!x.hidden)).sort(csSort); }
-function csProdLb(x){ if(!x.prodKey) return ''; return P.some(q=>pKey(q)===x.prodKey)?idLabel(x.prodKey):(x.prodLb||''); }
+/* 2A) CS 기록의 제품 = pid 먼저 → 지금 이름 → 이전 이름 (2026-12-10 · 기록은 그대로 · 읽을 때만) */
+const csKeyNow=x=>x&&(x.prodKey||x.pid)?keyNow(x.prodKey,x.pid,x.at0||x.date):'';   // 2A) 남긴 때 그 이름이던 제품
+function csOfProd(k, all){ return csItems().filter(x=>csKeyNow(x)===k&&(all||!x.hidden)).sort(csSort); }
+function csProdLb(x){ const k=csKeyNow(x); if(!k) return ''; return P.some(q=>pKey(q)===k)?idLabel(k):(x.prodLb||''); }
 const csTxt=v=>[v.date, v.vendor, v.kind, v.text&&String(v.text).slice(0,60)].filter(Boolean).join(' · ')||'(빈 값)';
 const csWho=x=>String(x.by0||x.by||'').split('@')[0];
 /* 파일 보관 (분해원가 견적서와 같은 서버 · functions/api/cost-files) */
@@ -17679,7 +17823,7 @@ function pmCsBlock(k){ if(!pmSeeReal()) return ''; const L=csOfProd(k);
 function csOpen(id, pre){
   if(!pmSeeReal()) return; if(!PMS.cards){ pmLoadCards().then(()=>csOpen(id,pre)); return; }
   const cur=id?((PMS.cs&&PMS.cs.items)||{})[id]:null; if(id&&!cur) return;
-  const v0=cur||{date:pmToday(), vendor:(pre&&pre.vendor)||'', prodKey:(pre&&pre.prodKey)||'', lotId:'', kind:'문의', text:'', link:'', files:[]};
+  const v00=cur||{date:pmToday(), vendor:(pre&&pre.vendor)||'', prodKey:(pre&&pre.prodKey)||'', lotId:'', kind:'문의', text:'', link:'', files:[]}, v0={...v00, prodKey:csKeyNow(v00)||v00.prodKey||''};   // 2A) 옛 이름 → 지금 제품
   const prods=P.filter(p=>!isDeletedProd(p)).map(p=>({k:pKey(p), lb:idLabel(pKey(p))})).sort((a,b)=>a.lb.localeCompare(b.lb,'ko'));
   const vnames=[...new Set([...vdBuild().map(v=>v.name), ...csItems().map(x=>x.vendor), ...Object.values((PMS.lotsup&&PMS.lotsup.map)||{}).map(x=>x.sup)].map(s=>String(s||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ko'));
   const idx=pmCardIdx();
@@ -17726,10 +17870,10 @@ function csOpen(id, pre){
     sb.disabled=true; const fl=[...(el.querySelector('#csFiles').files||[])], up=[];
     try{ for(const f of fl){ chk.innerHTML=`<span class="dim">파일 올리는 중… ${esc(f.name)}</span>`; const r=await CSF.upload(f); up.push({name:r.name||f.name, key:r.key, size:r.size||f.size, type:r.type||f.type||''}); } }
     catch(e2){ console.error('[CS 첨부] 올리기 실패', e2); chk.innerHTML=`<span class="bad">파일 올리기 실패: ${esc(e2.message||e2)} — 저장 안 함</span>`; sb.disabled=false; return; }
-    const nid=id||('cs'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)), nv={date, vendor, prodKey, prodLb:prodKey?idLabel(prodKey):'', lotId, lotLb:lotId?lotLb:'', kind, text, link};
+    const nid=id||('cs'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)), nv={date, vendor, prodKey, prodLb:prodKey?idLabel(prodKey):'', lotId, lotLb:lotId?lotLb:'', kind, text, link}, pq=prodKey?pByKey(prodKey):null; if(pq) nv.pid=pidOf(pq);   // 2A) 고유번호도 같이
     try{ const out=await csPut(nid, (c,{at,by})=>{ if(!c) return {id:nid, ...nv, files:up, at0:at, by0:by, at, by, hist:[]};
-        const F=['date','vendor','prodKey','lotId','kind','text','link'], ov={}; F.forEach(f=>{ ov[f]=c[f]??''; }); ov.prodLb=c.prodLb||''; ov.lotLb=c.lotLb||'';
-        if(F.every(f=>String(nv[f])===String(ov[f]))&&!up.length) return null;
+        const F=['date','vendor','prodKey','lotId','kind','text','link'], ov={}; F.forEach(f=>{ ov[f]=c[f]??''; }); ov.prodLb=c.prodLb||''; ov.lotLb=c.lotLb||''; if(c.pid) ov.pid=c.pid;
+        if(F.every(f=>f==='prodKey'?(csKeyNow(c)||'')===prodKey:String(nv[f])===String(ov[f]))&&!up.length) return null;   // 2A) 옛 이름으로 적힌 같은 제품 = 안 바뀜
         return {...c, ...nv, files:[...(c.files||[]), ...up], at, by, hist:[{at:c.at||'', by:c.by||'', v:ov}, ...(c.hist||[])]}; });
       gridToast(out?'CS 기록 저장':'바뀐 것이 없어요'); close(); csRefresh(); }
     catch(e2){ console.error('[cost-names/_cs] 저장 실패', e2); chk.innerHTML=`<span class="bad">저장 실패: ${esc(e2.code||e2.message||e2)}</span>`; sb.disabled=false; }
@@ -17829,7 +17973,7 @@ function vdBuild(){
     const mf=real?mfgOf(p):mfgAliasOf(p); if(mf){ const g=grp(mf); link(g,p,'제조사'); g&&g.types.add('제조사'); } });
   const names=PMS.names||{}, sups=(PMS.notion&&PMS.notion.suppliers)||{};
   if(real) Object.entries(sups).forEach(([nid,s])=>{ const g=grp(s.name); if(!g) return; g.nid=nid; if(s.region) g.nregion=s.region; if(s.type) g.ntype=s.type; if(s.status) g.nst=s.status; if(s.brand) g.nbrand=s.brand; if(s.address) g.addr=s.address; });
-  (PMS.cards||[]).forEach(c=>{ if(c.deleted) return; const p=byP.get(c.prodKey)||null, nm=names[c.id]||{};
+  (PMS.cards||[]).forEach(c=>{ if(c.deleted) return; const p=byP.get(keyNow(c.prodKey))||byP.get(c.prodKey)||null, nm=names[c.id]||{};
     const rows=[...(c.rows||[]).map(r=>({r,cc:''})), ...(c.exports||[]).flatMap(x=>(x.rows||[]).filter(r=>r.mode!=='omit').map(r=>({r,cc:x.cc})))];
     rows.forEach(({r,cc})=>{ (window.PCC?PCC.vendorsOf(r):(r.vendors||[])).forEach(v=>{
       let vn=''; if(real){ const m=(nm.vsup||{})[r.id]||(nm.vsup||{})[String(r.id).split('~')[0]]||{}; vn=m[v.vid]||''; if(!vn&&v.nsid&&sups[v.nsid]) vn=sups[v.nsid].name; } else vn=v.alias||'';
@@ -17985,7 +18129,7 @@ async function mxlSrcs(kind){
   const stock=MXL.stockMap(lots, p3);
   let sec=null, cards=null;
   if(full){ sec=await mxlSecret(); cards=sec.cards; } else if(costAllowed&&!TEAM_MODE){ await pmLoadCards(); cards=PMS.cards||[]; }   // 공유용 = 카드는 유통기한(개월) 칸에만
-  const idx=MXL.cardIdx(cards||[]), ref=full?(((sec.names||{})._ref||{}).map||{}):null;
+  const idx=MXL.cardIdx(cards||[], k=>keyNow(k)), ref=full?(((sec.names||{})._ref||{}).map||{}):null;
   const srcs=live.map(p=>{ const k=pKey(p), pc=pcat(p), set=isPackage(p), card=set?null:(idx[k]||null), mx=mxOf(k);
     const s={mkey:mx.mkey, p3:P3PL[k]||'', brand:pbrand(p), name:p.name, l1:pc.l1, l2:pc.l2, l3:pc.l3, mat:PMAT[k]||'', opt:mx.opt, spec:p.spec, shelfD:(PSHELF[k]||{}).disp, cardShelfD:card?card.shelfD:null, lcode:mx.lcode, stock:stock[k]};
     if(full){ s.card=card; s.pt=effCost(p); s.mfg=set?'':(mfgOf(p)||((ref[k]||{}).mfg)||''); s.nm=card?((sec.names||{})[card.id]||{}):{}; s.sups=sec.sups; s.hsup=mx.hsup; }
@@ -18080,7 +18224,7 @@ async function mxmApply(){
   for(const x of sel){ try{
       let p=P.find(q=>pKey(q)===x.k&&!isDeletedProd(q)); if(!p){ fail.push(`${x.name} — 제품을 못 찾음(이미 바뀜?)`); continue; }
       const nm=MXM.fon.name&&x.ch.name?x.ch.name.to:p.name, sp=MXM.fon.spec&&x.ch.spec?x.ch.spec.to:p.spec;
-      if(nm!==p.name||sp!==p.spec){ const r=await renameProduct(p, nm, sp); if(r&&r.err){ fail.push(`${x.name} — ${r.err}`); continue; } }
+      if(nm!==p.name||sp!==p.spec){ const r=await renameProduct(p, nm, sp, '본부장 파일 맞추기'); if(r&&r.err){ fail.push(`${x.name} — ${r.err}`); continue; } }
       const k=pKey(p);
       if(MXM.fon.shelf&&x.ch.shelf) await pmShelfPut(k,(cur,o)=>pmShelfApply(cur,{disp:x.ch.shelf.to},o),'본부장 파일');
       const v={}; ['opt','hsup','lcode'].forEach(f=>{ if(MXM.fon[f]&&x.ch[f]) v[f]=x.ch[f].to; }); if(Object.keys(v).length) patch[k]=v;
@@ -18349,7 +18493,7 @@ async function pmExportBook(){
       const L=(PMS.cards||[]).filter(c=>!c.deleted).slice().sort((a,b)=>(a.brand||'~').localeCompare(b.brand||'~')||(a.item||'').localeCompare(b.item||'')||(PCC.roundNo(a.round)-PCC.roundNo(b.round)));
       const note=`분해원가 발주 차수 · 받은 때 ${dTxt} · 대외비(마스터) — 흰 칸만 고쳐 분해원가 › [📥 엑셀 올리기]로 올려요 · 차수 1개 = 1행 · 카드마다 맨 아래 빈 행(새 차수 자리)에 적으면 새 차수 · 맨 아래 빈 30행 = 브랜드·품목·규격(+카드 차수)로 카드를 찾아 새 차수 · 숨기려면 '숨김' 칸에 O (행을 지워도 안 빠져요) · 회색 칸(찾기용·계산·열쇠)은 고쳐도 무시 · 지금 카드 원가 줄·가격정책표 값은 안 바뀌어요`;
       s9=[[{v:note,s:4}], POXL.map(([,lb,g])=>({v:lb,s:gH(g)}))];
-      PCC.poXlRows(L.map(c=>({c, doc:(PMS.po||{})[c.id]||null})), {sale:saleOf, roots:PCC.evRoots(PMS.files), shelf:c=>pmShelfOf(c.prodKey||'', c).disp})   // 유통기한 = 생산일자 + 유통기간(차수 → 상품 마스터 표시 유통/사용기간 → 분해원가 카드) − 1일 (2026-12-08 23)
+      PCC.poXlRows(L.map(c=>({c, doc:(PMS.po||{})[c.id]||null})), {sale:saleOf, roots:PCC.evRoots(PMS.files), shelf:c=>pmShelfOf(keyNow(c.prodKey||'')||'', c).disp})   // 유통기한 = 생산일자 + 유통기간(차수 → 상품 마스터 표시 유통/사용기간 → 분해원가 카드) − 1일 (2026-12-08 23)
         .forEach(row=>s9.push(row.map((x,j)=>({v:x.v, ...(x.u?{u:x.u}:{}), s:(x.g==='po'||x.g==='tgt'||x.g==='del')?(POXL[j][0]==='qi'?7:0):x.u?10:11}))));   // 7 = 흰 칸 줄바꿈 (품질 이슈 여러 줄 · 2026-12-08 22)
       for(let k=0;k<30;k++) s9.push(POXL.map(([kk,,g])=>({v:'',s:(g==='calc'||g==='key')?11:kk==='qi'?7:0})));
       console.log(`[상품 마스터] 엑셀 ⑨ 발주 차수 카드 ${L.length}장 · 차수 ${Object.values(PMS.po||{}).reduce((a,d)=>a+((d&&d.list)||[]).length,0)}개`); }

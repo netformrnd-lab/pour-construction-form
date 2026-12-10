@@ -530,10 +530,11 @@ details.pbasic>summary .rt{margin-left:8px}
   const keyNorm = (s) => String(s == null ? "" : s).replace(/\s+/g, "").toUpperCase();
 
   // 제품마다 고를 카드: 휴지통 아닌 카드 중 차수 높은 것 → 최근 (상품 마스터·가격정책표 꼬리표와 같은 규칙)
-  function cardIdx(cards) {
+  //  keyOf = 카드에 적힌 제품 열쇠(옛 이름일 수도) → 지금 열쇠 (2026-12-10 2A · 없으면 그대로)
+  function cardIdx(cards, keyOf) {
     const idx = {}, rn = (x) => { const m = String(x || "").match(/\d+/); return m ? +m[0] : 0; };
-    (cards || []).forEach((c) => { if (!c || c.deleted || !c.prodKey) return; const b = idx[c.prodKey];
-      if (!b || rn(c.round) > rn(b.round) || (rn(c.round) === rn(b.round) && String(c.updatedAt || "") > String(b.updatedAt || ""))) idx[c.prodKey] = c; });
+    (cards || []).forEach((c) => { if (!c || c.deleted || !c.prodKey) return; const k = keyOf ? keyOf(c.prodKey) || c.prodKey : c.prodKey, b = idx[k];
+      if (!b || rn(c.round) > rn(b.round) || (rn(c.round) === rn(b.round) && String(c.updatedAt || "") > String(b.updatedAt || ""))) idx[k] = c; });
     return idx;
   }
   // 제조사 실명 (카드 '완제품 제조사' → OEM 단가·내용물·충전 줄 적용 업체) — 상품 마스터 pmCardWho(real) 와 같은 규칙 · 전체용에서만 부름
@@ -2092,9 +2093,22 @@ async function saveCard(ctx, { id, prev, prevNames, d, nm, why, org }) {   // or
 // 가격정책표에 반영 (마스터 · 2026-11-25 송희님 C) — 버튼으로만 · 몰래 안 바뀜
 //  한 번에: 가격정책표 원가(product-meta/prod-cost.map[제품]) + 원가 이력(cost-log · 가격정책표 제품 수정 창 '변경 이력'과 같은 자리)
 //          + 활동 기록(dashboard-activity) + 카드 applied·이력 + 요약(cost-ref/cards) + 가격정책표 제품 목록 사본(cost-ref/products)
+// 2A) 상품명·규격이 바뀌어도 끊기지 않게 (2026-12-10 송희님 "추천대로해") — 가격·마진 대시보드가 cost-ref/products 에 남긴 고유번호(pid)·이전 이름(prev)
+//  옛 이름으로 적힌 카드·CS·원가 이력 → 지금 제품 · 이전 이름은 지금 다른 제품 이름이 아니고 한 제품에만 있을 때만 · 저장된 값은 안 바꿈(읽을 때만)
+let REF_NOW = null, _rk = { ref: undefined, m: {}, pid: {} };
+function refKeyNow(ref, k, pid) {
+  if (_rk.ref !== ref) { const L = ((ref && ref.list) || []).filter((p) => p && p.k), cur = new Set(L.map((p) => p.k)), own = {}, m = {}, pm = {};
+    L.forEach((p) => { if (p.pid && !(p.pid in pm)) pm[p.pid] = p.k; (p.prev || []).forEach((x) => { if (!cur.has(x)) (own[x] = own[x] || new Set()).add(p.k); }); });
+    Object.entries(own).forEach(([x, st]) => { if (st.size === 1) m[x] = [...st][0]; });
+    _rk = { ref, m, pid: pm }; }
+  if (pid && _rk.pid[pid]) return _rk.pid[pid];
+  return k ? _rk.m[k] || k : k || "";
+}
+const kNow = (k, pid) => refKeyNow(REF_NOW, k, pid);
+const refAlias = (ref, m) => { ((ref && ref.list) || []).forEach((p) => { if (p && p.k) (p.prev || []).forEach((x) => { if (!(x in m) && refKeyNow(ref, x) === p.k) m[x] = p; }); }); return m; };   // 옛 이름 → 지금 제품 (지금 이름 칸은 안 덮음)
 const cpHash = (str) => { let h1 = 0x811c9dc5, h2 = 0x9747b28c; for (const ch of String(str)) { const c = ch.codePointAt(0); h1 = Math.imul(h1 ^ c, 16777619) >>> 0; h2 = Math.imul(h2 ^ c, 2246822519) >>> 0; h2 = ((h2 << 13) | (h2 >>> 19)) >>> 0; } return h1.toString(36) + h2.toString(36); };   // 가격·마진 대시보드 cpHash 와 같음
 async function applyToPriceTable(user, card, prod, unit, pt) {
-  const at = new Date().toISOString(), by = user.email || "", k = card.prodKey;
+  const at = new Date().toISOString(), by = user.email || "", k = (prod && prod.k) || card.prodKey;   // 2A) 카드가 옛 이름이어도 지금 이름 칸에
   const pcRef = db.collection("product-meta").doc("prod-cost"), crRef = refDoc("products"), cRef = cardsCol().doc(card.id);
   let from = null;
   await db.runTransaction(async (tx) => {
@@ -2105,7 +2119,7 @@ async function applyToPriceTable(user, card, prod, unit, pt) {
     const history = [{ at, by, what, why: "", ver: vid, kind: "apply", k, from: from == null ? null : from, to: unit, pa: cur.applied || null }, ...(cur.history || [])].slice(0, 100);   // [가격정책표 원가 되돌리기] 용
     addVersion(tx, { vid, id: card.id, prev: cur, at, by, what, why: "가격정책표에 반영" });
     tx.set(pcRef, { map: { [k]: unit }, updatedAt: at, updatedBy: by }, { merge: true });
-    tx.set(db.collection("cost-log").doc(cpHash(k)), { key: k, name: prod.name || "", spec: prod.spec || "", updatedAt: at, hist: FV.arrayUnion({ at, by, from: from == null ? null : from, to: unit, via: "분해원가 반영" }) }, { merge: true });
+    tx.set(db.collection("cost-log").doc(cpHash(k)), { key: k, name: prod.name || "", spec: prod.spec || "", ...(prod.pid ? { pid: prod.pid } : {}), updatedAt: at, hist: FV.arrayUnion({ at, by, from: from == null ? null : from, to: unit, via: "분해원가 반영" }) }, { merge: true });
     tx.set(db.collection("dashboard-activity").doc(), { ts: at, by, type: "원가변경", target: `${prod.name || ""} ${prod.spec && prod.spec !== "-" ? prod.spec : ""}`.trim(), detail: `분해원가 반영 · 완제품 원가 ${from == null ? "없음" : won(from)} → ${won(unit)}` });
     tx.set(cRef, { applied, history, updatedAt: at, updatedBy: by }, { merge: true });
     tx.set(refDoc("cards"), { map: { [card.id]: C.summaryOf({ ...cur, applied, updatedAt: at }, ckFor(card.id)) }, at }, { merge: true });
@@ -2117,7 +2131,7 @@ async function applyToPriceTable(user, card, prod, unit, pt) {
 // 가격정책표 반영 되돌리기 (2026-11-26) — 그 반영 전 값으로 가격정책표 원가를 다시 씀(지우지 않음 · 전 값이 '없음'이면 빈 값) + 원가 이력·활동 기록·카드 이력
 //  지금 가격정책표 값이 그 반영 값과 다르면(그 뒤 누가 바꿈) 먼저 물어봄
 async function undoApplyPriceTable(user, card, h, prod) {
-  const at = new Date().toISOString(), by = user.email || "", k = h.k, to = h.from == null ? null : +h.from;
+  const at = new Date().toISOString(), by = user.email || "", k = (prod && prod.k) || h.k, to = h.from == null ? null : +h.from;   // 2A) 그 뒤 이름이 바뀌었으면 지금 이름 칸
   const pcRef = db.collection("product-meta").doc("prod-cost"), crRef = refDoc("products"), cRef = cardsCol().doc(card.id);
   let was = null;
   await db.runTransaction(async (tx) => {
@@ -2129,7 +2143,7 @@ async function undoApplyPriceTable(user, card, h, prod) {
     const history = [{ at, by, what, why: `${whenTxt(h.at)} 반영 되돌리기`, ver: vid, kind: "unapply", k, from: was, to }, ...(cur.history || []).map((x) => (x.at === h.at && x.kind === "apply" ? { ...x, undone: at, undoneBy: by } : x))].slice(0, 100);
     addVersion(tx, { vid, id: card.id, prev: cur, at, by, what, why: "가격정책표 반영 되돌리기" });
     tx.set(pcRef, { map: { [k]: to }, updatedAt: at, updatedBy: by }, { merge: true });
-    tx.set(db.collection("cost-log").doc(cpHash(k)), { key: k, name: (prod && prod.name) || "", spec: (prod && prod.spec) || "", updatedAt: at, hist: FV.arrayUnion({ at, by, from: was, to, via: "분해원가 반영 되돌림" }) }, { merge: true });
+    tx.set(db.collection("cost-log").doc(cpHash(k)), { key: k, name: (prod && prod.name) || "", spec: (prod && prod.spec) || "", ...(prod && prod.pid ? { pid: prod.pid } : {}), updatedAt: at, hist: FV.arrayUnion({ at, by, from: was, to, via: "분해원가 반영 되돌림" }) }, { merge: true });
     tx.set(db.collection("dashboard-activity").doc(), { ts: at, by, type: "원가변경", target: nm, detail: `분해원가 반영 되돌림 · 완제품 원가 ${was == null ? "없음" : won(was)} → ${to == null ? "없음" : won(to)}` });
     tx.set(cRef, { applied: h.pa || null, history, updatedAt: at, updatedBy: by }, { merge: true });
     tx.set(refDoc("cards"), { map: { [card.id]: C.summaryOf({ ...cur, applied: h.pa || null, updatedAt: at }, ckFor(card.id)) }, at }, { merge: true });
@@ -2222,7 +2236,7 @@ function useCostData(user, role) {
     }, fail("cost-names")));
     off.push(refDoc("ck").onSnapshot((d) => { const m = (d.exists && d.data().map) || {}; CKS.m = m; console.log(`[cost-ref/ck] 대조 사본 ${Object.keys(m).length}장`); set({ ckm: m }); }, (e) => { console.warn("[cost-ref/ck] 읽기 실패 — 대조 기록을 못 읽는 계정은 카드가 모두 임시로 보임", e.code || e); set({ ckm: {} }); }));   // 2026-12-08 22
     off.push(refDoc("schedule").onSnapshot((d) => { LAST_SET = d.exists ? d.data() : null; set({ settings: LAST_SET }); }, (e) => { console.warn("[cost-ref/schedule] 읽기 실패 — 기본값으로", e.code || e); set({ settings: null }); }));
-    off.push(refDoc("products").onSnapshot((d) => { const x = d.exists ? d.data() : null; console.log(`[cost-ref/products] 제품 ${x && x.list ? x.list.length : 0}개`); set({ ref: x }); }, fail("cost-ref/products", { ref: null })));
+    off.push(refDoc("products").onSnapshot((d) => { const x = d.exists ? d.data() : null; console.log(`[cost-ref/products] 제품 ${x && x.list ? x.list.length : 0}개`); REF_NOW = x; set({ ref: x }); }, fail("cost-ref/products", { ref: null })));
     if (role === "master" || role === "sub") off.push(draftDoc().onSnapshot((d) => set({ draft: d.exists ? d.data() : null }), (e) => { console.warn("[pricing-draft] 읽기 실패", e.code || e); set({ draft: null }); }));
     if (role === "master") {
       db.collection("config").doc("seckey").get().then((d) => { const l = d.exists && Array.isArray(d.data().mfgList) ? d.data().mfgList : []; console.log(`[seckey] 제조사 가칭 ${l.length}개`); set({ mfgList: l.filter((m) => m && m.name).map((m) => ({ name: m.name, alias: m.alias || "" })) }); })
@@ -2326,7 +2340,7 @@ async function applyLineOps(ctx, ops, opt = {}) {
   const at = new Date().toISOString(), by = (user && user.email) || "";
   const reg = clone(S.notion || {});
   ["links", "lineLinks", "keyLinks", "unmatched", "ignore", "suppliers"].forEach((k) => { reg[k] = { ...(reg[k] || {}), ...((opt[k]) || {}) }; });
-  const refList = (S.ref && S.ref.list) || [], refMap = {}; refList.forEach((p) => { refMap[p.k] = p; });
+  const refList = (S.ref && S.ref.list) || [], refMap = {}; refList.forEach((p) => { refMap[p.k] = p; }); refAlias(S.ref, refMap);
   const live = (S.cards || []).filter((c) => !c.deleted);
   const work = {}, wnames = {}, prevCards = {}, prevNames = {}, created = {};
   const getCard = (c) => {
@@ -2334,7 +2348,7 @@ async function applyLineOps(ctx, ops, opt = {}) {
       work[c.id] = { ...clone(c), rows: (c.rows || []).map((r) => ({ ...clone(r), vendors: C.vendorsOf(r).map((v) => ({ ...v })), sel: C.selOf(r) })) }; }
     return work[c.id];
   };
-  const bestCardFor = (k) => live.filter((c) => c.prodKey === k).sort((a, b) => C.roundNo(b.round) - C.roundNo(a.round) || String(b.updatedAt || "").localeCompare(String(a.updatedAt || "")))[0] || null;
+  const bestCardFor = (k) => live.filter((c) => c.prodKey === k || refKeyNow(S.ref, c.prodKey) === k).sort((a, b) => C.roundNo(b.round) - C.roundNo(a.round) || String(b.updatedAt || "").localeCompare(String(a.updatedAt || "")))[0] || null;
   const newCard = (base) => {   // 카드 없음 → 새 카드 (가격표 제품이면 그 값 · 아니면 줄의 품목·규격)
     const ck = base.k || "new:" + nz(base.item) + "|" + nz(base.spec);
     if (created[ck]) return work[created[ck]];
@@ -2631,7 +2645,7 @@ function Main({ user, role }) {
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(""), 3600); return () => clearTimeout(t); }, [toast]);
   useEffect(() => { if (location.hash) try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {} }, []);
   const refList = (S.ref && S.ref.list) || [];
-  const refMap = useMemo(() => { const m = {}; refList.forEach((p) => { m[p.k] = p; }); return m; }, [S.ref]);
+  const refMap = useMemo(() => { const m = {}; refList.forEach((p) => { m[p.k] = p; }); return refAlias(S.ref, m); }, [S.ref]);   // 2A) 옛 이름 카드도 지금 제품
   useEffect(() => {   // 요약(가격정책표 '완제품 원가' 칸 꼬리표용)이 카드와 어긋나 있으면 맞춤 — 마스터가 열 때 한 번
     if (!isM || !S.cards || !S.namesReady || recon.current || S.err) return; recon.current = true;   // 대조 기록(namesReady)까지 읽은 뒤 — 카드 상태 = 대조 (2026-12-08 22)
     const exp = {}; S.cards.forEach((c) => { exp[c.id] = c.deleted ? { ...C.summaryOf(c, ckFor(c.id)), del: true } : C.summaryOf(c, ckFor(c.id)); });   // 휴지통 카드 = del 표시로 남김 (2026-11-26)
@@ -2855,7 +2869,7 @@ async function mxlCostSrcs(kind, ctx) {
   const cen = await loadCenLots(); let lots = [], stockAt = [];
   if (cen == null) miss.push("현재 재고"); else { lots = cen.flatMap((x) => x.lots.map((l) => ({ code: l && l.code, qty: l && l.qty }))); stockAt = cen.filter((x) => x.at).map((x) => ({ brand: x.brand, at: x.at })); }
   const p3m = {}; if (p3) list.forEach((p) => { if (p3[p.k]) p3m[p.k] = p3[p.k]; });
-  const stock = M.stockMap(lots, p3m), live = (S.cards || []).filter((c) => !c.deleted), idx = M.cardIdx(live);
+  const stock = M.stockMap(lots, p3m), live = (S.cards || []).filter((c) => !c.deleted), idx = M.cardIdx(live, (k) => refKeyNow(S.ref, k));   // 2A) 옛 이름 카드도 지금 제품 줄
   const nm = full ? S.names || {} : null, ref = full ? S.refNames || {} : null, sups = full ? ((S.notion && S.notion.suppliers) || {}) : null, hs = full ? (((S.names || {})._mxsup || {}).map || {}) : null;
   const srcs = list.map((p) => { const k = p.k, set = p.type === "세트", card = set ? null : idx[k] || null, c = cat ? cat[k] || {} : null, x = (mx || {})[k] || {};
     const s = { mkey: x.mkey || "", p3: (p3 || {})[k] || "", brand: p.brand, name: p.name, l1: c ? c.l1 || "POUR공법" : "", l2: c && c.l2 != null && c.l2 !== "" ? c.l2 : p.cat || "", l3: c ? c.l3 || "" : "",
@@ -3727,7 +3741,7 @@ function CardSheet({ id, ctx, onClose, onSaved }) {
   const knownNames = useMemo(() => { const s = new Set(); Object.values(S.names || {}).forEach((n) => { if (n.mfg) s.add(n.mfg); Object.values(n.sup || {}).forEach((v) => v && s.add(v)); Object.values(n.vsup || {}).forEach((m) => Object.values(m || {}).forEach((v) => v && s.add(v))); }); return [...s].sort(); }, [S.names]);
   const brandList = useMemo(() => [...new Set([...(S.cards || []).map((c) => c.brand).filter(Boolean), "POUR스토어", "GROHOME", "바라스데이"])], [S.cards]);
   const prodOpts = useMemo(() => refList.filter((p) => p.type !== "세트").map((p) => ({ k: p.k, lb: `${p.name}${p.spec && p.spec !== "-" ? " " + p.spec : ""} · ${(p.brand || []).join("/")} · ${ST_NAME[p.st] || p.st || ""}` })), [refList]);
-  const [prodTxt, setProdTxt] = useState(() => (d.prodKey ? ((prodOpts.find((o) => o.k === d.prodKey) || {}).lb || d.prodLabel || d.prodKey) : ""));
+  const [prodTxt, setProdTxt] = useState(() => (d.prodKey ? ((prodOpts.find((o) => o.k === refKeyNow(S.ref, d.prodKey)) || {}).lb || d.prodLabel || d.prodKey) : ""));   // 2A) 옛 이름 카드 = 지금 제품 이름
   const pickProd = (v) => { setProdTxt(v); const o = prodOpts.find((x) => x.lb === v); if (o) { const p = refMap[o.k]; setD((c) => ({ ...c, prodKey: o.k, prodLabel: `${p.name}${p.spec && p.spec !== "-" ? " " + p.spec : ""}` })); } else if (!v.trim()) setD((c) => ({ ...c, prodKey: "", prodLabel: "" })); };
   const curs = useMemo(() => { const s = new Set(); d.rows.forEach((r) => r.vendors.forEach((v) => { if (v.cur) s.add(v.cur); })); Object.keys(d.fx || {}).forEach((k) => { if (String(d.fx[k]).trim()) s.add(k); }); if (!s.size && d.origin === "수입") s.add("USD"); return [...s]; }, [d.rows, d.fx, d.origin]);
   const save = async () => {
@@ -3995,7 +4009,7 @@ function CardSheet({ id, ctx, onClose, onSaved }) {
       ${(() => { const k = C.classSums(live, x), w0 = (v) => W(v, 0);   /* 1개당 원가 한 줄 (2026-12-01 송희님 '개당 원가가 바로 보이게') */
         if (C.qtyNeed(live)) return html`<div class="unitline qneed-line"><span class="ul-l">1개당 원가 (V-)${cc ? ` (${cc})` : ""}</span> <b class="ul-t qneed">수량 필요</b> <span>— 생산 수량을 넣으면 원가가 계산돼요 <span class="dim">(기본 정보 › 생산 수량 · 지금은 개당 금액이 모두 0)</span></span></div>`;   /* 2026-12-03 송희님 12-c */
         return html`<div class="unitline" title="개당 금액(적용 업체 · 부가세 별도) 합 — 상품원가 = 내용물·충전·OEM 단가·향료·공임·간접비 · 부자재 = 용기·캡·라벨·단상자·파우치·구성품·아웃박스 · 물류·1회 = 수입 물류·관세·입고 이동·1회 비용·기타"><span class="ul-l">1개당 원가 (V-)${cc ? ` (${cc})` : ""}</span> <b class="ul-t">${w0(x.unit)}</b> <span class="ul-eq">=</span> 상품 <b>${w0(k.p)}</b> <span class="ul-eq">+</span> 부자재 <b>${w0(k.s)}</b> <span class="ul-eq">+</span> 물류·1회 <b>${w0(k.l)}</b>${live.need ? html` <span class="tag need">분해 필요</span>` : ""}</div>`; })()}
-      ${poOn && html`<${PoHead} ctx=${ctx} card=${card} live=${liveDom} x=${x} prodKey=${live.prodKey} D=${poD} sel=${selP ? selP.id : ""} setSel=${pickPo} onAdd=${addPo} aux=${aux} qcAll=${(S.qc || {})[card.id] || null} csAll=${S.cs} chAll=${chAll} setChAll=${setChAll} goCs=${goCs} />`}
+      ${poOn && html`<${PoHead} ctx=${ctx} card=${card} live=${liveDom} x=${x} prodKey=${refKeyNow(S.ref, live.prodKey)} D=${poD} sel=${selP ? selP.id : ""} setSel=${pickPo} onAdd=${addPo} aux=${aux} qcAll=${(S.qc || {})[card.id] || null} csAll=${S.cs} chAll=${chAll} setChAll=${setChAll} goCs=${goCs} />`}
       ${selP && html`<${Po4} ctx=${ctx} live=${liveDom} x=${x} p=${selP} edOn=${poEd} setEd=${setEdP} onAdd=${addPo} />`}
       ${selP && html`<${PoTab} ctx=${ctx} card=${card} live=${liveDom} D=${poD} setD=${setPoD} open=${poOpen} setOpen=${setPoOpen} ro=${ro} embed=${true} sel=${poEd ? selP.id : ""} onPick=${pickPo} onAdd=${addPo} goCost=${() => setPoSel("")} />`}
       ${!selP && ckOn && ckLine()}
@@ -4237,7 +4251,8 @@ function CsPanel({ cs, prodKey }) {
 const CS_KINDS_C = ["문의", "불량", "답변", "테스트", "기타"];
 function CsChat({ ctx, prodKey, prodLb, defVendor, vendors, po, poList }) {   // po = 원가 탭에서 고른 차수 (그 차수 CS 표시 · 남길 때 기본 차수)
   const { S, isM, user, setToast } = ctx;
-  const all = Object.values((S.cs && S.cs.items) || {}).filter((x) => x && x.prodKey === prodKey && !x.hidden)
+  const pk = refKeyNow(S.ref, prodKey), pid = ((ctx.refMap || {})[pk] || {}).pid || "";   // 2A) 옛 이름으로 남긴 CS 도 지금 제품 · 새로 남기면 지금 이름 + 고유번호
+  const all = Object.values((S.cs && S.cs.items) || {}).filter((x) => x && (x.prodKey === prodKey || refKeyNow(S.ref, x.prodKey, x.pid) === pk) && !x.hidden)
     .sort((a, b) => String(a.date || "").localeCompare(String(b.date || "")) || String(a.at0 || "").localeCompare(String(b.at0 || "")));
   const groups = []; all.forEach((x) => { const v = String(x.vendor || "").trim() || "(업체 없음)"; let g = groups.find((y) => y.v === v); if (!g) groups.push((g = { v, L: [] })); g.L.push(x); });
   const nBad = all.filter((x) => C.csKindOf(x) === "불량").length;
@@ -4250,7 +4265,7 @@ function CsChat({ ctx, prodKey, prodLb, defVendor, vendors, po, poList }) {   //
     const text = String(f.text || "").trim(), v = String(vend || "").trim(); if (!isM || busy) return;
     if (!text) { setToast("글을 넣어 주세요"); return; } if (!v) { setToast("업체 이름을 넣어 주세요"); return; }
     setBusy(true); const at = new Date().toISOString(), by = (user && user.email) || "", id = "cs" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-    const nx = { id, date: ctx.today, vendor: v, prodKey, prodLb: prodLb || "", lotId: "", lotLb: "", kind: f.kind || "기타", text, summary: String(f.summary || "").trim(), ev: String(f.ev || "").trim(), po: poId || "", link: "", files: [], at0: at, by0: by, at, by, hist: [] };
+    const nx = { id, date: ctx.today, vendor: v, prodKey: pk || prodKey, ...(pid ? { pid } : {}), prodLb: prodLb || "", lotId: "", lotLb: "", kind: f.kind || "기타", text, summary: String(f.summary || "").trim(), ev: String(f.ev || "").trim(), po: poId || "", link: "", files: [], at0: at, by0: by, at, by, hist: [] };
     try { await namesCol().doc("_cs").set({ items: { [id]: nx }, updatedAt: at, updatedBy: by }, { merge: true }); console.log("[cost-names/_cs] CS 1건 남김"); setF((o) => ({ ...o, text: "", summary: "", ev: "" })); setToast("CS 이력에 남겼어요"); }
     catch (e) { console.error("[cost-names/_cs] 저장 실패", e); setToast("못 남겼어요: " + (e.code || e.message)); }
     setBusy(false);
@@ -4413,7 +4428,7 @@ function PoHead({ ctx, card, live, x, prodKey, D, sel, setSel, onAdd, aux, qcAll
   const mOf = (cost, ch, price) => (cost == null || !(price > 0) ? null : C.ptMargin(price, cost, ship, ch && typeof ch.vat === "string" ? ch.vat : ""));
   const qn = C.qtyNeed(live), base = qn ? null : x.unit, unitOf = (p) => (p ? C.poCalc(live, p, x).unit : base);
   const lots = useMemo(() => lotsOfProd(prodKey, aux.shelf, aux.p3, aux.cen, cardM).map((l) => ({ ...l, po: C.poMatchLot(live, D.list, l, cardM) })), [prodKey, aux, cardM, live, D.list]);
-  const sm = useMemo(() => C.salesMonths(salesOfK(aux.sales, prodKey), ctx.today, 3), [aux.sales, prodKey, ctx.today]);
+  const sm = useMemo(() => C.salesMonths(salesOfK(aux.sales, prodKey) || ((prod && prod.prev) || []).map((k) => salesOfK(aux.sales, k)).find(Boolean) || null, ctx.today, 3), [aux.sales, prodKey, prod, ctx.today]);   // 2A) 보낸 뒤 이름이 바뀌었으면 이전 이름 칸
   const btn = (p) => { const u = unitOf(p), m = bc ? mOf(u, bc.ch, bc.price) : null, on = (p ? p.id : "") === (sp ? sp.id : ""), qd = p ? C.qcSum(C.qcList(qcAll, p.id)).dot : "";
     return html`<button key=${p ? p.id : "_base"} type="button" role="tab" aria-selected=${on} class=${"pob" + (on ? " on" : "") + (m && m.amt < 0 ? " neg" : "")} onClick=${() => setSel(p ? p.id : "")}>
       <b>${p ? p.name || "(이름 없음)" : "지금 기준"}</b>${p ? (p.st !== "done" ? html`<span class="pob-s">예상</span>` : "") : html`<span class="pob-s">대조용</span>`}${qd ? html`<span class=${"qdot " + qd} title=${qd === "bad" ? "입고검사 불합격 있음" : "입고검사 조건부 있음"}></span>` : ""}
@@ -4441,7 +4456,7 @@ function PoHead({ ctx, card, live, x, prodKey, D, sel, setSel, onAdd, aux, qcAll
       <span>최근 3개월 판매 ${salesTxt}</span></div>`; }
   else { const soon = lots.filter((l) => l.exp).slice(0, 1)[0], tq = lots.reduce((a, l) => a + (C.num(l.qty) || 0), 0), un = lots.filter((l) => !l.po).length;
     L3 = html`<div class="pol"><span class="pol-l">유통·재고</span>${lots.length ? html`<span>로트 <b>${lots.length}개</b> · 재고 <b>${won(tq)}개</b></span><i>·</i><span>가장 빠른 유통기한 <b>${soon ? dTxt(soon.exp) : "—"}</b> ${soon ? lfTag(soon.exp) : ""}</span>${un ? html`<i>·</i><span class="dim">차수 못 맞춘 로트 ${un}개 (확인 필요)</span>` : ""}` : html`<span class="dim">재고 데이터 없음 (상품 마스터 로트 · 3PL 재고)</span>`}<i>·</i><span>최근 3개월 판매 ${salesTxt}</span></div>`; }
-  const csN = sp ? Object.values((csAll && csAll.items) || {}).filter((y) => y && !y.hidden && y.prodKey === prodKey && C.csOfPo(y, sp, vis)).length : 0;
+  const csN = sp ? Object.values((csAll && csAll.items) || {}).filter((y) => y && !y.hidden && (y.prodKey === prodKey || refKeyNow(S.ref, y.prodKey, y.pid) === prodKey) && C.csOfPo(y, sp, vis)).length : 0;
   return html`<div class="pohead">
     <div class="pobtns" role="tablist" aria-label="원가 기준 — 지금 기준 · 발주 차수">${btn(null)}${vis.map(btn)}${isM && html`<button type="button" class="pob add" onClick=${onAdd}>＋ 차수 추가</button>`}</div>
     <div class="polines">${L1}${chTbl}${L2}${L3}</div>
@@ -4475,7 +4490,7 @@ let PSHELF_P = null, PSHELF_M = null;
 const loadPShelf = () => { if (!PSHELF_P) PSHELF_P = db.collection("product-meta").doc("prod-shelf").get()
   .then((d) => { const m = (d.exists && d.data().map) || {}; console.log(`[product-meta/prod-shelf] 유통기간 ${Object.keys(m).length}개`); PSHELF_M = m; return m; })
   .catch((e) => { console.warn("[product-meta/prod-shelf] 못 읽음 — 분해원가 카드 유통기간으로 보여요", e.code || e); PSHELF_M = null; return null; }); return PSHELF_P; };
-const shelfMOf = (c, m) => { const v = m && c && c.prodKey && m[c.prodKey] ? C.num(m[c.prodKey].disp) : null; if (v != null) return { m: v, src: "pm" }; const w = C.num(c && c.shelfD); return w != null ? { m: w, src: "card" } : { m: null, src: "" }; };
+const shelfMOf = (c, m) => { const kk = c && c.prodKey ? kNow(c.prodKey) : "", v = m && kk && m[kk] ? C.num(m[kk].disp) : null; if (v != null) return { m: v, src: "pm" }; const w = C.num(c && c.shelfD); return w != null ? { m: w, src: "card" } : { m: null, src: "" }; };
 const SHELF_SRC = { pm: "상품 마스터", card: "분해원가 카드" };
 const lfT = (lf) => (lf.lb && lf.lb !== lf.t ? lf.lb + " · " : "") + lf.t;   // 남은 기간 글자 = '임박 · 5개월 남음' (25)
 // ══ 25) 원가·차수 한 화면 (2026-12-09 송희님) — 읽기만: 택배비 product-meta/prod-ship · 3PL 코드 prod-3pl · 공용 재고(커머스본부 expiryLots) · 판매 요약 cost-ref/sales(있으면) · 한 번만 읽음 · 못 읽으면 그 칸만 빈칸 ══
@@ -4745,13 +4760,13 @@ function ApplyButton({ ctx, card, live, x, prod, pt, dirty }) {
 }
 function ReqButton({ ctx, card, live, unit, pt }) {
   const { S, user, setToast } = ctx, [busy, setBusy] = useState(false);
-  const dr = S.draft, pend = dr && dr.cost && dr.cost[live.prodKey] != null ? Math.round(+dr.cost[live.prodKey]) : null;
+  const pk = refKeyNow(S.ref, live.prodKey), dr = S.draft, pend = dr && dr.cost && dr.cost[pk] != null ? Math.round(+dr.cost[pk]) : null;   // 2A) 지금 이름 칸
   if (pend === unit) return html`<button type="button" class="tbtn" disabled>승인 대기 중 · ${won(unit)}원 (가격정책표 개정안)</button>`;
   const req = async () => {
     if (!card || !confirm(`가격정책표 완제품 원가 ${pt == null ? "(없음)" : won(pt) + "원"} → ${won(unit)}원\n반영 요청할까요?\n\n· 가격정책표 개정안에 담기고, 마스터가 가격정책표에서 승인해야 바뀌어요.`)) return;
     setBusy(true);
     try {
-      const at = new Date().toISOString(), by = user.email || "", k = live.prodKey;
+      const at = new Date().toISOString(), by = user.email || "", k = pk;
       const line = `분해원가: ${live.item} ${live.spec} 완제품 원가 ${pt == null ? "없음" : won(pt)} → ${won(unit)}`;
       let mode = "";
       await db.runTransaction(async (tx) => {
@@ -5428,7 +5443,7 @@ function LinkSheet({ ctx, onClose }) {
   const un = Object.values(reg.unmatched || {}).filter((u) => u && (showN || u.src === "sheet")).sort((a, b) => String(a.src).localeCompare(String(b.src)) || String(a.supplier).localeCompare(String(b.supplier)) || String(a.title).localeCompare(String(b.title)));
   const live = (S.cards || []).filter((c) => !c.deleted);
   const opts = useMemo(() => [...live.map((c) => ({ v: c.id, lb: `카드 · ${c.item} ${c.spec || ""} · ${c.brand || ""} · ${c.round || ""}`.replace(/\s+/g, " ") })),
-    ...refList.filter((p) => p.type !== "세트" && !live.some((c) => c.prodKey === p.k)).map((p) => ({ v: "p:" + p.k, lb: `가격표(카드 없음) · ${p.name} ${p.spec && p.spec !== "-" ? p.spec : ""} · ${(p.brand || []).join("/")}`.replace(/\s+/g, " ") }))], [S.cards, refList]);
+    ...refList.filter((p) => p.type !== "세트" && !live.some((c) => c.prodKey === p.k || refKeyNow(S.ref, c.prodKey) === p.k)).map((p) => ({ v: "p:" + p.k, lb: `가격표(카드 없음) · ${p.name} ${p.spec && p.spec !== "-" ? p.spec : ""} · ${(p.brand || []).join("/")}`.replace(/\s+/g, " ") }))], [S.cards, refList]);
   const [pick, setPick] = useState({}), [busy, setBusy] = useState("");
   const P = (u) => pick[u.key] || { t: u.suggest ? (opts.find((o) => o.v === u.suggest) || {}).lb || "" : "", row: "", rname: u.comp.name || u.title || "", kind: u.comp.kind || "",
     nItem: u.product.name || u.title || "", nSpec: u.product.spec || "", nBrand: "" };
@@ -5499,7 +5514,7 @@ function LinkSheet({ ctx, onClose }) {
 
 // ── 기존 제품 → 카드 자동 생성 (2026-11-25 송희님 4번: 판매중·준비중 전부(세트 제외) · 공급업체 넷폼 = 자체생산 · 그 밖 = 국내 OEM · 모두 임시) ──
 function seedCandidates(S, refList) {
-  const have = new Set((S.cards || []).map((c) => c.prodKey).filter(Boolean)), ids = new Set((S.cards || []).map((c) => c.id));
+  const have = new Set((S.cards || []).flatMap((c) => (c.prodKey ? [c.prodKey, refKeyNow(S.ref, c.prodKey)] : []))), ids = new Set((S.cards || []).map((c) => c.id));
   const base = refList.filter((p) => p.st === "출시" || p.st === "출시준비");
   const sets = base.filter((p) => p.type === "세트"), list = base.filter((p) => p.type !== "세트" && !have.has(p.k) && !ids.has(C.seedId(p.k)));
   return { list, sets, had: base.filter((p) => p.type !== "세트").length - list.length };

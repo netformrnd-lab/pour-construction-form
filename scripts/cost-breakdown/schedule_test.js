@@ -1,5 +1,6 @@
 // 분해원가 '일정' 계산 시험 (가짜 숫자) — 2026-11-25
 // 영업일(주말·한국 공휴일 뺌) · 리드타임 글자 → 숫자 · 단계 · 병목 · 업체 바꾸면 상차 가능일
+// 2026-12-11 28) 뒤: 이 파일 = 생산처 없음(fill "none" · 예전 나란히 계산) 시험 · 생산처(충진·임가공) 순서 계산 = fill_test.js
 // 사용: node schedule_test.js [pourstore-cost.html]
 const fs = require("fs"), vm = require("vm"), path = require("path"), assert = require("assert");
 const file = process.argv[2] || path.join(__dirname, "..", "..", "pourstore-cost.html");
@@ -10,7 +11,7 @@ let n = 0; const ok = (name, f) => { f(); n++; console.log("  ✓", name); };
 const V = (vid, price, o = {}) => ({ vid, alias: "", price, vat: "V-", cur: "", moq: "", lead: "", qd: "견적", vu: "", memo: "", ...o });
 const R = (id, kind, name, vendors, sel = "A") => C.syncRow({ id, kind, name, inMfg: "별도", per: kind === "1회 비용" ? "1회" : "개당", usage: 1, st: "", sel, vendors });
 const TODAY = "2026-11-25";   // 수요일
-const base = () => ({ qty: 1000, rows: [
+const base = () => ({ qty: 1000, sched: { fill: "none" }, rows: [
   R("m1", "내용물", "원료", [V("A", 2000, { lead: "2주" }), V("B", 1900, { lead: 60 })]),
   R("m2", "용기", "용기", [V("A", 300, { lead: "10일" }), V("B", 280, { lead: 15, ship: 20 })]),
   R("p1", "라벨", "라벨", [V("A", 40, { lead: "" }), V("B", 38, { lead: 25 })]),
@@ -41,11 +42,11 @@ ok("라벨 = 인쇄 단계로 (원자재 병목 후보 아님) · 리드타임 �
   assert.equal(x.bottleneck.id, "label"); assert.equal(x.bottleneck.date, "2027-01-18"); });
 ok("상차 가능일 = 생산 시작 + 생산 12 + 로스 10 + 입고 3 (영업일) = 2027-02-24 (설날 연휴 뺌)", () => { assert.equal(x.prodStart, "2027-01-18"); assert.equal(x.ready, "2027-02-24"); assert.equal(x.ready, cal.add("2027-01-18", 25)); });
 ok("[시작함] 체크 + 시작일 → 그날부터 · 뒤 단계가 당겨짐", () => {
-  const c = base(); c.sched = { po: "", steps: C.schedSteps(c, null).map((s) => (s.id === "gs" ? { ...s, started: true, start: "2026-11-20" } : s.id === "docs" ? { ...s, started: true, start: "2026-11-23" } : s)) };
+  const c = base(); c.sched = { fill: "none", po: "", steps: C.schedSteps(c, null).map((s) => (s.id === "gs" ? { ...s, started: true, start: "2026-11-20" } : s.id === "docs" ? { ...s, started: true, start: "2026-11-23" } : s)) };
   const y = C.schedule(c, null, TODAY), s = Object.fromEntries(y.steps.map((a) => [a.id, a]));
   assert.equal(s.docs.e, "2026-11-27"); assert.equal(s.docs.est, false); assert.equal(s.cert.s, "2026-11-30"); assert.ok(y.ready < x.ready); });
 ok("인증 '변경신고·VOC' 15영업일로 고르면 5영업일 빨라짐", () => {
-  const c = base(); c.sched = { po: "", steps: C.schedSteps(c, null).map((s) => (s.id === "cert" ? { ...s, opt: 1, days: 15 } : s)) };
+  const c = base(); c.sched = { fill: "none", po: "", steps: C.schedSteps(c, null).map((s) => (s.id === "cert" ? { ...s, opt: 1, days: 15 } : s)) };
   assert.equal(cal.diff(x.ready, C.schedule(c, null, TODAY).ready), -5); });
 
 console.log("■ 업체를 바꾸면");
@@ -56,7 +57,7 @@ ok("원료 A(2주) → B(60영업일) = 원자재가 병목이 됨 · 상차 가
 ok("라벨 A(리드타임 없음 → 10) → B(25영업일) = 라벨 인쇄 단계가 25영업일 → +15영업일", () => {
   const w = C.swapDays(base(), null, TODAY, "p1", "B"); assert.equal(w.days, 15); });
 ok("라벨 인쇄 기간을 단계에서 직접 고치면(byV false) 업체를 바꿔도 그 값", () => {
-  const c = base(); c.sched = { po: "", steps: C.schedSteps(c, null).map((s) => (s.id === "label" ? { ...s, days: 12, byV: false } : s)) };
+  const c = base(); c.sched = { fill: "none", po: "", steps: C.schedSteps(c, null).map((s) => (s.id === "label" ? { ...s, days: 12, byV: false } : s)) };
   assert.equal(C.swapDays(c, null, TODAY, "p1", "B").days, 0); });
 ok("용기 B(15 + 해상·통관 20 = 35영업일)도 라벨 인쇄보다 빠르면 '같음'(0)", () => assert.equal(C.swapDays(base(), null, TODAY, "m2", "B").days, 0));
 

@@ -4226,23 +4226,45 @@ table.pm-lot.exr tr.risk td{background:#FFFBF5}
     return STEP_TPL.map((t) => ({ ...t, after: [...t.after], days: sd[t.id] != null && sd[t.id] !== "" ? +sd[t.id] : t.days, use: t.pkg === "라벨" ? has(/라벨/) : t.pkg === "단상자" ? has(/단상자/) : true, started: false, start: "" }));
   }
   const pkgOfRow = (r) => { const t = (r.kind || "") + " " + (r.name || ""); return /단상자/.test(t) ? "단상자" : /라벨/.test(t) ? "라벨" : ""; };
+  // ── 28) OEM·충진 순서 (2026-12-11 송희님 "부자재를 충진/임가공 제조사에 전달해야 최종 완제품 생산" · '1가') ──
+  //  생산처(충진·임가공) 줄 하나 = card.sched.fill (줄 id | "self" 용인공장 자체 충진 | "none" 생산처 없음 = 예전처럼 나란히) · 비면 기본 = 구분이 내용물·충전 / OEM 단가 / 공임인 첫 줄 · 없으면 none
+  //  나머지 줄 '생산처로 보냄' = card.sched.send {줄 id: true|false} (고친 줄만 저장) · 기본 켬 = 용기·캡·라벨·단상자·파우치·구성품·아웃박스·향료 (+ 생산처가 아닌 내용물·충전 = 생산처에 들어가는 내용물)
+  //  생산처까지 이동 = card.sched.move (영업일 · 비면 2)
+  //  부자재 생산처 도착 = 그 줄 입고 예정일(라벨·단상자 = 인쇄 단계 끝) + 이동 → 충진 시작 = 보낸 부자재 중 가장 늦은 도착 다음 영업일 → 충진 끝 = 도착일 + 생산처 리드타임(부자재 도착 후 · 영업일) → (+ 생산처 해상·통관) → 로스 + 입고 → 발주상차 가능일
+  //  값이 없는 예전 카드 = 이 기본값으로 계산만 (저장 안 함)
+  const FILL_KINDS = ["내용물·충전", "OEM 단가", "공임"], SEND_KINDS = ["용기", "캡", "라벨", "단상자", "파우치", "구성품", "아웃박스", "향료"], MOVE_DEF = 2, FILL_SELF = "self", FILL_NONE = "none";
+  const schedRows = (card) => ((card && card.rows) || []).filter((r) => r && !rowEmpty(r) && !NONMAT_KINDS.includes(r.kind || ""));
+  //  → { mode: row | self | none, id, row, auto(기본값으로 고름), lost(저장한 줄이 없어져 기본값으로) }
+  function fillPick(card) {
+    const f = String(((card && card.sched) || {}).fill || ""), rows = schedRows(card);
+    if (f === FILL_SELF) return { mode: "self", id: FILL_SELF, row: null, auto: false, lost: false };
+    if (f === FILL_NONE) return { mode: "none", id: FILL_NONE, row: null, auto: false, lost: false };
+    const hit = f ? rows.find((r) => r.id === f) : null; if (hit) return { mode: "row", id: hit.id, row: hit, auto: false, lost: false };
+    const d = rows.find((r) => FILL_KINDS.includes(r.kind || ""));
+    return d ? { mode: "row", id: d.id, row: d, auto: true, lost: !!f } : { mode: "none", id: FILL_NONE, row: null, auto: true, lost: !!f };
+  }
+  const sendDef = (r) => SEND_KINDS.includes((r && r.kind) || "") || ((r && r.kind) || "") === "내용물·충전";
+  function sendOf(card, r) { const m = ((card && card.sched) || {}).send || {}; return m[r.id] != null ? m[r.id] !== false : sendDef(r); }
+  function moveOf(card) { const n = num(((card && card.sched) || {}).move); return n == null ? MOVE_DEF : Math.max(0, Math.round(n)); }
   function schedule(card, set, today) {
     const S = { ...SCHED_DEF, ...(set || {}) }, cal = bdCal(S.holidays || HOLIDAYS_KR), T = parseDate(today) || today, sc = (card && card.sched) || {};
     const T0 = cal.on(T), po = parseDate(sc.po) || T;
     const mats = [], prods = [], unknown = [], pkgLead = {};
     const steps = schedSteps(card, S).map((x) => ({ ...x, after: [...(x.after || [])] })), by = {};
+    const fp = fillPick(card), chain = fp.mode !== "none", mv = moveOf(card); let fillIt = null;
     // 라벨·단상자 줄 = 인쇄 단계로 계산 (신고번호·디자인 뒤에만 인쇄) — 적용 업체 리드타임이 숫자면 그 단계 기간 = 그 값
     const pkgUsed = steps.filter((st) => st.pkg && st.use !== false).map((st) => st.pkg);
     ((card && card.rows) || []).forEach((r) => {
       if (rowEmpty(r)) return; const kind = r.kind || ""; if (NONMAT_KINDS.includes(kind)) return;
       const sel = selOf(r), v = vendorsOf(r).find((x) => x.vid === sel) || {}, ld = leadDays(v.lead), sh = leadDays(v.ship) || 0;
       const it = { id: r.id, name: r.name || kind, kind, vid: sel, lead: ld, ship: sh, unknown: ld == null };
+      if (chain && fp.mode === "row" && r.id === fp.id) { it.fill = true; fillIt = it; prods.push(it); if (ld == null) unknown.push(it.name); return; }   // 생산처 = 부자재 도착 후 기간
+      if (chain) it.send = sendOf(card, r);
       const pg = pkgOfRow(r);
       if (pg && pkgUsed.includes(pg)) { it.via = pg; it.unknown = false; if (ld != null) pkgLead[pg] = Math.max(pkgLead[pg] ?? 0, ld + sh); mats.push(it); return; }
-      if (PROD_KINDS.includes(kind)) prods.push(it); else { it.arr = cal.add(po, (ld || 0) + sh); mats.push(it); }
-      if (ld == null) unknown.push(it.name);
+      if (!chain && PROD_KINDS.includes(kind)) prods.push(it); else { it.arr = cal.add(po, (ld || 0) + sh); mats.push(it); }
+      if (ld == null && (!chain || it.send)) unknown.push(it.name);
     });
-    const pk = prods.filter((p) => !p.unknown), mfgDef = !pk.length, mfg = mfgDef ? +(num(S.mfg) ?? 15) : Math.max(...pk.map((p) => p.lead + p.ship));
     steps.forEach((st) => {
       st.fromV = !!(st.pkg && st.byV !== false && pkgLead[st.pkg] != null);
       const d = st.fromV ? pkgLead[st.pkg] : Math.max(0, Math.round(num(st.days) ?? 0)), deps = st.after.map((id) => by[id]).filter((x) => x && x.e), depEnd = deps.length ? deps.map((x) => x.e).sort().pop() : null;
@@ -4252,15 +4274,41 @@ table.pm-lot.exr tr.risk td{background:#FFFBF5}
       else { s = depEnd ? cal.next(depEnd) : T0; if (s < T0) s = T0; st.est = true; }
       st.s = s; st.d = d; st.e = d > 0 ? cal.end(s, d) : s; st.done = !st.est && st.e < T0; by[st.id] = st;
     });
-    const cand = [];
-    steps.filter((st) => st.gate && !st.skip && st.e).forEach((st) => cand.push({ t: "step", id: st.id, name: st.name, date: st.e, est: st.est }));
-    const km = mats.filter((m) => !m.unknown && !m.via);
-    if (km.length) { const b = km.reduce((a, m) => (m.arr > a.arr ? m : a)); b.bottle = true; cand.push({ t: "mat", id: b.id, name: b.name, vid: b.vid, date: b.arr }); }
-    const bott = cand.length ? cand.reduce((a, c) => (c.date > a.date ? c : a)) : { t: "none", name: "", date: T0 };
-    const prodStart = bott.date < T0 ? T0 : bott.date, loss = +(num(S.loss) ?? 10), inbound = +(num(S.inbound) ?? 3);
-    const ready = cal.add(prodStart, mfg + loss + inbound);
     mats.forEach((m) => { if (m.via) { const st = steps.find((x) => x.pkg === m.via && !x.skip); m.step = st ? { id: st.id, name: st.name, d: st.d, e: st.e, fromV: st.fromV } : null; } });
-    return { today: T, po, steps, mats, prods, pkgLead, mfg, mfgDef, loss, inbound, prodStart, bottleneck: bott, ready, left: cal.diff(T, ready), unknown, est: steps.some((st) => !st.skip && st.est && st.gate), cal };
+    const loss = +(num(S.loss) ?? 10), inbound = +(num(S.inbound) ?? 3), est = steps.some((st) => !st.skip && st.est && st.gate);
+    if (!chain) {   // 생산처 없음 = 예전 식 그대로 (원자재가 다 들어온 뒤 생산 · 나란히)
+      const pk = prods.filter((p) => !p.unknown), mfgDef = !pk.length, mfg = mfgDef ? +(num(S.mfg) ?? 15) : Math.max(...pk.map((p) => p.lead + p.ship));
+      const cand = [];
+      steps.filter((st) => st.gate && !st.skip && st.e).forEach((st) => cand.push({ t: "step", id: st.id, name: st.name, date: st.e, est: st.est }));
+      const km = mats.filter((m) => !m.unknown && !m.via);
+      if (km.length) { const b = km.reduce((a, m) => (m.arr > a.arr ? m : a)); b.bottle = true; cand.push({ t: "mat", id: b.id, name: b.name, vid: b.vid, date: b.arr }); }
+      const bott = cand.length ? cand.reduce((a, c) => (c.date > a.date ? c : a)) : { t: "none", name: "", date: T0 };
+      const prodStart = bott.date < T0 ? T0 : bott.date;
+      const ready = cal.add(prodStart, mfg + loss + inbound);
+      return { today: T, po, steps, mats, prods, pkgLead, mfg, mfgDef, loss, inbound, prodStart, bottleneck: bott, ready, left: cal.diff(T, ready), unknown, est, cal, fill: { mode: "none", id: FILL_NONE, auto: fp.auto, lost: fp.lost }, chain: null };
+    }
+    // 생산처 있음 = 부자재 → 생산처 도착 → 충진 (2026-12-11 28)
+    const cand = [];
+    steps.filter((st) => st.gate && !st.skip && st.e).forEach((st) => {
+      if (st.pkg) { if (mats.some((m) => m.via === st.pkg)) return;   // 그 인쇄물 줄이 있으면 줄(보냄 체크)로 셈
+        cand.push({ t: "step", id: st.id, name: st.name, date: cal.add(st.e, mv), rdy: st.e, move: true, est: st.est }); return; }
+      cand.push({ t: "step", id: st.id, name: st.name, date: st.e, est: st.est });   // 골든 샘플 확정 등 = 충진 시작 전에 끝나야 함
+    });
+    mats.forEach((m) => {
+      m.rdy = m.via ? (m.step ? m.step.e : null) : m.unknown ? null : m.arr;
+      if (!m.send) return; if (!m.rdy) return;
+      m.at = cal.add(m.rdy, mv);
+      cand.push({ t: "send", id: m.id, name: m.via && m.step ? m.step.name : m.name, row: m.name, via: m.via || "", vid: m.vid, rdy: m.rdy, date: m.at });
+    });
+    const sends = cand.filter((c) => c.t === "send"), matLast = sends.length ? sends.reduce((a, c) => (c.date > a.date ? c : a)) : null;
+    const bott = cand.length ? cand.reduce((a, c) => (c.date > a.date ? c : a)) : { t: "none", name: "", date: T0 };
+    if (bott.t === "send") mats.forEach((m) => { if (m.send && m.at === bott.date) m.bottle = true; });
+    const base = bott.date < T0 ? T0 : bott.date;
+    const fl = fp.mode === "row" && fillIt && fillIt.lead != null ? fillIt.lead : null, mfgDef = fl == null, days = mfgDef ? +(num(S.mfg) ?? 15) : fl, fship = fp.mode === "row" && fillIt ? fillIt.ship || 0 : 0;
+    const start = cal.next(base), end = cal.add(base, days), done = fship ? cal.add(end, fship) : end, ready = cal.add(done, loss + inbound);
+    const fill = { mode: fp.mode, id: fp.id, auto: fp.auto, lost: fp.lost, name: fillIt ? fillIt.name : fp.mode === "self" ? "용인공장 자체 충진" : "", vid: fillIt ? fillIt.vid : "", lead: fillIt ? fillIt.lead : null, ship: fship, days, def: mfgDef, move: mv };
+    return { today: T, po, steps, mats, prods, pkgLead, mfg: days + fship, mfgDef, loss, inbound, prodStart: base, bottleneck: bott, ready, left: cal.diff(T, ready), unknown, est, cal,
+      fill, chain: { base, start, end, done, matLast, past: bott.date < T0, unsentLate: mats.filter((m) => !m.send && m.rdy && m.rdy > ready).map((m) => m.id) } };
   }
   // 업체를 바꾸면 상차 가능일이 몇 영업일 바뀌나 (+ 늦어짐)
   function swapDays(card, set, today, rowId, vid) {
@@ -4592,13 +4640,25 @@ table.pm-lot.exr tr.risk td{background:#FFFBF5}
   }
   //  차수 입고(납기) = 입고일(실제)이 있으면 그 날(real) · 없으면 발주일 + 적용 업체 리드타임 + 해상·통관(영업일 · 구성요소마다 · 가장 늦은 것 = 일정 탭 원자재 입고와 같은 식) = 예상(est)
   //  발주일은 있는데 리드타임 숫자가 하나도 없으면 nolead · 발주일도 없으면 none
+  //  28) 생산처가 있는 카드 = 같은 순서: 발주일 + 보낸 부자재 중 가장 늦은 리드타임(+해상·통관) + 이동 → + 생산처 리드타임(부자재 도착 후) + 생산처 해상·통관 (인쇄 단계·로스·입고는 안 넣음 = 차수 물건이 들어오는 날)
   function poArrive(card, p, set) {
     const P = poNorm(p), real = parseDate(P.inDate); if (real) return { st: "real", date: real };
     const po = parseDate(P.date); if (!po) return { st: "none", date: "" };
-    const S = { ...SCHED_DEF, ...(set || {}) }, cal = bdCal(S.holidays || HOLIDAYS_KR); let best = null;
+    const S = { ...SCHED_DEF, ...(set || {}) }, cal = bdCal(S.holidays || HOLIDAYS_KR), fp = fillPick(card); let best = null;
+    const leadOf = (r) => { const sel = selOf(r), v = vendorsOf(r).find((x) => x.vid === sel) || {}; return { sel, ld: leadDays(v.lead), sh: leadDays(v.ship) || 0 }; };
+    if (fp.mode !== "none") {
+      const mv = moveOf(card); let fl = null;
+      schedRows(card).forEach((r) => { const { sel, ld, sh } = leadOf(r);
+        if (fp.mode === "row" && r.id === fp.id) { fl = { lead: ld, ship: sh, name: r.name || r.kind || "", vid: sel }; return; }
+        if (!sendOf(card, r) || ld == null) return; const d = ld + sh; if (!best || d > best.d) best = { d, lead: ld, ship: sh, name: r.name || r.kind || "", vid: sel }; });
+      const fd = fp.mode === "self" ? +(num(S.mfg) ?? 15) : fl && fl.lead != null ? fl.lead : null;
+      if (fd == null) return { st: "nolead", date: "", po, chain: true };   // 생산처 리드타임이 없으면 못 셈
+      const at = best ? cal.add(cal.add(po, best.d), mv) : po, end = cal.add(at, fd), fsh = fl ? fl.ship || 0 : 0;
+      return { st: "est", date: fsh ? cal.add(end, fsh) : end, po, chain: true, mat: best, move: mv, at: best ? at : "", fill: { name: fp.mode === "self" ? "용인공장 자체 충진" : fl.name, vid: fl ? fl.vid : "", lead: fd, ship: fsh, self: fp.mode === "self" } };
+    }
     ((card && card.rows) || []).forEach((r) => { if (rowEmpty(r) || NONMAT_KINDS.includes(r.kind || "")) return;
-      const sel = selOf(r), v = vendorsOf(r).find((x) => x.vid === sel) || {}, ld = leadDays(v.lead); if (ld == null) return;
-      const sh = leadDays(v.ship) || 0, d = ld + sh; if (!best || d > best.d) best = { d, lead: ld, ship: sh, name: r.name || r.kind || "", vid: sel }; });
+      const { sel, ld, sh } = leadOf(r); if (ld == null) return;
+      const d = ld + sh; if (!best || d > best.d) best = { d, lead: ld, ship: sh, name: r.name || r.kind || "", vid: sel }; });
     if (!best) return { st: "nolead", date: "", po };
     return { st: "est", date: cal.add(po, best.d), po, ...best };
   }
@@ -4611,6 +4671,7 @@ table.pm-lot.exr tr.risk td{background:#FFFBF5}
     return `리드타임 ${ld}영업일${sh ? ` + 해상·통관 ${sh}영업일` : ""}`;
   }
   Object.assign(G.PCC, { dueOf, poArrive, leadTip });   // 27) (2026-12-10)
+  Object.assign(G.PCC, { FILL_KINDS, SEND_KINDS, MOVE_DEF, FILL_SELF, FILL_NONE, schedRows, fillPick, sendDef, sendOf, moveOf });   // 28) OEM·충진 순서 (2026-12-11)
 })(typeof window !== "undefined" ? window : globalThis);
 </script>
 <script>

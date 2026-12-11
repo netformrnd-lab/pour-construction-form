@@ -399,6 +399,16 @@ table.vt{border-collapse:separate;border-spacing:0;font-size:12px;background:#ff
 /* 27) 원가 탭 납기 한 줄 (2026-12-10) — 1개당 원가 띠 아래 · 누르면 더보기 › 일정 · 칸마다 줄바꿈 안 함(사이에서만) */
 .dueline{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;width:100%;margin:-4px 0 10px;padding:8px 14px;background:#fff;border:1px solid var(--gline);border-radius:8px;font:inherit;font-size:14px;color:var(--ink);text-align:left;cursor:pointer}
 .dueline:hover{border-color:var(--gdeep)}.dueline:focus-visible{outline:2px solid var(--gdeep);outline-offset:1px}
+/* 28) 충진 순서 — 일정 탭 요약 한 줄 · 생산처 고르기 줄 (2026-12-11) */
+.chainline{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 6px;margin:8px 18px 12px;padding:8px 12px;background:var(--gl2);border:1px solid var(--gline);border-radius:8px;font-size:13.5px;line-height:1.5}
+.chainline>span{white-space:nowrap}.chainline i{font-style:normal;color:var(--mute);margin-right:6px}
+.fillbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;padding:8px 12px;border-bottom:1px solid var(--gline);font-size:13px}
+.fillbar label{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0}.fillbar select.in{max-width:330px;min-width:200px}
+.fillbar .fb-n .in{width:64px}.fillbar .fb-h{font-size:12px;flex:1 1 260px}
+.fb-s{font-size:10.5px;color:var(--mute);font-weight:500;margin-top:2px;white-space:nowrap}
+.fb-c{display:inline-flex;align-items:center;gap:4px;cursor:pointer;margin:0}
+tr.fillrow>td{background:var(--gl2)}
+@media(max-width:700px){.chainline{font-size:13px;padding:8px 10px;margin:8px 10px 10px}.fillbar{padding:8px 10px}.fillbar label{width:100%}.fillbar select.in{flex:1 1 auto;min-width:0;max-width:100%}}
 .dueline>*{white-space:nowrap}.dueline i{font-style:normal;color:var(--mute)}
 .dueline .du-l{font-weight:700;color:var(--gdeep)}.dueline .du-l small{font-weight:500;font-size:12px;color:var(--mute);margin-left:2px}
 .dueline .du-d{font-size:16px;font-weight:800}.dueline .du-go{margin-left:auto;color:var(--gdeep);font-size:12.5px}
@@ -1108,23 +1118,45 @@ details.pbasic>summary .rt{margin-left:8px}
     return STEP_TPL.map((t) => ({ ...t, after: [...t.after], days: sd[t.id] != null && sd[t.id] !== "" ? +sd[t.id] : t.days, use: t.pkg === "라벨" ? has(/라벨/) : t.pkg === "단상자" ? has(/단상자/) : true, started: false, start: "" }));
   }
   const pkgOfRow = (r) => { const t = (r.kind || "") + " " + (r.name || ""); return /단상자/.test(t) ? "단상자" : /라벨/.test(t) ? "라벨" : ""; };
+  // ── 28) OEM·충진 순서 (2026-12-11 송희님 "부자재를 충진/임가공 제조사에 전달해야 최종 완제품 생산" · '1가') ──
+  //  생산처(충진·임가공) 줄 하나 = card.sched.fill (줄 id | "self" 용인공장 자체 충진 | "none" 생산처 없음 = 예전처럼 나란히) · 비면 기본 = 구분이 내용물·충전 / OEM 단가 / 공임인 첫 줄 · 없으면 none
+  //  나머지 줄 '생산처로 보냄' = card.sched.send {줄 id: true|false} (고친 줄만 저장) · 기본 켬 = 용기·캡·라벨·단상자·파우치·구성품·아웃박스·향료 (+ 생산처가 아닌 내용물·충전 = 생산처에 들어가는 내용물)
+  //  생산처까지 이동 = card.sched.move (영업일 · 비면 2)
+  //  부자재 생산처 도착 = 그 줄 입고 예정일(라벨·단상자 = 인쇄 단계 끝) + 이동 → 충진 시작 = 보낸 부자재 중 가장 늦은 도착 다음 영업일 → 충진 끝 = 도착일 + 생산처 리드타임(부자재 도착 후 · 영업일) → (+ 생산처 해상·통관) → 로스 + 입고 → 발주상차 가능일
+  //  값이 없는 예전 카드 = 이 기본값으로 계산만 (저장 안 함)
+  const FILL_KINDS = ["내용물·충전", "OEM 단가", "공임"], SEND_KINDS = ["용기", "캡", "라벨", "단상자", "파우치", "구성품", "아웃박스", "향료"], MOVE_DEF = 2, FILL_SELF = "self", FILL_NONE = "none";
+  const schedRows = (card) => ((card && card.rows) || []).filter((r) => r && !rowEmpty(r) && !NONMAT_KINDS.includes(r.kind || ""));
+  //  → { mode: row | self | none, id, row, auto(기본값으로 고름), lost(저장한 줄이 없어져 기본값으로) }
+  function fillPick(card) {
+    const f = String(((card && card.sched) || {}).fill || ""), rows = schedRows(card);
+    if (f === FILL_SELF) return { mode: "self", id: FILL_SELF, row: null, auto: false, lost: false };
+    if (f === FILL_NONE) return { mode: "none", id: FILL_NONE, row: null, auto: false, lost: false };
+    const hit = f ? rows.find((r) => r.id === f) : null; if (hit) return { mode: "row", id: hit.id, row: hit, auto: false, lost: false };
+    const d = rows.find((r) => FILL_KINDS.includes(r.kind || ""));
+    return d ? { mode: "row", id: d.id, row: d, auto: true, lost: !!f } : { mode: "none", id: FILL_NONE, row: null, auto: true, lost: !!f };
+  }
+  const sendDef = (r) => SEND_KINDS.includes((r && r.kind) || "") || ((r && r.kind) || "") === "내용물·충전";
+  function sendOf(card, r) { const m = ((card && card.sched) || {}).send || {}; return m[r.id] != null ? m[r.id] !== false : sendDef(r); }
+  function moveOf(card) { const n = num(((card && card.sched) || {}).move); return n == null ? MOVE_DEF : Math.max(0, Math.round(n)); }
   function schedule(card, set, today) {
     const S = { ...SCHED_DEF, ...(set || {}) }, cal = bdCal(S.holidays || HOLIDAYS_KR), T = parseDate(today) || today, sc = (card && card.sched) || {};
     const T0 = cal.on(T), po = parseDate(sc.po) || T;
     const mats = [], prods = [], unknown = [], pkgLead = {};
     const steps = schedSteps(card, S).map((x) => ({ ...x, after: [...(x.after || [])] })), by = {};
+    const fp = fillPick(card), chain = fp.mode !== "none", mv = moveOf(card); let fillIt = null;
     // 라벨·단상자 줄 = 인쇄 단계로 계산 (신고번호·디자인 뒤에만 인쇄) — 적용 업체 리드타임이 숫자면 그 단계 기간 = 그 값
     const pkgUsed = steps.filter((st) => st.pkg && st.use !== false).map((st) => st.pkg);
     ((card && card.rows) || []).forEach((r) => {
       if (rowEmpty(r)) return; const kind = r.kind || ""; if (NONMAT_KINDS.includes(kind)) return;
       const sel = selOf(r), v = vendorsOf(r).find((x) => x.vid === sel) || {}, ld = leadDays(v.lead), sh = leadDays(v.ship) || 0;
       const it = { id: r.id, name: r.name || kind, kind, vid: sel, lead: ld, ship: sh, unknown: ld == null };
+      if (chain && fp.mode === "row" && r.id === fp.id) { it.fill = true; fillIt = it; prods.push(it); if (ld == null) unknown.push(it.name); return; }   // 생산처 = 부자재 도착 후 기간
+      if (chain) it.send = sendOf(card, r);
       const pg = pkgOfRow(r);
       if (pg && pkgUsed.includes(pg)) { it.via = pg; it.unknown = false; if (ld != null) pkgLead[pg] = Math.max(pkgLead[pg] ?? 0, ld + sh); mats.push(it); return; }
-      if (PROD_KINDS.includes(kind)) prods.push(it); else { it.arr = cal.add(po, (ld || 0) + sh); mats.push(it); }
-      if (ld == null) unknown.push(it.name);
+      if (!chain && PROD_KINDS.includes(kind)) prods.push(it); else { it.arr = cal.add(po, (ld || 0) + sh); mats.push(it); }
+      if (ld == null && (!chain || it.send)) unknown.push(it.name);
     });
-    const pk = prods.filter((p) => !p.unknown), mfgDef = !pk.length, mfg = mfgDef ? +(num(S.mfg) ?? 15) : Math.max(...pk.map((p) => p.lead + p.ship));
     steps.forEach((st) => {
       st.fromV = !!(st.pkg && st.byV !== false && pkgLead[st.pkg] != null);
       const d = st.fromV ? pkgLead[st.pkg] : Math.max(0, Math.round(num(st.days) ?? 0)), deps = st.after.map((id) => by[id]).filter((x) => x && x.e), depEnd = deps.length ? deps.map((x) => x.e).sort().pop() : null;
@@ -1134,15 +1166,41 @@ details.pbasic>summary .rt{margin-left:8px}
       else { s = depEnd ? cal.next(depEnd) : T0; if (s < T0) s = T0; st.est = true; }
       st.s = s; st.d = d; st.e = d > 0 ? cal.end(s, d) : s; st.done = !st.est && st.e < T0; by[st.id] = st;
     });
-    const cand = [];
-    steps.filter((st) => st.gate && !st.skip && st.e).forEach((st) => cand.push({ t: "step", id: st.id, name: st.name, date: st.e, est: st.est }));
-    const km = mats.filter((m) => !m.unknown && !m.via);
-    if (km.length) { const b = km.reduce((a, m) => (m.arr > a.arr ? m : a)); b.bottle = true; cand.push({ t: "mat", id: b.id, name: b.name, vid: b.vid, date: b.arr }); }
-    const bott = cand.length ? cand.reduce((a, c) => (c.date > a.date ? c : a)) : { t: "none", name: "", date: T0 };
-    const prodStart = bott.date < T0 ? T0 : bott.date, loss = +(num(S.loss) ?? 10), inbound = +(num(S.inbound) ?? 3);
-    const ready = cal.add(prodStart, mfg + loss + inbound);
     mats.forEach((m) => { if (m.via) { const st = steps.find((x) => x.pkg === m.via && !x.skip); m.step = st ? { id: st.id, name: st.name, d: st.d, e: st.e, fromV: st.fromV } : null; } });
-    return { today: T, po, steps, mats, prods, pkgLead, mfg, mfgDef, loss, inbound, prodStart, bottleneck: bott, ready, left: cal.diff(T, ready), unknown, est: steps.some((st) => !st.skip && st.est && st.gate), cal };
+    const loss = +(num(S.loss) ?? 10), inbound = +(num(S.inbound) ?? 3), est = steps.some((st) => !st.skip && st.est && st.gate);
+    if (!chain) {   // 생산처 없음 = 예전 식 그대로 (원자재가 다 들어온 뒤 생산 · 나란히)
+      const pk = prods.filter((p) => !p.unknown), mfgDef = !pk.length, mfg = mfgDef ? +(num(S.mfg) ?? 15) : Math.max(...pk.map((p) => p.lead + p.ship));
+      const cand = [];
+      steps.filter((st) => st.gate && !st.skip && st.e).forEach((st) => cand.push({ t: "step", id: st.id, name: st.name, date: st.e, est: st.est }));
+      const km = mats.filter((m) => !m.unknown && !m.via);
+      if (km.length) { const b = km.reduce((a, m) => (m.arr > a.arr ? m : a)); b.bottle = true; cand.push({ t: "mat", id: b.id, name: b.name, vid: b.vid, date: b.arr }); }
+      const bott = cand.length ? cand.reduce((a, c) => (c.date > a.date ? c : a)) : { t: "none", name: "", date: T0 };
+      const prodStart = bott.date < T0 ? T0 : bott.date;
+      const ready = cal.add(prodStart, mfg + loss + inbound);
+      return { today: T, po, steps, mats, prods, pkgLead, mfg, mfgDef, loss, inbound, prodStart, bottleneck: bott, ready, left: cal.diff(T, ready), unknown, est, cal, fill: { mode: "none", id: FILL_NONE, auto: fp.auto, lost: fp.lost }, chain: null };
+    }
+    // 생산처 있음 = 부자재 → 생산처 도착 → 충진 (2026-12-11 28)
+    const cand = [];
+    steps.filter((st) => st.gate && !st.skip && st.e).forEach((st) => {
+      if (st.pkg) { if (mats.some((m) => m.via === st.pkg)) return;   // 그 인쇄물 줄이 있으면 줄(보냄 체크)로 셈
+        cand.push({ t: "step", id: st.id, name: st.name, date: cal.add(st.e, mv), rdy: st.e, move: true, est: st.est }); return; }
+      cand.push({ t: "step", id: st.id, name: st.name, date: st.e, est: st.est });   // 골든 샘플 확정 등 = 충진 시작 전에 끝나야 함
+    });
+    mats.forEach((m) => {
+      m.rdy = m.via ? (m.step ? m.step.e : null) : m.unknown ? null : m.arr;
+      if (!m.send) return; if (!m.rdy) return;
+      m.at = cal.add(m.rdy, mv);
+      cand.push({ t: "send", id: m.id, name: m.via && m.step ? m.step.name : m.name, row: m.name, via: m.via || "", vid: m.vid, rdy: m.rdy, date: m.at });
+    });
+    const sends = cand.filter((c) => c.t === "send"), matLast = sends.length ? sends.reduce((a, c) => (c.date > a.date ? c : a)) : null;
+    const bott = cand.length ? cand.reduce((a, c) => (c.date > a.date ? c : a)) : { t: "none", name: "", date: T0 };
+    if (bott.t === "send") mats.forEach((m) => { if (m.send && m.at === bott.date) m.bottle = true; });
+    const base = bott.date < T0 ? T0 : bott.date;
+    const fl = fp.mode === "row" && fillIt && fillIt.lead != null ? fillIt.lead : null, mfgDef = fl == null, days = mfgDef ? +(num(S.mfg) ?? 15) : fl, fship = fp.mode === "row" && fillIt ? fillIt.ship || 0 : 0;
+    const start = cal.next(base), end = cal.add(base, days), done = fship ? cal.add(end, fship) : end, ready = cal.add(done, loss + inbound);
+    const fill = { mode: fp.mode, id: fp.id, auto: fp.auto, lost: fp.lost, name: fillIt ? fillIt.name : fp.mode === "self" ? "용인공장 자체 충진" : "", vid: fillIt ? fillIt.vid : "", lead: fillIt ? fillIt.lead : null, ship: fship, days, def: mfgDef, move: mv };
+    return { today: T, po, steps, mats, prods, pkgLead, mfg: days + fship, mfgDef, loss, inbound, prodStart: base, bottleneck: bott, ready, left: cal.diff(T, ready), unknown, est, cal,
+      fill, chain: { base, start, end, done, matLast, past: bott.date < T0, unsentLate: mats.filter((m) => !m.send && m.rdy && m.rdy > ready).map((m) => m.id) } };
   }
   // 업체를 바꾸면 상차 가능일이 몇 영업일 바뀌나 (+ 늦어짐)
   function swapDays(card, set, today, rowId, vid) {
@@ -1474,13 +1532,25 @@ details.pbasic>summary .rt{margin-left:8px}
   }
   //  차수 입고(납기) = 입고일(실제)이 있으면 그 날(real) · 없으면 발주일 + 적용 업체 리드타임 + 해상·통관(영업일 · 구성요소마다 · 가장 늦은 것 = 일정 탭 원자재 입고와 같은 식) = 예상(est)
   //  발주일은 있는데 리드타임 숫자가 하나도 없으면 nolead · 발주일도 없으면 none
+  //  28) 생산처가 있는 카드 = 같은 순서: 발주일 + 보낸 부자재 중 가장 늦은 리드타임(+해상·통관) + 이동 → + 생산처 리드타임(부자재 도착 후) + 생산처 해상·통관 (인쇄 단계·로스·입고는 안 넣음 = 차수 물건이 들어오는 날)
   function poArrive(card, p, set) {
     const P = poNorm(p), real = parseDate(P.inDate); if (real) return { st: "real", date: real };
     const po = parseDate(P.date); if (!po) return { st: "none", date: "" };
-    const S = { ...SCHED_DEF, ...(set || {}) }, cal = bdCal(S.holidays || HOLIDAYS_KR); let best = null;
+    const S = { ...SCHED_DEF, ...(set || {}) }, cal = bdCal(S.holidays || HOLIDAYS_KR), fp = fillPick(card); let best = null;
+    const leadOf = (r) => { const sel = selOf(r), v = vendorsOf(r).find((x) => x.vid === sel) || {}; return { sel, ld: leadDays(v.lead), sh: leadDays(v.ship) || 0 }; };
+    if (fp.mode !== "none") {
+      const mv = moveOf(card); let fl = null;
+      schedRows(card).forEach((r) => { const { sel, ld, sh } = leadOf(r);
+        if (fp.mode === "row" && r.id === fp.id) { fl = { lead: ld, ship: sh, name: r.name || r.kind || "", vid: sel }; return; }
+        if (!sendOf(card, r) || ld == null) return; const d = ld + sh; if (!best || d > best.d) best = { d, lead: ld, ship: sh, name: r.name || r.kind || "", vid: sel }; });
+      const fd = fp.mode === "self" ? +(num(S.mfg) ?? 15) : fl && fl.lead != null ? fl.lead : null;
+      if (fd == null) return { st: "nolead", date: "", po, chain: true };   // 생산처 리드타임이 없으면 못 셈
+      const at = best ? cal.add(cal.add(po, best.d), mv) : po, end = cal.add(at, fd), fsh = fl ? fl.ship || 0 : 0;
+      return { st: "est", date: fsh ? cal.add(end, fsh) : end, po, chain: true, mat: best, move: mv, at: best ? at : "", fill: { name: fp.mode === "self" ? "용인공장 자체 충진" : fl.name, vid: fl ? fl.vid : "", lead: fd, ship: fsh, self: fp.mode === "self" } };
+    }
     ((card && card.rows) || []).forEach((r) => { if (rowEmpty(r) || NONMAT_KINDS.includes(r.kind || "")) return;
-      const sel = selOf(r), v = vendorsOf(r).find((x) => x.vid === sel) || {}, ld = leadDays(v.lead); if (ld == null) return;
-      const sh = leadDays(v.ship) || 0, d = ld + sh; if (!best || d > best.d) best = { d, lead: ld, ship: sh, name: r.name || r.kind || "", vid: sel }; });
+      const { sel, ld, sh } = leadOf(r); if (ld == null) return;
+      const d = ld + sh; if (!best || d > best.d) best = { d, lead: ld, ship: sh, name: r.name || r.kind || "", vid: sel }; });
     if (!best) return { st: "nolead", date: "", po };
     return { st: "est", date: cal.add(po, best.d), po, ...best };
   }
@@ -1493,6 +1563,7 @@ details.pbasic>summary .rt{margin-left:8px}
     return `리드타임 ${ld}영업일${sh ? ` + 해상·통관 ${sh}영업일` : ""}`;
   }
   Object.assign(G.PCC, { dueOf, poArrive, leadTip });   // 27) (2026-12-10)
+  Object.assign(G.PCC, { FILL_KINDS, SEND_KINDS, MOVE_DEF, FILL_SELF, FILL_NONE, schedRows, fillPick, sendDef, sendOf, moveOf });   // 28) OEM·충진 순서 (2026-12-11)
 })(typeof window !== "undefined" ? window : globalThis);
 </script>
 <script>
@@ -1645,7 +1716,8 @@ function rowToEdit(r) {
     return { id: r.id || uid(), kind: r.kind || "", name: str(r.name), use: str(r.use), inMfg: r.inMfg || "", per: r.per || "", usage: str(r.usage), st: r.st || "", img: r.img || "", imgOrig: (r.img && r.imgOrig) || "", sel: C.selOf({ ...r, vendors: vs }), vendors: vs,
       ...(r.includes != null ? { includes: C.includesOf(r).join(" · ") } : {}) };   // 포함된 것 (2026-12-07 18+ · 본품 줄 · 편집 = 글자 'a · b')
 }
-const schedToEdit = (sc) => (sc && Array.isArray(sc.steps) ? { po: str(sc.po), steps: sc.steps.map((st) => ({ ...st, after: [...(st.after || [])], days: str(st.days), start: str(st.start), started: !!st.started })) } : null);
+const schedToEdit = (sc) => (sc && Array.isArray(sc.steps) ? { po: str(sc.po), steps: sc.steps.map((st) => ({ ...st, after: [...(st.after || [])], days: str(st.days), start: str(st.start), started: !!st.started })),
+  ...(sc.fill ? { fill: String(sc.fill) } : {}), ...(sc.send && Object.keys(sc.send).length ? { send: { ...sc.send } } : {}), ...(sc.move != null && sc.move !== "" ? { move: str(sc.move) } : {}) } : null);   // 28) 생산처·보냄·이동 (2026-12-11)
 function toEdit(c) {
   const b = blankCard(), d = clone({ ...b, ...(c || {}) });
   d.qty = str(d.qty); d.method = d.method || ""; d.origin = d.origin || ""; d.shelfD = str(d.shelfD); d.shelfR = str(d.shelfR); d.shelfMemo = str(d.shelfMemo);
@@ -1668,7 +1740,8 @@ function toEdit(c) {
 const rowFromEdit = (r) => { const N = (v) => { const n = C.num(v); return n == null ? "" : n; }, T = (v) => String(v ?? "").trim(); return ((r) => C.syncRow({ id: r.id, kind: r.kind || "", name: T(r.name), use: T(r.use), inMfg: r.inMfg || "", per: r.per || "", usage: N(r.usage), st: r.st || "", sel: r.sel, ...(r.img ? { img: r.img, ...(origOk(r.imgOrig) ? { imgOrig: r.imgOrig } : {}) } : {}),
       ...(r.includes != null ? { includes: C.includesOf(r) } : {}),   // 포함된 것 (2026-12-07 18+) — 한 번 넣은 줄은 비워도 [] 로 남음(이력 '포함된 것 a→빈칸') · 계산엔 안 씀
       vendors: r.vendors.map((v) => ({ ...pickN(v), vid: v.vid, alias: v.alias || "", price: N(v.price), vat: v.vat || "", cur: v.cur || "", moq: N(v.moq), lead: C.leadDays(v.lead) ?? T(v.lead), ship: N(v.ship), qd: T(v.qd), vu: C.parseDate(v.vu) || T(v.vu), memo: T(v.memo), ...(v.img ? { img: v.img, ...(origOk(v.imgOrig) ? { imgOrig: v.imgOrig } : {}) } : {}), ...(v.bid ? { bid: v.bid, ...(v.bq ? { bq: plain(v.bq) } : {}) } : {}) })) }))(r); };
-const schedFromEdit = (sc) => { const T = (v) => String(v ?? "").trim(); return sc ? { po: C.parseDate(sc.po) || "", steps: (sc.steps || []).map((st) => ({ id: st.id, name: T(st.name), days: C.num(st.days) == null ? 0 : Math.max(0, Math.round(C.num(st.days))), after: [...(st.after || [])], gate: !!st.gate, pkg: st.pkg || "", use: st.use !== false, started: !!st.started, start: st.started ? C.parseDate(st.start) || "" : "", ...(st.opt != null ? { opt: st.opt } : {}), ...(st.byV === false ? { byV: false } : {}), ...(st.chk ? { chk: true } : {}) })) } : null; };
+const schedFromEdit = (sc) => { const T = (v) => String(v ?? "").trim(); return sc ? { po: C.parseDate(sc.po) || "", steps: (sc.steps || []).map((st) => ({ id: st.id, name: T(st.name), days: C.num(st.days) == null ? 0 : Math.max(0, Math.round(C.num(st.days))), after: [...(st.after || [])], gate: !!st.gate, pkg: st.pkg || "", use: st.use !== false, started: !!st.started, start: st.started ? C.parseDate(st.start) || "" : "", ...(st.opt != null ? { opt: st.opt } : {}), ...(st.byV === false ? { byV: false } : {}), ...(st.chk ? { chk: true } : {}) })),
+  ...(T(sc.fill) ? { fill: T(sc.fill) } : {}), ...(sc.send && Object.keys(sc.send).length ? { send: Object.fromEntries(Object.entries(sc.send).map(([k, v]) => [k, v !== false])) } : {}), ...(C.num(sc.move) != null ? { move: Math.max(0, Math.round(C.num(sc.move))) } : {}) } : null; };   // 28) 생산처 줄 id · 보냄(고친 줄만) · 이동 영업일 — 비면 기본값으로 계산만
 function exportsFromEdit(d) {
   const N = (v) => { const n = C.num(v); return n == null ? "" : n; }, T = (v) => String(v ?? "").trim();
   return (d.exports || []).map((x) => { const o = x.sale || {}, fx = {}; Object.entries(x.fx || {}).forEach(([k, v]) => { const n = C.num(v); if (k && n != null) fx[k] = n; });
@@ -1838,7 +1911,7 @@ async function saveCard(ctx, { id, prev, prevNames, d, nm, why, org }) {   // or
   card.exports = (card.exports || []).map((x) => ({ ...x, rows: x.rows.map((r) => (r.mode === "omit" ? r : { ...procRow(r), mode: r.mode, ...(r.of ? { of: r.of } : {}) })) }));   // 수출 줄도 같은 이름·가칭 처리
   if (prev && prev.applied) card.applied = prev.applied;
   const what = C.diffCard(prev || null, card);
-  if (prev && stable(prev.sched || null) !== stable(card.sched || null)) what.push(schedWhat(prev.sched, card.sched, C.schedSteps({ ...prev, sched: null }, LAST_SET)));
+  if (prev && stable(prev.sched || null) !== stable(card.sched || null)) what.push(schedWhat(prev.sched, card.sched, C.schedSteps({ ...prev, sched: null }, LAST_SET), card.rows || prev.rows));
   if (prev && imgKey(prev) !== imgKey(card)) what.push("사진 바뀜");
   if (stable(prev ? prev.exports || [] : []) !== stable(card.exports || [])) what.push(exportWhat(prev && prev.exports, card.exports));
   const sk = (x) => { const o = x || {}; return stable({ price: o.price ?? "", ch: o.ch || "", fee: o.fee ?? "", logi: o.logi ?? "" }); };
@@ -1952,13 +2025,21 @@ async function fileGc(ctx, { id, prev, card, pvf, vf, bin }) {
   if (errs.length && ctx.onFileErr) ctx.onFileErr(`파일 정리 ${errs.length}개 못 함: ${errs[0]}`);
 }
 let LAST_SET = null;   /* 일정 설정(cost-ref/schedule) 마지막 값 — 저장 이력에서 기본 양식과 비교할 때 */
-function schedWhat(a, b, tplSteps) {
+function schedWhat(a, b, tplSteps, rows) {
   /* 처음 일정을 고칠 때(a 없음) = 기본 양식과 비교 — '단계 추가' 가 양식 단계마다 적히지 않게 */
   if (!a && tplSteps) a = { po: "", steps: tplSteps };
   const sa = new Map(((a && a.steps) || []).map((x) => [x.id, x])), out = [];
   ((b && b.steps) || []).forEach((x) => { const o = sa.get(x.id); if (x.started && (!o || !o.started || o.start !== x.start)) out.push(`${x.name} 시작 ${dTxt(x.start)}`); if (o && o.started && !x.started) out.push(`${x.name} 시작 취소`); if (o && String(o.days) !== String(x.days)) out.push(`${x.name} ${o.days}→${x.days}영업일`); if (!o) out.push(`단계 추가: ${x.name}`); });
   ((a && a.steps) || []).forEach((x) => { if (!((b && b.steps) || []).some((y) => y.id === x.id)) out.push(`단계 뺌: ${x.name}`); });
   if (((a && a.po) || "") !== ((b && b.po) || "")) out.push(`발주일 ${dTxt(b && b.po) || "오늘"}`);
+  /* 28) 생산처·보냄·이동 — 전 → 후 (카드 이력 · 바뀌기 전 카드는 이력 보관함에도) */
+  const R = (rows || []).filter((r) => r && !C.rowEmpty(r)), rn = (id) => { const r = R.find((x) => x.id === id); return r ? r.name || r.kind || "줄" : "없어진 줄"; };
+  const fn = (f) => (!f ? "기본" : f === C.FILL_SELF ? "용인공장 자체 충진" : f === C.FILL_NONE ? "없음(나란히)" : rn(f));
+  if (((a && a.fill) || "") !== ((b && b.fill) || "")) out.push(`생산처 ${fn(a && a.fill)} → ${fn(b && b.fill)}`);
+  const mvA = C.moveOf({ sched: a || {} }), mvB = C.moveOf({ sched: b || {} }); if (mvA !== mvB) out.push(`생산처까지 이동 ${mvA} → ${mvB}영업일`);
+  const sA = (a && a.send) || {}, sB = (b && b.send) || {}, offs = [], ons = [];
+  new Set([...Object.keys(sA), ...Object.keys(sB)]).forEach((k) => { const r = R.find((x) => x.id === k), d = r ? C.sendDef(r) : true, va = sA[k] != null ? sA[k] !== false : d, vb = sB[k] != null ? sB[k] !== false : d; if (va !== vb) (vb ? ons : offs).push(rn(k)); });
+  if (offs.length) out.push(`생산처로 안 보냄: ${offs.join(", ")}`); if (ons.length) out.push(`생산처로 보냄: ${ons.join(", ")}`);
   return "일정: " + (out.length ? out.slice(0, 6).join(" · ") : "바뀜");
 }
 async function setDeleted(user, c, del) {
@@ -2451,6 +2532,8 @@ function Main({ user, role }) {
       console.log(`[출처 기록] 처음 채움 · 카드 ${ops.length}장 · 업체 ${tot}곳`); })().catch((e) => console.warn("[출처 기록] 처음 채우기 실패", e.code || e));
   }, [S.cards, S.namesReady, S.err]);
   const nameOf = (c) => (seeNames ? ((S.names[c.id] || {}).mfg || c.mfgAlias || "") : (c.mfgAlias || ""));
+  const lvn = (c) => (rid, vid) => { const r = (c.rows || []).find((y) => y.id === rid), v = r && C.vendorsOf(r).find((y) => y.vid === vid); if (!v) return "";   // 28) 병목 '→ ○○ 도착' 업체 이름 (카드 화면 vName 과 같은 규칙)
+    return seeNames ? ((((S.names[c.id] || {}).vsup || {})[rid] || {})[vid] || (isM ? "" : v.alias || "")) : v.alias || ""; };
   const items = useMemo(() => (S.cards || []).filter((c) => !c.deleted).map((c) => {
     const x = C.cardCalc(c), p = c.prodKey ? refMap[c.prodKey] || null : null, pt = p && p.cost != null && p.cost !== "" ? +p.cost : null, vu = C.validFirst(c);
     const vs = (c.rows || []).flatMap((r) => C.vendorsOf(r));
@@ -2462,7 +2545,7 @@ function Main({ user, role }) {
   }), [S.cards, refMap, S.names, S.ck, S.ckm, S.namesReady, S.evp, role]);
   const SETL = useMemo(() => effSet(S.settings), [S.settings]);
   const schedOf = useMemo(() => { const m = {}; items.forEach((i) => { try { m[i.c.id] = C.schedule(i.c, SETL, today); } catch (e) { console.warn("[일정] 계산 실패", i.c.id, e); } }); return m; }, [items, SETL]);
-  items.forEach((i) => { i.sch = schedOf[i.c.id] || null; });
+  items.forEach((i) => { i.sch = schedOf[i.c.id] || null; i.bt = i.sch ? bottleTxt(i.sch, lvn(i.c)) : ""; i.btd = i.sch ? bottleTxt(i.sch, lvn(i.c), true) : ""; });   // 28) 병목 글 (업체 이름 = 보는 사람 권한대로)
   const brands = useMemo(() => [...new Set(items.map((i) => i.c.brand || "브랜드 없음"))].sort(), [items]);
   const inTab = (i, t) => (t === "need" ? i.need : t === "diff" ? i.refl === "diff" && !i.need : t === "val" ? i.val === "over" || i.val === "soon" : t === "chk" ? i.chk > 0 : t === "ck" ? !!i.ck && i.ck.n > 0 && i.ck.ok < i.ck.n : true);
   const cnt = Object.fromEntries(TB.map(([k]) => [k, items.filter((i) => inTab(i, k)).length]));
@@ -2612,7 +2695,7 @@ function GridTable({ items, open, grouped, seeNames, showN }) {
       <td class="num">${C.qtyNeed(i.c) ? html`<b class="qneed" title="생산 수량이 비어 개당 금액이 모두 0 — 카드에서 생산 수량을 넣으면 원가가 계산돼요">수량 필요</b>` : html`<b>${i.x.unit == null || i.x.unit === "" || !isFinite(i.x.unit) ? "" : W(i.x.unit)}</b>`}<div class="sub">${reflTag(i)}</div></td>
       <td class="nw">${stTag2(i.st)}${i.chk ? html` <span class="tag chk">확인 ${i.chk}</span>` : ""}</td>
       <td class="nw hp">${valCell(i)}</td>
-      <td class="nw hp">${i.sch ? html`<span class=${i.sch.est ? "dim" : ""} style=${i.sch.est ? null : { fontWeight: 700 }}>${dW(i.sch.ready)}</span><div class="sub">${i.sch.left}영업일${bottleTxt(i.sch) ? " · 병목 " + bottleTxt(i.sch) : ""}${i.sch.est ? " · 예상" : ""}</div>` : ""}</td>
+      <td class="nw hp">${i.sch ? html`<span class=${i.sch.est ? "dim" : ""} style=${i.sch.est ? null : { fontWeight: 700 }}>${dW(i.sch.ready)}</span><div class="sub">${i.sch.left}영업일${(i.bt ?? bottleTxt(i.sch)) ? " · 병목 " + (i.bt ?? bottleTxt(i.sch)) : ""}${i.sch.est ? " · 예상" : ""}</div>` : ""}</td>
       <td class="nw hp">${i.multi ? html`<span>비교 ${i.multi}줄</span>` : ""}</td>
       ${seeNames && html`<td class="nw">${i.ck && i.ck.n ? (i.ck.ok >= i.ck.n ? html`<span class="ckdone">대조 끝</span>` : html`<span class="ckn"><b>${i.ck.ok}</b>/${i.ck.n}</span>${i.ck.stale ? html`<div class="sub">다시 ${i.ck.stale}</div>` : ""}`) : ""}</td>`}</tr>`);   /* 대조 (2026-12-07 18 · 예전 '견적서' 칸 자리 — 견적서는 카드 근거 보기에) */   /* 목록 빈 칸 = 비워 둠 (2026-12-03 송희님 '공란은 비워둬' · 예전 '—'·'미정') */
   });
@@ -2635,7 +2718,7 @@ async function exportXlsx(ctx, items, opt) {
     "완제품 기준 원가(V-)": qn ? QN : r2(i.x.unit), "확정/임시": i.st, "첫 생산 원가(V-)": qn ? QN : r2(i.x.first), "생산 수량": qn ? "" : i.x.qty, "첫 생산 금액(V-)": qn ? QN : i.x.firstAmt == null ? "" : Math.round(i.x.firstAmt),
     "견적 유효기간": i.vu || "", "유효기간 상태": { over: "지남", soon: "30일 이내", ok: "" }[i.val] || "", "근거 확인 비율": i.x.okRatio == null ? "" : r2(i.x.okRatio * 100) + "%",
     "모두 최저가로 고르면(V-)": i.multi ? (qn ? QN : r2(C.cardCalc(C.cheapestCard(i.c)).unit)) : "",
-    "발주상차 가능일": i.sch ? i.sch.ready : "", "상차까지 영업일": i.sch ? i.sch.left : "", "병목": i.sch ? bottleTxt(i.sch) : "", "일정 예상": i.sch && i.sch.est ? "예상" : "",
+    "발주상차 가능일": i.sch ? i.sch.ready : "", "상차까지 영업일": i.sch ? i.sch.left : "", "병목": i.sch ? i.btd ?? bottleTxt(i.sch, null, true) : "", "일정 예상": i.sch && i.sch.est ? "예상" : "",
     "가격정책표 완제품 원가(V-)": i.pt == null ? "" : i.pt, "차이(분해−가격정책표 · V-)": i.pt == null ? "" : qn ? QN : r2(i.x.unit - i.pt), "가격정책표 반영": i.c.applied ? `${won(i.c.applied.v)} (${dTxt(String(i.c.applied.at || "").slice(0, 10))} ${who(i.c.applied.by)})` : "",
     "합계 포함": i.c.include === false ? "제외" : "포함", "분해 필요": i.need ? "분해 필요" : "",
     "판매가(채널 기준)": m0 ? sale.price : "", "판매가 부가세": m0 ? saleVat(i.c) : "", "채널": m0 ? sale.chName || "직접 입력" : "", "수수료": m0 && sale.fee !== "" ? r2(sale.fee * 100) + "%" : "", "물류비(개당 · V-)": m0 ? sale.logi : "",
@@ -3101,7 +3184,11 @@ const bdCls = (n) => (!n ? "dim" : n > 0 ? "plus" : "minus");   // 늦어짐(+) 
 /* 인증 선택지 = 저장은 [{name, days}] (Firestore 는 배열 안 배열을 못 받음) · 화면·계산은 [이름, 소요일] */
 const certPairs = (a) => (Array.isArray(a) && a.length ? a.map((o) => (Array.isArray(o) ? o : [o && o.name, o && o.days])).filter((o) => o[0]) : C.CERT_OPTS);
 const effSet = (s) => ({ ...C.SCHED_DEF, ...(s || {}), certOpts: certPairs(s && s.certOpts), holidays: s && s.holidays && Object.keys(s.holidays).length ? s.holidays : C.HOLIDAYS_KR });
-const bottleTxt = (x) => (!x || !x.bottleneck || x.bottleneck.t === "none" ? "" : x.bottleneck.t === "mat" ? `${x.bottleneck.name} 입고` : x.bottleneck.name);
+/* 병목 글 · 28) 생산처가 있으면 '단상자 인쇄 → KP 도착 27.1.7' (nm(줄 id, 업체 vid) = 업체 이름 · 없으면 '생산처' · wd = 날짜 붙임) */
+const fillTo = (x, nm) => { const f = (x && x.fill) || {}; return f.mode === "self" ? "용인공장" : (nm && f.mode === "row" && nm(f.id, f.vid)) || "생산처"; };
+const bottleTxt = (x, nm, wd) => { const b = x && x.bottleneck; if (!b || b.t === "none") return "";
+  if (b.t === "send" || b.move) return `${b.name} → ${fillTo(x, nm)} 도착${wd ? " " + dTxt(b.date) : ""}`;
+  return b.t === "mat" ? `${b.name} 입고` : b.name; };
 // 일정 탭
 function ScheduleTab({ ctx, d, setD, live, ro, setV, rowIdx, vName, rowImg }) {
   const SET = ctx.SET, today = ctx.today;
@@ -3116,26 +3203,63 @@ function ScheduleTab({ ctx, d, setD, live, ro, setV, rowIdx, vName, rowImg }) {
   const reset = () => { if (confirm("단계를 기본 양식으로 되돌릴까요? (시작함 표시도 지워져요)")) setD((o) => ({ ...o, sched: { po: (o.sched && o.sched.po) || "", steps: tpl().steps } })); };
   const nameOf = (id) => (steps.find((s) => s.id === id) || {}).name || id;
   const inp = (v, on, o = {}) => html`<input class=${"in" + (o.num ? " num" : "") + (ro ? " ro" : "")} value=${v ?? ""} disabled=${ro || o.off} onInput=${(e) => on(e.target.value)} type=${o.type || "text"} inputmode=${o.num ? "numeric" : undefined} placeholder=${o.ph || ""} aria-label=${o.al || ""} style=${o.w ? { width: o.w } : null} />`;
-  const B = x.bottleneck;
+  const B = x.bottleneck, F = x.fill || {}, X = x.chain;
+  const vnOf = (rid, vid) => { const i = rowIdx(rid), r = d.rows[i], v = r && r.vendors.find((y) => y.vid === vid); return r && v ? vName(r, v) : ""; };
+  /* 28) 생산처(충진·임가공) · 보냄 · 이동 — 고친 값만 저장 (비면 기본값으로 계산만) */
+  const fillRows = C.schedRows(live), fillOpts = [...fillRows.filter((r) => C.FILL_KINDS.includes(r.kind || "")), ...fillRows.filter((r) => !C.FILL_KINDS.includes(r.kind || ""))];
+  const setFill = (v) => upS((sc) => ({ ...sc, fill: v }));
+  const setSend = (id, on) => upS((sc) => ({ ...sc, send: { ...(sc.send || {}), [id]: !!on } }));
+  const setMove = (v) => upS((sc) => ({ ...sc, move: v }));
+  const moveIn = d.sched && d.sched.move != null && d.sched.move !== "" ? d.sched.move : "";
+  const fillLabel = (r) => `${r.name || r.kind}${r.kind ? " · " + r.kind : ""}`;
+  const toName = fillTo(x, vnOf);
+  const chainLine = X && html`<div class="chainline" aria-label="충진 순서 요약">
+      ${X.matLast ? html`<span>부자재 다 도착 <b>${dTxt(X.matLast.date)}</b> <span class="dim">(${X.matLast.name})</span></span>` : html`<span class="dim">보낼 부자재 날짜 없음</span>`}
+      ${B.t === "step" ? html`<span><i>·</i>${B.name} <b>${dTxt(B.date)}</b></span>` : ""}${X.past ? html`<span class="dim">(이미 지남 → 오늘부터)</span>` : ""}
+      <span><i>→</i>${F.mode === "self" ? "용인공장 " : ""}충진 <b>${F.days}영업일</b>${F.def ? html` <span class="dim">(기본값)</span>` : ""}</span>
+      <span><i>→</i>완제품 <b>${dTxt(X.end)}</b></span>
+      ${F.ship ? html`<span><i>→</i>해상·통관 ${F.ship}영업일 <b>${dTxt(X.done)}</b></span>` : ""}
+      <span><i>→</i>로스·입고 ${x.loss + x.inbound}영업일</span>
+      <span><i>→</i>납기 <b>${dW(x.ready)}</b></span></div>`;
   return html`<${React.Fragment}>
     <div class="pl-line" style=${{ alignItems: "baseline" }}><span>발주상차 가능일 <b class="big" style=${{ fontSize: 18 }}>${dW(x.ready)}</b></span><span><b>${x.left}영업일</b> 남음</span>
-      ${B.t !== "none" && html`<i>·</i><span>병목 <span class="tag diff">${bottleTxt(x)}</span> ${dW(B.date)}</span>`}${x.est ? html`<span class="tag tmp" title="시작함 체크 안 한 단계가 있어 예상으로 계산">예상</span>` : ""}
+      ${B.t !== "none" && html`<i>·</i><span>병목 <span class="tag diff">${bottleTxt(x, vnOf)}</span> ${dW(B.date)}</span>`}${x.est ? html`<span class="tag tmp" title="시작함 체크 안 한 단계가 있어 예상으로 계산">예상</span>` : ""}
       ${x.unknown.length ? html`<i>·</i><span class="tag chk" title="리드타임을 숫자(영업일)로 넣어 주세요">리드타임 확인 필요 ${x.unknown.length}</span>` : ""}</div>
-    <p class="foot" style=${{ marginTop: 6 }}>생산 시작 <b>${dW(x.prodStart)}</b> = 가장 늦은 날(패키지 준비 · 원자재 병목 입고 · 골든 샘플 확정) → + 생산 ${x.mfg}영업일${x.mfgDef ? "(기본값 — 제조사·충진 줄 리드타임이 없음)" : ""} + 로스 ${x.loss} + 입고 ${x.inbound} = <b>${dW(x.ready)}</b> · 영업일 = 주말·공휴일 뺌</p>
-    <div class="panel"><div class="ph">원자재 입고 <span class="rt">구성요소마다 '적용' 업체 리드타임(영업일) + 해상·통관 → 입고 예정일 · 업체를 바꾸면 바로 다시 계산 · 라벨·단상자 = 아래 인쇄 단계 기간</span><span class="sp"></span>
+    ${X ? chainLine : html`<p class="foot" style=${{ marginTop: 6 }}>생산 시작 <b>${dW(x.prodStart)}</b> = 가장 늦은 날(패키지 준비 · 원자재 병목 입고 · 골든 샘플 확정) → + 생산 ${x.mfg}영업일${x.mfgDef ? "(기본값 — 제조사·충진 줄 리드타임이 없음)" : ""} + 로스 ${x.loss} + 입고 ${x.inbound} = <b>${dW(x.ready)}</b> · 영업일 = 주말·공휴일 뺌</p>`}
+    <div class="panel"><div class="ph">원자재 입고 <span class="rt">${X ? `구성요소마다 '적용' 업체 리드타임(영업일) + 해상·통관 → 입고 예정일 → + 생산처까지 이동 → 생산처 도착 · 보낸 부자재가 다 도착한 다음 영업일에 충진 시작 · 라벨·단상자 = 아래 인쇄 단계 끝` : "구성요소마다 '적용' 업체 리드타임(영업일) + 해상·통관 → 입고 예정일 · 업체를 바꾸면 바로 다시 계산 · 라벨·단상자 = 아래 인쇄 단계 기간"}</span><span class="sp"></span>
         <span style=${{ fontWeight: 500, fontSize: 12 }}>발주일</span><span style=${{ width: 150 }}>${inp(C.parseDate(d.sched && d.sched.po) || "", (v) => upS((sc) => ({ ...sc, po: v })), { type: ro ? "text" : "date", al: "발주일" })}</span><span class="dim" style=${{ fontWeight: 500, fontSize: 11.5 }}>${d.sched && d.sched.po ? "" : "(비면 오늘)"}</span></div>
-      <div class="pb flush"><div class="gridwrap"><table class="grid" style=${{ minWidth: 760 }}><thead><tr><th></th><th>구성요소</th><th>적용 업체</th><th class="num">리드타임 (영업일)</th><th class="num">해상·통관 (영업일)</th><th>입고 예정일</th><th></th></tr></thead><tbody>
-        ${x.mats.map((m) => { const i = rowIdx(m.id), r = d.rows[i], v = r && r.vendors.find((y) => y.vid === m.vid); if (!r || !v) return ""; return html`<tr key=${m.id} style=${m.bottle ? { fontWeight: 700 } : null}>
+      <div class="fillbar">
+        <label class="fb-f"><span>생산처 <span class="dim">(충진·임가공)</span></span>
+          <select class=${"in" + (ro ? " ro" : "")} disabled=${ro} value=${F.id || C.FILL_NONE} onChange=${(e) => setFill(e.target.value)} aria-label="생산처 (충진·임가공)">
+            ${fillOpts.map((r) => html`<option key=${r.id} value=${r.id}>${fillLabel(r)}${F.auto && F.id === r.id ? " (기본)" : ""}</option>`)}
+            <option value=${C.FILL_SELF}>용인공장 자체 충진</option>
+            <option value=${C.FILL_NONE}>생산처 없음 — 나란히 계산 (완제품 매입 등)</option></select></label>
+        ${X && html`<label class="fb-m"><span>생산처까지 이동</span><span class="fb-n">${inp(moveIn, setMove, { num: true, ph: String(C.MOVE_DEF), al: "생산처까지 이동 영업일", w: 64 })}</span><span class="dim">영업일${moveIn === "" ? ` (기본 ${C.MOVE_DEF})` : ""}</span></label>`}
+        <span class="dim fb-h">${F.lost ? "저장한 생산처 줄이 없어져 기본값으로 계산해요 · " : ""}${F.auto && F.mode === "row" ? "기본 = 구분이 내용물·충전 / OEM 단가 / 공임인 첫 줄 · " : ""}${X ? "부자재는 생산처에 다 도착해야 충진 시작" : F.auto ? "충진·임가공 줄이 없어 원자재가 다 들어온 뒤 생산(예전 방식)으로 계산해요" : "원자재가 다 들어온 뒤 생산(예전 방식)"}</span></div>
+      <div class="pb flush"><div class="gridwrap"><table class="grid" style=${{ minWidth: X ? 960 : 760 }}><thead><tr><th></th><th>구성요소</th><th>적용 업체</th><th class="num">리드타임 (영업일)</th><th class="num">해상·통관 (영업일)</th><th>입고 예정일</th>${X ? html`<th title="끄면 이 줄은 완제품과 따로 들어와요 (충진 시작 계산에서 뺌)">생산처로 보냄</th><th>생산처 도착</th>` : ""}<th></th></tr></thead><tbody>
+        ${X && F.mode === "self" && html`<tr key="__self" class="fillrow"><td></td><td><b>용인공장 자체 충진</b> <span class="tag ok">생산처</span></td><td class="nw dim">—</td>
+          <td class="num dim" title="⚙ 일정 설정 › 생산 기간 기본값">${F.days} <div class="fb-s">부자재 도착 후 · 기본값</div></td><td class="num dim">—</td>
+          <td class="nw">충진 <b>${dTxt(X.start)}</b> → <b>${dTxt(X.end)}</b></td><td class="dim">—</td><td class="dim">—</td><td></td></tr>`}
+        ${X && x.prods.filter((m) => m.fill).map((m) => { const i = rowIdx(m.id), r = d.rows[i], v = r && r.vendors.find((y) => y.vid === m.vid); if (!r || !v) return ""; return html`<tr key=${m.id} class="fillrow">
+          <td style=${{ width: 40 }}>${rowImg(r, v)}</td><td>${m.name} <span class="tag ok">생산처</span></td><td class="nw">${m.vid} ${vName(r, v)}</td>
+          <td class="num" style=${{ width: 120 }}>${inp(v.lead, (val) => setV(i, v.vid, "lead", val), { num: true, ph: "예: 20", al: m.name + " 충진 기간 (부자재 도착 후)", off: isNotion(v) })}<div class="fb-s">부자재 도착 후</div></td>
+          <td class="num" style=${{ width: 120 }}>${inp(v.ship, (val) => setV(i, v.vid, "ship", val), { num: true, ph: "수입이면", al: m.name + " 해상 통관" })}</td>
+          <td class="nw">${m.unknown ? html`<span class="tag chk">리드타임 확인 필요</span> <span class="dim">(기본 ${F.days}영업일로)</span>` : html`충진 <b>${dTxt(X.start)}</b> → <b>${dTxt(X.end)}</b>`}</td><td class="dim">—</td><td class="dim">—</td><td></td></tr>`; })}
+        ${x.mats.map((m) => { const i = rowIdx(m.id), r = d.rows[i], v = r && r.vendors.find((y) => y.vid === m.vid); if (!r || !v) return ""; const late = X && (X.unsentLate || []).includes(m.id);
+          return html`<tr key=${m.id} style=${m.bottle ? { fontWeight: 700 } : X && !m.send ? { color: "var(--mute)" } : null}>
           <td style=${{ width: 40 }}>${rowImg(r, v)}</td><td>${m.name} <span class="dim" style=${{ fontWeight: 500 }}>${m.kind}</span></td><td class="nw">${m.vid} ${vName(r, v)}</td>
           <td class="num" style=${{ width: 120 }}>${inp(v.lead, (val) => setV(i, v.vid, "lead", val), { num: true, ph: "예: 15", al: m.name + " 리드타임", off: isNotion(v) })}</td>
           <td class="num" style=${{ width: 120 }}>${inp(v.ship, (val) => setV(i, v.vid, "ship", val), { num: true, ph: "수입이면", al: m.name + " 해상 통관" })}</td>
-          <td class="nw">${m.via ? html`<span class="dim">→ ${m.step ? m.step.name : m.via + " 인쇄"} ${m.step ? (m.lead == null ? `(리드타임 없음 → 단계 ${m.step.d}영업일)` : `${m.step.d}영업일`) : ""}</span>` : m.unknown ? html`<span class="tag chk">확인 필요</span>` : dW(m.arr)}</td><td class="nw">${m.bottle ? (B.t === "mat" && B.id === m.id ? html`<span class="tag diff">병목</span>` : html`<span class="dim" style=${{ fontSize: 11 }}>원자재 중 가장 늦음</span>`) : ""}</td></tr>`; })}
-        ${x.prods.map((m) => { const i = rowIdx(m.id), r = d.rows[i], v = r && r.vendors.find((y) => y.vid === m.vid); if (!r || !v) return ""; return html`<tr key=${m.id} style=${{ background: "var(--gl2)" }}>
+          <td class="nw">${m.via ? (X && m.step ? html`${dW(m.step.e)} <div class="fb-s">${m.step.name} 끝 · ${m.step.d}영업일${m.lead == null ? " (리드타임 없음 → 단계 기간)" : ""}</div>` : html`<span class="dim">→ ${m.step ? m.step.name : m.via + " 인쇄"} ${m.step ? (m.lead == null ? `(리드타임 없음 → 단계 ${m.step.d}영업일)` : `${m.step.d}영업일`) : ""}</span>`) : m.unknown ? html`<span class="tag chk">확인 필요</span>` : dW(m.arr)}</td>
+          ${X ? html`<td class="nw"><label class="fb-c"><input type="checkbox" checked=${!!m.send} disabled=${ro} onChange=${(e) => setSend(m.id, e.target.checked)} aria-label=${m.name + " 생산처로 보냄"} /> <span>${m.send ? "보냄" : "따로"}</span></label></td>
+            <td class="nw">${m.send ? (m.at ? html`<b>${dW(m.at)}</b>` : html`<span class="tag chk">확인 필요</span>`) : html`<span class="dim">따로 입고</span>${late ? html` <span class="tag chk" title="완제품 납기보다 늦게 들어와요">납기보다 늦음</span>` : ""}`}</td>` : ""}
+          <td class="nw">${m.bottle ? (X ? html`<span class="tag diff">병목</span>` : B.t === "mat" && B.id === m.id ? html`<span class="tag diff">병목</span>` : html`<span class="dim" style=${{ fontSize: 11 }}>원자재 중 가장 늦음</span>`) : ""}</td></tr>`; })}
+        ${!X && x.prods.map((m) => { const i = rowIdx(m.id), r = d.rows[i], v = r && r.vendors.find((y) => y.vid === m.vid); if (!r || !v) return ""; return html`<tr key=${m.id} style=${{ background: "var(--gl2)" }}>
           <td>${rowImg(r, v)}</td><td>${m.name} <span class="tag ok">생산 기간</span></td><td class="nw">${m.vid} ${vName(r, v)}</td>
           <td class="num">${inp(v.lead, (val) => setV(i, v.vid, "lead", val), { num: true, ph: "예: 20", al: m.name + " 생산 기간", off: isNotion(v) })}</td>
           <td class="num">${inp(v.ship, (val) => setV(i, v.vid, "ship", val), { num: true, ph: "수입이면", al: m.name + " 해상 통관" })}</td>
           <td class="nw dim">${m.unknown ? html`<span class="tag chk">확인 필요</span>` : `생산 ${m.lead + m.ship}영업일`}</td><td></td></tr>`; })}
-        ${!x.mats.length && !x.prods.length ? html`<tr><td colspan="7" class="dim" style=${{ padding: 12 }}>원자재 줄이 없어요 (1회 비용·간접비·운임·관세 줄은 입고 계산에서 빼요)</td></tr>` : ""}
+        ${!x.mats.length && !x.prods.length && !(X && F.mode === "self") ? html`<tr><td colspan=${X ? 9 : 7} class="dim" style=${{ padding: 12 }}>원자재 줄이 없어요 (1회 비용·간접비·운임·관세 줄은 입고 계산에서 빼요)</td></tr>` : ""}
       </tbody></table></div></div></div>
     <div class="panel"><div class="ph">진행 단계 <span class="rt">[시작함] 체크 → 시작일(오늘, 고칠 수 있음) → 끝나는 날 자동 · 체크 안 한 단계 = 앞 단계 끝난 다음 영업일 시작(회색 예상)</span><span class="sp"></span>
         ${!ro && html`<button type="button" class="tbtn sm" onClick=${addStep}>＋ 단계</button><button type="button" class="tbtn sm" onClick=${reset}>기본 양식으로</button>`}</div>
@@ -3155,7 +3279,7 @@ function ScheduleTab({ ctx, d, setD, live, ro, setV, rowIdx, vName, rowImg }) {
           <td><input type="checkbox" checked=${!off} disabled=${ro} onChange=${(e) => setStep(i, { use: e.target.checked })} aria-label=${(st.name || "단계") + " 씀"} /></td>
           ${!ro && html`<td><button class="rmv" style=${{ border: 0, background: "none", color: "var(--mute)", cursor: "pointer" }} title="단계 빼기" onClick=${() => rmStep(i)}>✕</button></td>`}</tr>`; })}
       </tbody></table></div></div></div>
-    <p class="foot">· 라벨·단상자 인쇄는 신고번호·디자인이 끝난 뒤 · 패키지 준비 = 쓰는 인쇄 단계(씀 체크) 중 늦은 것 · 소요일 기본값·공휴일은 목록 화면 [⚙ 일정 설정] · [저장]해야 남아요</p>
+    <p class="foot">· 라벨·단상자 인쇄는 신고번호·디자인이 끝난 뒤${X ? " · 인쇄물은 인쇄 끝 + 이동 = 생산처 도착 · 생산처 리드타임 = 부자재가 다 도착한 날부터 세는 영업일" : " · 패키지 준비 = 쓰는 인쇄 단계(씀 체크) 중 늦은 것"} · 소요일 기본값·공휴일은 목록 화면 [⚙ 일정 설정] · 생산처·보냄·이동은 고친 것만 [저장]하면 남아요 (안 고치면 기본값으로 계산만)</p>
   <//>`;
 }
 // 일정 설정 — 기본 소요일 · 로스·입고 · 공휴일 (cost-ref/schedule · 마스터만 고침 · 원가 볼 수 있는 사람 모두 읽음)
@@ -3732,7 +3856,7 @@ function CardSheet({ id, ctx, onClose, onSaved }) {
       ${(() => { const k = C.classSums(live, x), w0 = (v) => W(v, 0);   /* 1개당 원가 한 줄 (2026-12-01 송희님 '개당 원가가 바로 보이게') */
         if (C.qtyNeed(live)) return html`<div class="unitline qneed-line"><span class="ul-l">1개당 원가 (V-)${cc ? ` (${cc})` : ""}</span> <b class="ul-t qneed">수량 필요</b> <span>— 생산 수량을 넣으면 원가가 계산돼요 <span class="dim">(기본 정보 › 생산 수량 · 지금은 개당 금액이 모두 0)</span></span></div>`;   /* 2026-12-03 송희님 12-c */
         return html`<div class="unitline" title="개당 금액(적용 업체 · 부가세 별도) 합 — 상품원가 = 내용물·충전·OEM 단가·향료·공임·간접비 · 부자재 = 용기·캡·라벨·단상자·파우치·구성품·아웃박스 · 물류·1회 = 수입 물류·관세·입고 이동·1회 비용·기타"><span class="ul-l">1개당 원가 (V-)${cc ? ` (${cc})` : ""}</span> <b class="ul-t">${w0(x.unit)}</b> <span class="ul-eq">=</span> 상품 <b>${w0(k.p)}</b> <span class="ul-eq">+</span> 부자재 <b>${w0(k.s)}</b> <span class="ul-eq">+</span> 물류·1회 <b>${w0(k.l)}</b>${live.need ? html` <span class="tag need">분해 필요</span>` : ""}</div>`; })()}
-      ${(() => { const du = C.dueOf(sx, live, ctx.today), bt = bottleTxt(sx), go = () => { setTab("sched"); setLastMore("sched"); };   /* 27) 납기 한 줄 (2026-12-10 송희님 "원가분해에 납기일 표시가 없어") — 일정 탭과 같은 값 · 누르면 더보기 › 일정 */
+      ${(() => { const du = C.dueOf(sx, live, ctx.today), bt = bottleTxt(sx, (rid, vid) => { const r = (live.rows || []).find((y) => y.id === rid), v = r && C.vendorsOf(r).find((y) => y.vid === vid); return r && v ? vName(r, v) : ""; }, true), go = () => { setTab("sched"); setLastMore("sched"); };   /* 27) 납기 한 줄 (2026-12-10 송희님 "원가분해에 납기일 표시가 없어") — 일정 탭과 같은 값 · 누르면 더보기 › 일정 */
         return html`<button type="button" class=${"dueline " + du.st} onClick=${go} title="누르면 더보기 › 일정 (발주상차 가능일 계산 자세히)">
           <span class="du-l">납기<small>(발주상차 가능일)</small></span>
           ${du.st === "none" ? html`<span class="du-none">납기 입력 전</span><span class="dim du-h">${du.ready ? `리드타임·발주일을 넣으면 계산돼요 (기본값만이면 ${dW(du.ready)})` : "리드타임·발주일을 넣으면 계산돼요"}</span>`
@@ -4149,10 +4273,13 @@ function qcSheet(ctx, items) {
 const VAT_LB = { ex: "V-", inc: "V+", zero: "영세율", "": "V?" };
 function salesOfK(sales, k) { const e = sales && sales.map && sales.map[k]; if (!e) return null; const rows = (e.m || []).map((y) => ({ date: String(y.ym || "") + "-01", qty: y.qty })); return rows; }
 // 27) 차수 입고(납기) 글 — 입고일(실제) · 예상(발주일 + 적용 업체 리드타임 + 해상·통관) · 발주일·리드타임 없으면 —
-const poArrBasis = (a) => (a && a.st === "est" ? `예상 = 발주일 ${dTxt(a.po)} + ${a.name}${a.vid ? " (" + a.vid + " 업체)" : ""} 리드타임 ${a.lead}영업일${a.ship ? ` + 해상·통관 ${a.ship}영업일` : ""} · 주말·공휴일 뺌` : "");
+const poArrBasis = (a) => (!a || a.st !== "est" ? "" : a.chain   /* 28) 생산처가 있으면 부자재 → 생산처 도착 → 충진 */
+  ? `예상 = 발주일 ${dTxt(a.po)}${a.mat ? ` + ${a.mat.name}${a.mat.vid ? " (" + a.mat.vid + " 업체)" : ""} 리드타임 ${a.mat.lead}영업일${a.mat.ship ? ` + 해상·통관 ${a.mat.ship}영업일` : ""} + 생산처까지 이동 ${a.move}영업일 (${dTxt(a.at)} 도착)` : " (보낼 부자재 리드타임 없음)"} → ${a.fill.name} 충진 ${a.fill.lead}영업일 (부자재 도착 후)${a.fill.ship ? ` + 해상·통관 ${a.fill.ship}영업일` : ""} · 주말·공휴일 뺌`
+  : `예상 = 발주일 ${dTxt(a.po)} + ${a.name}${a.vid ? " (" + a.vid + " 업체)" : ""} 리드타임 ${a.lead}영업일${a.ship ? ` + 해상·통관 ${a.ship}영업일` : ""} · 주말·공휴일 뺌`);
+const poArrShort = (a) => (a.chain ? `${a.mat ? `발주일 + ${a.mat.name} 리드타임 ${a.mat.lead + a.mat.ship} + 이동 ${a.move}` : "발주일"} → 충진 ${a.fill.lead}${a.fill.ship ? ` + 해상·통관 ${a.fill.ship}` : ""}영업일` : `발주일 + ${a.name} 리드타임 ${a.lead}${a.ship ? ` + 해상·통관 ${a.ship}` : ""}영업일`);
 const poArrTxt = (a) => (a.st === "real" ? html`<span title="차수 고치기 › 입고일(실제)">입고(납기) <b>${dTxt(a.date)}</b></span>`
   : a.st === "est" ? html`<span title=${poArrBasis(a)}>입고(납기) <b class="dim">${dTxt(a.date)}</b> <span class="dim">예상</span></span>`
-  : a.st === "nolead" ? html`<span title="구성요소 적용 업체 리드타임(영업일)을 넣으면 예상 날짜가 나와요">입고(납기) <b>—</b> <span class="dim">리드타임 입력 전</span></span>`
+  : a.st === "nolead" ? html`<span title=${a.chain ? "생산처(충진·임가공) 줄 적용 업체 리드타임(부자재 도착 후 · 영업일)을 넣으면 예상 날짜가 나와요" : "구성요소 적용 업체 리드타임(영업일)을 넣으면 예상 날짜가 나와요"}>입고(납기) <b>—</b> <span class="dim">리드타임 입력 전</span></span>`
   : html`<span title="발주일(또는 입고일)을 넣으면 나와요">입고(납기) <b>—</b></span>`);
 function PoHead({ ctx, card, live, x, prodKey, D, sel, setSel, onAdd, aux, qcAll, csAll, chAll, setChAll, goCs }) {
   const { S, isM, refMap } = ctx, chans = (S.ref && S.ref.channels) || [], prod = prodKey ? refMap[prodKey] : null, pt = prod && prod.cost != null && prod.cost !== "" ? +prod.cost : null;
@@ -4369,7 +4496,7 @@ function PoTab({ ctx, card, live, D, setD, ro, goCost, open, setOpen, embed, sel
           <div class="fld"><label>공급사 <span class="dim">(이 차수에 산 곳)</span></label>${inp(p.sup, (v) => up(p.id, "sup", v), { ph: "예: ○○공장", al: "공급사", list: supId })}</div>
           <div class="fld"><label>거래조건 <span class="dim">(인코텀즈 등 · 자유 글)</span></label>${inp(p.terms, (v) => up(p.id, "terms", v), { ph: "예: EXW · FOB · CIF · DAP", al: "거래조건", list: termsId })}</div>
           <div class="fld"><label>발주일</label>${inp(p.date, (v) => up(p.id, "date", v), { type: ro ? "text" : "date", al: "발주일" })}</div>
-          <div class="fld"><label>입고일 (실제) <span class="dim">(선택 · 비면 예상)</span></label>${inp(p.inDate, (v) => up(p.id, "inDate", v), { type: ro ? "text" : "date", al: "입고일 실제" })}${(() => { const a = C.poArrive(live, { ...p, inDate: "" }, ctx.SET); return html`<div class="hint">${a.st === "est" ? html`예상 <b>${dTxt(a.date)}</b> = 발주일 + ${a.name} 리드타임 ${a.lead}${a.ship ? ` + 해상·통관 ${a.ship}` : ""}영업일` : a.st === "nolead" ? "예상 = 리드타임 입력 전" : "예상 = 발주일을 넣으면"}</div>`; })()}</div>
+          <div class="fld"><label>입고일 (실제) <span class="dim">(선택 · 비면 예상)</span></label>${inp(p.inDate, (v) => up(p.id, "inDate", v), { type: ro ? "text" : "date", al: "입고일 실제" })}${(() => { const a = C.poArrive(live, { ...p, inDate: "" }, ctx.SET); return html`<div class="hint">${a.st === "est" ? html`예상 <b>${dTxt(a.date)}</b> = ${poArrShort(a)}` : a.st === "nolead" ? (a.chain ? "예상 = 생산처 리드타임 입력 전" : "예상 = 리드타임 입력 전") : "예상 = 발주일을 넣으면"}</div>`; })()}</div>
           <div class="fld"><label>생산일자</label>${inp(p.mfg, (v) => up(p.id, "mfg", v), { type: ro ? "text" : "date", al: "생산일자" })}</div>
           <div class="fld"><label>유통기간 (개월) <span class="dim">(비면 카드 값)</span></label>${inp(p.shelfM, (v) => up(p.id, "shelfM", v), { num: true, ph: cShelf.m != null ? `${cShelf.m}개월 · ${SHELF_SRC[cShelf.src]}` : "카드 값 없음", al: "유통기간" })}${String(p.shelfM ?? "").trim() !== "" && !(Number.isInteger(C.num(p.shelfM)) && C.num(p.shelfM) > 0) ? html`<div class="hint" style=${{ color: "var(--red)" }}>1 이상 정수(개월)로 넣어 주세요</div>` : ""}</div>
           <div class="fld"><label>유통기한 <span class="dim">(계산)</span></label>${(() => { const sh = shelfOf(p), lf = leftOf(sh); return html`<div class="calc poexp">${sh.exp ? html`<b>${sh.exp}</b>${lf ? html`<span class=${LC[lf.c] || "dim"} style=${{ marginLeft: 8 }}>${lfT(lf)}</span>` : ""}` : html`<span class="dim">${sh.t}</span>`}</div><div class="hint">= 생산일자 + ${sh.m != null ? sh.m + "개월" : "유통기간"}${sh.src === "card" ? ` (${SHELF_SRC[cShelf.src]})` : sh.src === "po" ? " (이 차수)" : ""} − 1일</div>`; })()}</div>

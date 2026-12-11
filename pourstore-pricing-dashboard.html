@@ -2322,6 +2322,7 @@ table.pm-lot.exr tr.risk td{background:#FFFBF5}
       <button class="tbtn" id="btnShareLink" style="display:none" title="팀원용 판매가 링크 — 로그인 없이 보는 읽기 전용 단가표 (판매가만 · 원가·마진·제조사 없음)">🔗 팀원용 링크</button>
             <div class="tr-tools" id="trTools"><button type="button" class="tbtn tr-tbtn" id="btnTools">도구 ▾</button><div class="tr-menu" id="toolMenu">
         <button class="tbtn" title="엑셀 양식 받기 · 작성한 파일 올리기(단가 반영은 이 안에서) · 단가표·판매가 내려받기" id="btnCsv">📊 엑셀 받기·올리기</button>
+        <button class="tbtn" id="psArchiveXl" type="button" style="display:none" title="가격정책표 전체를 화면 그대로 한 파일로 — 제품마다 완제품 원가·택배비 + 채널마다 판매가·마진액·마진율(숨긴 채널도) · 채널 설정 · 기준(내용 지문) · 대외비 · 마스터·경영 열람만">⤓ 가격정책표 전체 엑셀 (대외비·보관용)</button>
         <button class="tbtn" id="btnPcode" style="display:none" title="POUR스토어 자체상품코드(옵션 단위) 보기·수정·내보내기 — 오픈마켓 판매자관리코드에 넣는 값입니다">🏷 자체상품코드</button>
         <label class="tm-chk" id="tmCostWrap"><input type="checkbox" id="tmCost"> 보기: 원가·제조사 보이기</label>
         <label class="tm-chk"><input type="checkbox" id="tmCode"> 보기: 코드 열 보이기 <em>자체상품코드·바코드</em></label>
@@ -4579,6 +4580,26 @@ table.pm-lot.exr tr.risk td{background:#FFFBF5}
   //  링크 칸 글(경로·주소 여러 개 · '|'·줄바꿈 구분) → [{t, web}] · web = http(s) 주소(새 탭으로 열기) · 아니면 경로(복사)
   const qcLinks = (s) => String(s || "").split(/\s*[|\n]\s*/).map((t) => t.trim()).filter(Boolean).map((t) => ({ t, web: /^https?:\/\//i.test(t) }));
   Object.assign(G.PCC, { EXP_CUT_DEF, expCut, poMatchLot, baseChan, ptMargin, salesMonths, sellOut, csKindOf, csSum, csPoName, csPoOf, csOfPo, QC_V, qcCls, qcList, qcSum, qcLinks });   // 25) · 25+) (2026-12-09)
+
+  /* ══ 29) 내용 지문 (2026-12-11 송희님 · 가격정책표 보관용 엑셀 · 분해원가 엑셀 · 상품 마스터 엑셀) ══
+     · 엑셀 시트 값 → 한 줄 글(fpText) → SHA-256 앞 16자(fpHash) · 같은 데이터면 몇 번 받아도 같은 지문 · 값 하나라도 바뀌면 다른 지문
+     · 빼는 것 = 받은 때·받은 사람·오늘 기준으로 바뀌는 값(남은 기간·상차까지 영업일 등): 칸 {nofp:true} 또는 시트 fpSkipCols:[열 번호]
+     · 숫자 = 소수 6자리까지 · 글자 그대로 · 링크 주소·칸 모양·사진·셀 메모는 안 셈 */
+  function fpText(sheets) {
+    return JSON.stringify((sheets || []).map((s) => { const sk = new Set((s && s.fpSkipCols) || []);
+      return [String((s && s.name) || ""), ((s && s.rows) || []).map((r) => (r || []).map((c, i) => { if (sk.has(i) || c == null) return ""; const o = typeof c === "object" ? c : { v: c }; if (o.nofp) return "";
+        const v = o.v; return v == null ? "" : typeof v === "number" ? (isFinite(v) ? String(Math.round(v * 1e6) / 1e6) : "") : String(v); }))]; }));
+  }
+  async function fpHash(text) {
+    const sub = G.crypto && G.crypto.subtle; if (!sub) return "";
+    const b = await sub.digest("SHA-256", new TextEncoder().encode(String(text)));
+    return Array.from(new Uint8Array(b)).map((x) => x.toString(16).padStart(2, "0")).join("").slice(0, 16);
+  }
+  const xlFp = (sheets) => fpHash(fpText(sheets));
+  //  머리줄에서 이름이 맞는 열 번호 (오늘 기준 값 열을 빼려고)
+  const fpSkipBy = (head, names) => (head || []).map((c, i) => { const t = c && typeof c === "object" ? c.v : c; return (names || []).includes(String(t == null ? "" : t)) ? i : -1; }).filter((i) => i >= 0);
+  const FP_NOTE = "받은 때·받은 사람·오늘 기준으로 바뀌는 값(남은 기간 등)은 빼고, 이 파일 모든 시트 값의 SHA-256 앞 16자 · 같은 데이터면 몇 번 받아도 같은 지문 · 값이 하나라도 바뀌면 달라짐";
+  Object.assign(G.PCC, { fpText, fpHash, xlFp, fpSkipBy, FP_NOTE });   // 29) (2026-12-11)
 })(typeof window !== "undefined" ? window : globalThis);
 </script>
 <script>
@@ -6173,6 +6194,7 @@ function renderGrid(){   // 채널 열은 고른 브랜드의 채널만(계산�
   const chanBtn=$('#btnAddChan'); if(chanBtn) chanBtn.style.display='none';    // 채널 추가는 설정 › 채널·브랜드 에서 (도구 메뉴 중복 정리)
   const psBtn=$('#btnPriceSheet'); if(psBtn) psBtn.style.display=costAllowed?'':'none';        // 단가표 PDF: 원가열람 계정만
   { const po=$('#btnPcatOrder'); if(po) po.style.display=masterDirect()?'':'none'; }            // 분류 순서: 마스터만 (2026-12-02)
+  { const ax=$('#psArchiveXl'); if(ax) ax.style.display=psArchiveCan()?'':'none'; }           // 전체 보관용 엑셀: 마스터·경영 열람만 (2026-12-11 29)
   { const sl=$('#btnShareLink'); if(sl) sl.style.display=shareCanPublish()?'':'none'; }        // 팀원용 링크: 마스터만 (2026-12-02)
   { const sh=$('#sh-price'); if(!sh||!sh.classList.contains('on')){ GRID_DIRTY=true; return; } }   // 안 보이는 화면은 그리지 않음 → 열 때 그림 (2026-11-04 속도)
   GRID_DIRTY=false;
@@ -12977,6 +12999,108 @@ function psOrderedProducts(){   // 가격정책표와 같은 순서 = 분류 묶
   const ord=P.filter(p=>!isDeletedProd(p)).sort((a,b)=>(porderIdx(pKey(a))-porderIdx(pKey(b)))||((a.seq??a.id??0)-(b.seq??b.id??0)));
   return ord.slice().sort(pcatComparator(ord));
 }
+/* ══ 가격정책표 전체 보관용 엑셀 (2026-12-11 송희님 29 · 대외비) ══
+   · 매달 1일 월별 보관 + 매일 21시 바뀌면 저장 = AI 예약 작업이 [⤓ 가격정책표 전체 엑셀] (id psArchiveXl) 을 누르거나 window.psArchive 를 부름
+   · 마스터·경영 열람만 (단추도 · 함수 안에서도 다시 확인) · 팀원·열람·부마스터·팀원 링크엔 없음
+   · 시트 ① 가격정책표 = 제품 한 줄(화면 순서 = 분류 묶음 → 줄 순서 · 휴지통 제품 뺌) · 브랜드·분류·중분류·제품명·규격·상태·자체상품코드·3PL 코드·완제품 원가(V-)·분해원가 상태·택배비
+       + 채널마다 판매가·마진액·마진율(화면 채널 순서 · 업체단가 맨 앞 · 숨긴 채널도 '(숨김)') · 마진 = 가격정책표 칸과 같은 식(PCC.vatMargin · 원가 + 택배비)
+     ② 채널 = 화면 코드·이름·계산 코드·부가세 기준·수수료·사다리·원 단위·세트 규칙·가격열 보임/숨김…  ③ 기준 = 받은 때·계정·제품 수·채널 수·반영 전 개정안·내용 지문
+   · 저장된 값 그대로만: 개정안 미리보기 중·저장 안 한 변경이 있거나 가격 문서를 못 읽었으면 만들지 않음(빈 값으로 보관하지 않게) · 값을 바꾸거나 저장하지 않음 */
+const isMgmtAcc=()=>{ const e=_emailLc(); return !!e && (ACCESS&&Array.isArray(ACCESS.mgmtEmails)?ACCESS.mgmtEmails:[]).some(x=>String(x).toLowerCase()===e); };
+const psArchiveCan=()=> !TEAM_MODE && !VIEW_AS && !!(curUser&&curUser.emailVerified) && (isApprover() || isMgmtAcc());
+const PSA_NEED=['vendor-prices','retail-prices','price-overrides','price-todo','prod-cost','prod-ship','channel-markup','custom-channels','prod-status','chan-deleted','prod-deleted'];
+function psArchiveWhyNot(){
+  if(!psArchiveCan()) return '마스터·경영 열람 계정만 받을 수 있어요';
+  if(!P.length||!CHANNELS.length) return (isMgmtAcc()&&!isApprover()&&!costAllowed)?'경영 열람 계정은 아직 가격정책표 자료를 읽을 수 없어요 (접근 규칙 결정 대기 · 마스터 계정으로 받아 주세요)':'제품·채널을 아직 못 읽었어요 — 잠시 뒤 다시 눌러 주세요';
+  const bad=PSA_NEED.filter(n=>PM_LOADFAIL.has(n)); if(bad.length) return `가격 문서를 못 읽었어요(${bad.join(', ')}) — 빈 값으로 보관하지 않게 멈췄어요`;
+  if(PREVIEW) return '개정안 미리보기를 끄고 받아 주세요 (저장된 값만 보관해요)';
+  if(medCount()) return `저장 안 한 변경 ${medCount()}칸이 있어요 — [저장]하거나 [변경 취소]한 뒤 받아 주세요`;
+  return '';
+}
+function psArchiveCols(){   // 화면과 같은 순서: CHORD(끌어 둔 순서) → 빠진 채널 → 화면 코드 묶음(업체단가 → P1 → P2 …) · 숨긴 채널(가격열 끔)도 · 휴지통 채널 뺌
+  const chs=CHANNELS.filter(c=>!isDeletedChan(c.uid) && !(String(c.uid).startsWith('ghc-') && !P.some(p=>p.pr&&p.pr[c.uid]!=null)))   // 예전 고정 그로홈 칸은 값이 있을 때만(화면과 같음)
+    .sort((a,b)=>(colOrderIdx(a)-colOrderIdx(b))||(chRank(a)-chRank(b))||((a.ord??0)-(b.ord??0)));
+  const all=[];
+  CHORD.forEach(uid=>{ if(uid===VBASE_COL){ if(!all.some(x=>x.t==='vbase')) all.push({t:'vbase'}); return; } const c=chs.find(x=>x.uid===uid); if(c&&!all.some(x=>x.t==='ch'&&x.c.uid===c.uid)) all.push({t:'ch',c}); });
+  chs.forEach(c=>{ if(!all.some(x=>x.t==='ch'&&x.c.uid===c.uid)) all.push({t:'ch',c}); });
+  if(!all.some(x=>x.t==='vbase')) all.unshift({t:'vbase'});
+  return dispSortCols(all, x=>x.t==='vbase'?null:x.c);
+}
+function psCostState(p){   // 분해원가 상태 글자 = 가격정책표 '완제품 원가' 꼬리표와 같은 말
+  if(isPackage(p)) return '세트 합산';
+  if(!COSTIDX) return '';
+  const s=COSTIDX[pKey(p)], c=effCost(p);
+  if(s&&!s.need&&s.qn) return '분해 ✓ · 수량 필요';
+  if(s&&!s.need&&s.ap!=null&&c!=null&&Math.round(+s.ap)===Math.round(c)) return '분해 ✓';
+  if(s&&!s.need) return `분해 ✓ ${won(s.unit)} · 반영 전`;
+  return '분해 전';
+}
+async function psArchiveBuild(){
+  const why=psArchiveWhyNot(); if(why) return {err:why};
+  const at=new Date(), pad=n=>String(n).padStart(2,'0'), stamp=`${at.getFullYear()}-${pad(at.getMonth()+1)}-${pad(at.getDate())} ${pad(at.getHours())}:${pad(at.getMinutes())}`, ymd=pmYmd();
+  const H=cs=>cs.map(h=>({v:h,s:1})), T=v=>({v:v==null?'':String(v),s:0}), N=v=>(v==null||v===''||!isFinite(v))?{v:'',s:2}:{v:Math.round(v*100)/100,s:2}, R=v=>(v==null||!isFinite(v))?{v:'',s:14}:{v:Math.round(v*1e6)/1e6,s:14};
+  const cols=psArchiveCols(), prods=psOrderedProducts(), rUid=retailUid();
+  const chLb=x=>{ if(x.t==='vbase') return {lb:`업체단가(${VAT_SHORT[VBASE_VAT]})`, hid:false, vat:VBASE_VAT};
+    const c=x.c, v=chVat(c), code=chCode(c); return {lb:`${code?code+' ':''}${chDisp(c)||c.name||c.code}(${VAT_SHORT[v]})`, hid:!c.col, vat:v}; };
+  const fixed=['브랜드','분류','중분류','제품명','규격','상태','자체상품코드','3PL 코드','완제품 원가(V-)','분해원가 상태','택배비'];
+  const head=[...fixed]; cols.forEach(x=>{ const l=chLb(x), t=l.hid?' (숨김)':''; head.push(`${l.lb} 판매가${t}`, `${l.lb} 마진액${t}`, `${l.lb} 마진율${t}`); });
+  const s1=[H(head)];
+  prods.forEach(p=>{ const k=pKey(p), pc=pcat(p), pkg=isPackage(p), cost=effCost(p), mc=mCost(p), sh=+PSHIP[k];
+    const st=PS_NAME[pstatus(p)]||pstatus(p);
+    const row=[T(pbrand(p).join(' · ')), T(pc.l1||''), T(pc.l2||''), T(p.name||''), T(p.spec||''), T(st+(pstatus(p)==='출시'&&eolPending(p)?' (단종예정)':'')),
+      T(pcodeOf(p)||p.ghCode||''), T(p3plOf(p)||''), N(cost==null||!isFinite(cost)?null:cost), T(psCostState(p)), N(sh>0?sh:null)];
+    cols.forEach(x=>{ let pr, vt;
+      if(x.t==='vbase'){ pr=pkg?pkgVbase(p):effVbase(k); vt=VBASE_VAT; } else { pr=effPrice(p,x.c.uid); vt=chVat(x.c); }
+      if(pr==null||!isFinite(pr)){ row.push(N(null),N(null),R(null)); return; }
+      const mm=PCC.vatMargin(pr,mc,vt); row.push(N(pr), N(mm?mm.amt:null), R(mm&&mm.net?mm.rate:null)); });   // 마진율 = 화면 mrate 와 같음
+    s1.push(row); });
+  // ② 채널 (설정 › 채널·브랜드 + 사다리 · 수수료)
+  const s2=[H(['순서','화면 코드','화면 이름','계산 코드','채널 이름(원래)','묶음','부가세 기준','가격열','상태','역할','브랜드','계산 방식','수수료(%)','추가 비용','원 단위 그대로','세트: 구성품 가격 다 있을 때만','목표 매출','설명'])];
+  cols.forEach((x,i)=>{ if(x.t==='vbase'){ s2.push([N(i+1),T(''),T('업체단가'),T(''),T('업체단가'),T(''),T(PCC.vatName(VBASE_VAT)+' ('+VAT_SHORT[VBASE_VAT]+')'),T('보임'),T(''),T('입력 기준(사다리 0%)'),T('전체'),T('직접 입력'),N(null),N(null),T(''),T(''),N(null),T('가격정책표 맨 앞 · 업체에 주는 값')]); return; }
+    const c=x.c, cf=coeffFor(c.code), d=CH_VAR_DEFAULT[c.code]||{}, v=chVat(c);
+    const how=c.uid===rUid?'직접 입력(정가 기준)':cf.a==='ladder'?`사다리 ${cf.f}% (업체단가 0% ~ 정가 100%)`:cf.a==='manual'?'직접 입력':String(cf.a||'');
+    s2.push([N(i+1),T(chCode(c)),T(chDisp(c)),T(c.code),T(c.name),T(c.g||''),T(PCC.vatName(v)+' ('+VAT_SHORT[v]+')'),T(c.col?'보임':'숨김'),T(c.st||''),
+      T({retail:'정가 기준',dealer:'MOQ 하한',export:'수출(참고)'}[c.role]||''),T(chBrands(c).join(' · ')),T(how),N(d.fee!=null&&d.fee!==''?+d.fee:null),N(d.extra!=null&&d.extra!==''?+d.extra:null),
+      T(chWon(c)?'O':''),T(chSetAll(c)?'O':''),N(c.tgt!=null?+c.tgt:null),T(c.desc||'')]); });
+  // ③ 기준
+  const nHid=cols.filter(x=>x.t==='ch'&&!x.c.col).length, nDel=P.filter(p=>isDeletedProd(p)).length, nDraft=draftCount();
+  const KV=(a,b,nofp)=>[T(a), nofp?{...T(b),nofp:true}:T(b)];
+  const s3=[[{v:'가격정책표 전체 — 대외비·보관용',s:3}],[],H(['구분','내용']),
+    KV('받은 때',stamp,true), KV('받은 계정',(curUser&&curUser.email)||'',true),
+    KV('제품 수',`${prods.length}개 (휴지통 ${nDel}개 뺌 · 준비중·판매중·단종 모두)`),
+    KV('채널 수',`${cols.length-1}개 + 업체단가 (숨긴 채널 ${nHid}개 포함 · 휴지통 채널 뺌)`),
+    KV('반영 전 개정안', nDraft?`반영 전 개정안 ${nDraft}건은 포함 안 됨${DRAFT_META.status?' ('+DRAFT_META.status+')':''}`:'없음', true),
+    KV('값','저장된 값 그대로 (개정안 미리보기·저장 안 한 변경 없음을 확인하고 만듦) · 빈칸 = 값 없음(지어내지 않음)'),
+    KV('마진 계산','마진액 = 부가세 뺀 판매가 − (완제품 원가 + 택배비) · 마진율 = 마진액 ÷ 부가세 뺀 판매가 · 부가세 포함(V+) 채널만 ÷ 1.1 · 원가는 늘 부가세 별도(V-) · 채널 수수료는 안 뺌 (가격정책표 칸과 같은 식)'),
+    KV('택배비','제품마다 가격정책표 🚚 택배비 (있으면 원가에 더해 마진 계산 · 빈칸 = 없음)'),
+    KV('분해원가 상태','분해 ✓ = 분해원가에서 반영한 값 · 분해 ✓ ○○ · 반영 전 = 분해원가 1개당 원가(아직 가격정책표 반영 전) · 분해 전 = 매입원가 그대로 · 세트 합산 = 구성 단품 원가 합'),
+    KV('숨긴 채널','가격열을 꺼 둔 채널도 넣음 → 열 이름 끝 (숨김)'),
+    KV('사다리 자동 계산', `${VAUTO?'켬':'끔'}${typeof LAD_BASE==='number'?' · 사다리 기준 '+LAD_BASE:''}`)];
+  const sheets=[{name:'가격정책표', rows:s1, widths:[12,14,16,28,12,9,14,12,12,20,9,...cols.flatMap(()=>[12,11,9])], freeze:{r:1,c:5}, filter:true},
+    {name:'채널', rows:s2, widths:[6,9,18,9,18,8,14,7,7,12,18,30,9,9,8,10,12,40], freeze:{r:1,c:3}, filter:true},
+    {name:'기준', rows:s3, widths:[16,110]}];
+  const fp=await PCC.xlFp(sheets);
+  s3.push([], [T('내용 지문'), T(fp||'(이 브라우저에선 못 만듦)')], [T('지문 기준'), {v:PCC.FP_NOTE+' · 반영 전 개정안 줄도 뺌',s:7}]);
+  return {sheets, fp, name:`가격정책표_전체_${ymd}.xlsx`, products:prods.length, channels:cols.length, drafts:nDraft};
+}
+async function psArchiveDownload(){
+  try{
+    const r=await psArchiveBuild();
+    if(r.err){ console.warn('[가격정책표 전체 엑셀] 안 만듦 —', r.err); uiToast(r.err,'warn'); return null; }
+    pmDl(xlsxBook(r.sheets), r.name);
+    console.log(`[가격정책표 전체 엑셀] ${r.name} · 제품 ${r.products} · 채널 ${r.channels} · 내용 지문 ${r.fp}`);
+    logAct('가격정책표', '전체 엑셀(보관용) 받기', `제품 ${r.products}개 · 채널 ${r.channels}개 · 지문 ${r.fp}`);
+    gridToast(`가격정책표 전체 엑셀 · 제품 ${r.products}개 · 내용 지문 ${r.fp}`);
+    return {file:r.name, fp:r.fp, products:r.products, channels:r.channels, drafts:r.drafts};
+  }catch(e){ console.error('[가격정책표 전체 엑셀] 실패', e); uiToast('엑셀을 못 만들었어요: '+(e.message||e),'err'); return null; }
+}
+/* AI 예약 작업용 — await psArchive.fingerprint() = 받지 않고 지문만 (어제와 같으면 저장 안 함) · await psArchive.download() = 파일 받기 · 둘 다 권한 다시 확인 */
+window.psArchive={
+  async fingerprint(){ try{ const r=await psArchiveBuild(); if(r.err){ console.warn('[가격정책표 전체 엑셀] 지문 안 만듦 —', r.err); return null; } return r.fp; }catch(e){ console.error('[가격정책표 전체 엑셀] 지문 실패', e); return null; } },
+  download:()=>psArchiveDownload()
+};
+document.addEventListener('click',e=>{ if(e.target.closest('#psArchiveXl')){ const m=$('#trTools'); if(m) m.classList.remove('open'); psArchiveDownload(); } });
+
 /* 단가표에 넣을 제품 고르기 (2026-11-23 송희님) — 화면에만 있는 체크(PS_CHK, 저장 안 함) · 브랜드 · 범위 · 상태
    · 화면에 보이는 제품 = 가격정책표 지금 브랜드(창에서 고른 값)·분류·상태 탭·검색어 그대로
    · 체크한 제품만 / 전체 = 창의 상태 체크(기본 판매중만) · 전체는 창의 분류도 */
@@ -13251,9 +13375,10 @@ wireColDnd();
 async function saveVendorPrices(){ try{ await db.collection('product-meta').doc('vendor-prices').set({map:VBASE, updatedAt:new Date().toISOString(), updatedBy:(curUser&&curUser.email)||''}); }catch(e){ console.warn('[vendor-prices] 저장 실패', e.code||e); uiToast('저장 실패(vendor-prices): '+(e.code||e.message||e),'err'); } }
 async function saveRetailPrices(){ try{ await db.collection('product-meta').doc('retail-prices').set({map:VRETAIL, updatedAt:new Date().toISOString(), updatedBy:(curUser&&curUser.email)||''}); }catch(e){ console.warn('[retail-prices] 저장 실패', e.code||e); uiToast('저장 실패(retail-prices): '+(e.code||e.message||e),'err'); } }
 async function saveChannelMarkup(){ try{ await db.collection('product-meta').doc('channel-markup').set({coeff:VCOEFF, auto:VAUTO, est:VEST, ladBase:LAD_BASE, updatedAt:new Date().toISOString(), updatedBy:(curUser&&curUser.email)||''}); }catch(e){ console.warn('[channel-markup] 저장 실패', e.code||e); uiToast('저장 실패(channel-markup): '+(e.code||e.message||e),'err'); } }
+const PM_LOADFAIL=new Set();   // product-meta 중 못 읽은 문서 이름 (2026-12-11 29)
 async function loadVendorConfig(){
   /* 폰에서 느리던 부팅: 문서 29개를 하나씩 기다리던 것을 한꺼번에 요청(처리 순서·실패 처리는 그대로) */
-  const PM_PRE={}; const pmGet=n=>PM_PRE[n]||(PM_PRE[n]=db.collection('product-meta').doc(n).get());
+  const PM_PRE={}; const pmGet=n=>PM_PRE[n]||(PM_PRE[n]=db.collection('product-meta').doc(n).get().catch(e=>{ PM_LOADFAIL.add(n); throw e; }));   // 못 읽은 문서 = PM_LOADFAIL (보관용 엑셀이 빈 값으로 만들지 않게 · 29)
   ['vendor-prices','retail-prices','price-overrides','price-todo','price-fixed','prod-cost','prod-ship','crm-map','channel-markup','cat-config','prod-order','chan-order','custom-channels','prod-cat','pkg-set','prod-type','prod-deleted','prod-rename','prod-code','prod-3pl','prod-barcode','prod-brand','brands','prod-status','promo-types','mfg-alias','prod-eol','promo-plans','launch-plans','chan-deleted','prod-material'].forEach(n=>{ pmGet(n).catch(()=>{}); });   // 먼저 모두 출발 — 실패는 아래 각 줄에서 그대로 처리
   try{ const d=await pmGet('vendor-prices'); if(d.exists&&d.data().map) VBASE=d.data().map; }catch(e){ console.warn('[vendor-prices] 로드 실패', e.code||e); }
   try{ const d=await pmGet('retail-prices'); if(d.exists&&d.data().map) VRETAIL=d.data().map; }catch(e){ console.warn('[retail-prices] 로드 실패', e.code||e); }
@@ -13707,7 +13832,9 @@ document.addEventListener('click',e=>{ if(!e.target.closest('[data-iddup]')) ret
     if(tb){ menu.classList.toggle('open');
       const m=$('#toolMenu'); if(m && menu.classList.contains('open')){   // 도구줄이 두 줄로 접혀 버튼이 왼쪽에 있으면 메뉴가 화면 밖(왼쪽)으로 나가던 문제 (2026-11-03)
         m.style.left=''; m.style.right=''; const r=m.getBoundingClientRect(), sn=$('#sideNav'), minX=(sn&&sn.offsetWidth&&getComputedStyle(sn).position!=='fixed'?sn.getBoundingClientRect().right:0)+8;
-        if(r.left<minX){ m.style.left='0'; m.style.right='auto'; } }
+        if(r.left<minX){ m.style.left='0'; m.style.right='auto'; }
+        const r2=m.getBoundingClientRect(), vw=document.documentElement.clientWidth;   // 폰: 도구 메뉴 오른쪽이 화면 밖으로 잘리던 것 (2026-12-11 · 29 단추 점검 중 발견) → 왼쪽으로 당김 (왼쪽 끝 8px 은 지킴)
+        if(r2.right>vw-8){ const cur=parseFloat(getComputedStyle(m).left)||0; m.style.left=Math.max(cur-(r2.right-(vw-8)), cur-(r2.left-8))+'px'; m.style.right='auto'; } }
       return; }
     if(menu && menu.classList.contains('open') && (!e.target.closest('#toolMenu') || e.target.closest('#toolMenu .tbtn'))) menu.classList.remove('open');
     if(e.target.closest('#btnPriceInfo')){ const h=$('#priceHint'); if(!costAllowed) h.innerHTML='가격은 보기 전용이에요 · 칸을 누르면 그 제품 정보를 볼 수 있어요 · 가격 수정은 원가 권한 계정에서 해요'; h.hidden=!h.hidden; return; }
@@ -17634,7 +17761,7 @@ async function vdSaveAlias(m){   // 지우지 않음: 풀기 = to '' + 기록
 /* ══ 상품 마스터 엑셀 (6장) — 초록 머리줄 · 틀 고정 · 필터 · '확인 필요' 노란 칸 ══ */
 function xlsxBook(sheets){
   const enc=new TextEncoder(), E=s=>enc.encode(s);
-  const S={txt:0, head:1, num:2, title:3, chk:4, subT:5, subN:6, wrap:7, dec:8, chkN:9, link:10, grey:11, greyH:12, dec2:13};   /* dec2 = #,##0.00 (④ 견적 단가 · 2026-12-08 20) · grey = 회색 칸(고쳐도 무시 · ⑨ 발주 차수 2026-12-07 17) */
+  const S={txt:0, head:1, num:2, title:3, chk:4, subT:5, subN:6, wrap:7, dec:8, chkN:9, link:10, grey:11, greyH:12, dec2:13, pct:14};   /* pct = 0.0% (가격정책표 보관용 엑셀 마진율 · 2026-12-11 29) */   /* dec2 = #,##0.00 (④ 견적 단가 · 2026-12-08 20) · grey = 회색 칸(고쳐도 무시 · ⑨ 발주 차수 2026-12-07 17) */
   /* 하이퍼링크 (2026-12-07 송희님 16 견적 근거): 칸 {v, u} → <hyperlinks> + 시트 rels (External) · 글자 = 파란 밑줄 */
   const linksOf=sh=>{ const out=[]; sh.rows.forEach((row,ri)=>row.forEach((c,ci)=>{ if(c&&typeof c==='object'&&c.u&&c.v!=null&&c.v!=='') out.push({ref:_colName(ci)+(ri+1), u:String(c.u)}); })); return out; };
   const sheetXml=sh=>{ const rows=sh.rows, nc=Math.max(1,...rows.map(r=>r.length));
@@ -17660,12 +17787,12 @@ function xlsxBook(sheets){
     return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${used.map((n,i)=>`<Relationship Id="rId${i+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/image${n}.${media[n-1].ext}"/>`).join('')}</Relationships>`; };
   const styles=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
-<numFmts count="3"><numFmt numFmtId="164" formatCode="#,##0"/><numFmt numFmtId="165" formatCode="#,##0.0"/><numFmt numFmtId="166" formatCode="#,##0.00"/></numFmts>
+<numFmts count="4"><numFmt numFmtId="164" formatCode="#,##0"/><numFmt numFmtId="165" formatCode="#,##0.0"/><numFmt numFmtId="166" formatCode="#,##0.00"/><numFmt numFmtId="167" formatCode="0.0%"/></numFmts>
 <fonts count="5"><font><sz val="10"/><name val="맑은 고딕"/></font><font><b/><sz val="10"/><color rgb="FFFFFFFF"/><name val="맑은 고딕"/></font><font><b/><sz val="13"/><color rgb="FF0B5C30"/><name val="맑은 고딕"/></font><font><b/><sz val="10"/><name val="맑은 고딕"/></font><font><u/><sz val="10"/><color rgb="FF0563C1"/><name val="맑은 고딕"/></font></fonts>
 <fills count="6"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF107C41"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFF2CC"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE8F5EE"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFEDEFF2"/><bgColor indexed="64"/></patternFill></fill></fills>
 <borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FFCFD8D3"/></left><right style="thin"><color rgb="FFCFD8D3"/></right><top style="thin"><color rgb="FFCFD8D3"/></top><bottom style="thin"><color rgb="FFCFD8D3"/></bottom><diagonal/></border></borders>
 <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-<cellXfs count="14">
+<cellXfs count="15">
 <xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment vertical="top"/></xf>
 <xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
 <xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment vertical="top"/></xf>
@@ -17680,6 +17807,7 @@ function xlsxBook(sheets){
 <xf numFmtId="0" fontId="0" fillId="5" borderId="1" xfId="0" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="top"/></xf>
 <xf numFmtId="0" fontId="3" fillId="5" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
 <xf numFmtId="166" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment vertical="top"/></xf>
+<xf numFmtId="167" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment vertical="top"/></xf>
 </cellXfs></styleSheet>`;
   const sh=sheets.map((s,i)=>({...s, name:String(s.name).slice(0,31).replace(/[\\\/?*\[\]:]/g,''), i:i+1})); sh.forEach(s=>{ s.links=linksOf(s); });
   const files=[
@@ -17852,7 +17980,7 @@ async function pmExportBook(){
         ['유통기한·로트','표시 유통/사용기간·실 유통기한(제조사 권장)·메모 = 상품 마스터 📐 창(product-meta/prod-shelf · 2026-12-03 새로 · 비면 분해원가 카드 값 (분해원가)) · 로트 = 제조일자·수량·입고일·이 로트 유통/사용기간·메모(+ 공급처 = 마스터만) → 만료일(실) = 제조일자 + (로트 개월 → 없으면 실 유통기한) − 1일 · 만료일(표시) = 제조일자 + 표시 유통/사용기간 − 1일 · ⑦ 시트'],
         ['사진','② ③ = 분해원가 카드 사진(썸네일) · ④ = 구성요소 줄 사진(없으면 적용 업체 사진) · 분해원가에 저장된 작은 사진만 넣음(원본 아님) · 세트·사진 없는 줄 = 빈칸 · 분해원가 카드를 못 읽는 계정(열람·팀원)은 사진 칸이 비어요'],
         ...(real?[['발주 차수',"⑨ = 분해원가 카드마다 발주 차수(1차·2차… · 확정 = 실제 발주 / 예상 = 앞으로) 한 행씩 · 차수별 완제품 원가(V-) = 매입단가 × 환율 + 부자재(그 차수 '부자재 금액'이 있으면 그 값 · 비면 지금 카드 부자재 O/X) + 개당 물류비 + 1회 비용 총액 ÷ 발주수량 · 추천 판매가(판매가 3단계 가운데 목표 마진 30% · 분해원가 카드 판매 채널 수수료·배송비·부가세 기준) + 그 값의 마진율 · 흰 칸을 고쳐 분해원가 › [📥 엑셀 올리기]로 올리면 고친 칸만 반영 · 회색 칸은 무시 · 지금 원가·가격정책표 값은 안 바뀜 · 생산일자·유통기간(개월 · 비면 상품 마스터 표시 유통/사용기간 → 분해원가 카드) → 유통기한(계산) = 생산일자 + 개월 − 1일 · 매입에 포함된 부자재(스티커라벨 앞·뒤·단상자·설명서·마스킹테이프·롤러헤드·기타 / 미포함 / 확인 필요 · 빈칸 = 카드 '포함된 것' · 원가 계산엔 안 씀) · 마스터만 (2026-12-07 새로 · 같은 날 밤 정정: 마케팅비 여력·목표 이익률 칸 뺌 · 2026-12-08 23 생산일자·유통기한·매입 포함 부자재)"]]:[]),
-        ['시트','① 작성 기준 · ② 상품 마스터 · ③ 개당 원가 한눈에(분해 완료) · ④ 개당 원가 분해(구성요소 줄 + 소계) · ⑤ 공급사별 보기 · ⑥ 항목별 관리 현황 · ⑦ 로트·유통기한'+(real?' · ⑧ 견적 근거 파일(파일마다 링크 · 마스터만) · ⑨ 발주 차수(분해원가로 올리기 · 마스터만)':'')]].map(([a,b])=>[pmCell(a),pmCell(b,'wrap')])];
+        ['시트','① 작성 기준 · ② 상품 마스터 · ③ 개당 원가 한눈에(분해 완료) · ④ 개당 원가 분해(구성요소 줄 + 소계) · ⑤ 공급사별 보기 · ⑥ 항목별 관리 현황 · ⑦ 로트·유통기한'+(real?' · ⑧ 견적 근거 파일(파일마다 링크 · 마스터만) · ⑨ 발주 차수(분해원가로 올리기 · 마스터만)':'')]].map(([a,b])=>[pmCell(a),{...pmCell(b,'wrap'), ...((a==='기준일'||a==='받은 사람')?{nofp:true}:{})}])];   // nofp = 내용 지문에서 뺌 (29)
     // ⑧ 견적 근거 파일 (2026-12-07 송희님 16 · 마스터만) — 근거 파일 하나에 한 줄 · 파일마다 링크(file:/// 또는 기준 폴더가 웹 주소면 그 주소) · 분해원가 카드가 있는데 근거 없는 단품 = '근거 없음' 한 줄
     const s8=[H(['브랜드','상품명','규격','구성요소','적용 업체','종류','파일 이름','경로','열기','제품 폴더(PC)'])];
     const EVT={path:'근거 파일',orig:'#제조사 원본',file:'견적서 칸 파일',notion:'노션 견적',hw:'하이웍스 문서'};
@@ -17867,7 +17995,7 @@ async function pmExportBook(){
       const saleOf=c=>{ const sl=c.sale||{}, ch=chs.find(y=>y.uid===sl.ch); return {price:sl.price, fee:sl.fee, logi:sl.logi, vat:ch?chVat(ch):'inc'}; };
       const L=(PMS.cards||[]).filter(c=>!c.deleted).slice().sort((a,b)=>(a.brand||'~').localeCompare(b.brand||'~')||(a.item||'').localeCompare(b.item||'')||(PCC.roundNo(a.round)-PCC.roundNo(b.round)));
       const note=`분해원가 발주 차수 · 받은 때 ${dTxt} · 대외비(마스터) — 흰 칸만 고쳐 분해원가 › [📥 엑셀 올리기]로 올려요 · 차수 1개 = 1행 · 카드마다 맨 아래 빈 행(새 차수 자리)에 적으면 새 차수 · 맨 아래 빈 30행 = 브랜드·품목·규격(+카드 차수)로 카드를 찾아 새 차수 · 숨기려면 '숨김' 칸에 O (행을 지워도 안 빠져요) · 회색 칸(찾기용·계산·열쇠)은 고쳐도 무시 · 지금 카드 원가 줄·가격정책표 값은 안 바뀌어요`;
-      s9=[[{v:note,s:4}], POXL.map(([,lb,g])=>({v:lb,s:gH(g)}))];
+      s9=[[{v:note,s:4,nofp:true}], POXL.map(([,lb,g])=>({v:lb,s:gH(g)}))];
       PCC.poXlRows(L.map(c=>({c, doc:(PMS.po||{})[c.id]||null})), {sale:saleOf, roots:PCC.evRoots(PMS.files), shelf:c=>pmShelfOf(c.prodKey||'', c).disp})   // 유통기한 = 생산일자 + 유통기간(차수 → 상품 마스터 표시 유통/사용기간 → 분해원가 카드) − 1일 (2026-12-08 23)
         .forEach(row=>s9.push(row.map((x,j)=>({v:x.v, ...(x.u?{u:x.u}:{}), s:(x.g==='po'||x.g==='tgt'||x.g==='del')?(POXL[j][0]==='qi'?7:0):x.u?10:11}))));   // 7 = 흰 칸 줄바꿈 (품질 이슈 여러 줄 · 2026-12-08 22)
       for(let k=0;k<30;k++) s9.push(POXL.map(([kk,,g])=>({v:'',s:(g==='calc'||g==='key')?11:kk==='qi'?7:0})));
@@ -17885,6 +18013,10 @@ async function pmExportBook(){
     // 사진이 든 시트는 모든 줄 높이를 미리 적음 — 높이가 안 정해진 줄(머리줄·긴 글자)은 LibreOffice 가 연 뒤 높이를 바꿔 그림이 어긋남 (엑셀은 칸 기준이라 그대로)
     const estHt=(row,ws)=>{ let ln=1; row.forEach((c,i)=>{ if(!c||typeof c!=='object'||![1,4,7].includes(c.s)) return; const t=String(c.v??''); if(!t) return; const w=Math.max(2,(ws[i]||10)-1); let u=0; for(const ch of t) u+=/[\u1100-\u11FF\u3130-\u318F\uAC00-\uD7AF\u4E00-\u9FFF]/.test(ch)?1.75:1; ln=Math.max(ln,Math.ceil(u/w)); }); return Math.min(409,Math.round(ln*13.5+3)); };
     sheets.forEach(sh=>{ if(!(sh.images||[]).length) return; sh.rowHt=sh.rowHt||{}; sh.rows.forEach((r,i)=>{ const e=estHt(r,sh.widths||[]); sh.rowHt[i]=Math.max(sh.rowHt[i]||0, i===0?Math.max(30,e):Math.max(15,e)); }); });
+    /* 29) 내용 지문 (2026-12-11 송희님) — ① 작성 기준 맨 아래 · 받은 날·받은 사람·⑨ 머리 글(받은 때)·오늘 기준 값(② 로트 묶음의 남은 기간 · ⑦ 남은 기간)은 빼고 셈 */
+    { const s2h=sheets[1].rows[0], i2=s2h.findIndex(c=>c&&c.v==='로트(입고분)'); if(i2>=0) sheets[1].fpSkipCols=[i2];
+      const sh7=sheets.find(x=>x.name==='⑦ 로트·유통기한'); if(sh7) sh7.fpSkipCols=PCC.fpSkipBy(sh7.rows[0], ['남은 기간(실)']);
+      const fp=await PCC.xlFp(sheets); s1.push([], [pmCell('내용 지문'), pmCell(fp||'(이 브라우저에선 못 만듦)')], [pmCell('지문 기준'), pmCell(PCC.FP_NOTE,'wrap')]); }
     pmDl(xlsxBook(sheets), `상품마스터_현황조사_${ymd}.xlsx`);
     const nPic=im2.length+im3.length+im4.length; console.log(`[상품 마스터] 엑셀 사진 ② ${im2.length} · ③ ${im3.length} · ④ ${im4.length} (그림 파일 ${IMG.size})`);
     logAct('상품 마스터', '엑셀 받기', `${tot}개 · 시트 ${sheets.length}장${nPic?` · 사진 ${nPic}`:''}`); gridToast(`상품 마스터 엑셀 ${sheets.length}장 · 제품 ${tot}개${nPic?` · 사진 ${nPic}`:''}`);

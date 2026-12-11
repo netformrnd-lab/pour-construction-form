@@ -1452,6 +1452,26 @@ details.pbasic>summary .rt{margin-left:8px}
   //  링크 칸 글(경로·주소 여러 개 · '|'·줄바꿈 구분) → [{t, web}] · web = http(s) 주소(새 탭으로 열기) · 아니면 경로(복사)
   const qcLinks = (s) => String(s || "").split(/\s*[|\n]\s*/).map((t) => t.trim()).filter(Boolean).map((t) => ({ t, web: /^https?:\/\//i.test(t) }));
   Object.assign(G.PCC, { EXP_CUT_DEF, expCut, poMatchLot, baseChan, ptMargin, salesMonths, sellOut, csKindOf, csSum, csPoName, csPoOf, csOfPo, QC_V, qcCls, qcList, qcSum, qcLinks });   // 25) · 25+) (2026-12-09)
+
+  /* ══ 29) 내용 지문 (2026-12-11 송희님 · 가격정책표 보관용 엑셀 · 분해원가 엑셀 · 상품 마스터 엑셀) ══
+     · 엑셀 시트 값 → 한 줄 글(fpText) → SHA-256 앞 16자(fpHash) · 같은 데이터면 몇 번 받아도 같은 지문 · 값 하나라도 바뀌면 다른 지문
+     · 빼는 것 = 받은 때·받은 사람·오늘 기준으로 바뀌는 값(남은 기간·상차까지 영업일 등): 칸 {nofp:true} 또는 시트 fpSkipCols:[열 번호]
+     · 숫자 = 소수 6자리까지 · 글자 그대로 · 링크 주소·칸 모양·사진·셀 메모는 안 셈 */
+  function fpText(sheets) {
+    return JSON.stringify((sheets || []).map((s) => { const sk = new Set((s && s.fpSkipCols) || []);
+      return [String((s && s.name) || ""), ((s && s.rows) || []).map((r) => (r || []).map((c, i) => { if (sk.has(i) || c == null) return ""; const o = typeof c === "object" ? c : { v: c }; if (o.nofp) return "";
+        const v = o.v; return v == null ? "" : typeof v === "number" ? (isFinite(v) ? String(Math.round(v * 1e6) / 1e6) : "") : String(v); }))]; }));
+  }
+  async function fpHash(text) {
+    const sub = G.crypto && G.crypto.subtle; if (!sub) return "";
+    const b = await sub.digest("SHA-256", new TextEncoder().encode(String(text)));
+    return Array.from(new Uint8Array(b)).map((x) => x.toString(16).padStart(2, "0")).join("").slice(0, 16);
+  }
+  const xlFp = (sheets) => fpHash(fpText(sheets));
+  //  머리줄에서 이름이 맞는 열 번호 (오늘 기준 값 열을 빼려고)
+  const fpSkipBy = (head, names) => (head || []).map((c, i) => { const t = c && typeof c === "object" ? c.v : c; return (names || []).includes(String(t == null ? "" : t)) ? i : -1; }).filter((i) => i >= 0);
+  const FP_NOTE = "받은 때·받은 사람·오늘 기준으로 바뀌는 값(남은 기간 등)은 빼고, 이 파일 모든 시트 값의 SHA-256 앞 16자 · 같은 데이터면 몇 번 받아도 같은 지문 · 값이 하나라도 바뀌면 달라짐";
+  Object.assign(G.PCC, { fpText, fpHash, xlFp, fpSkipBy, FP_NOTE });   // 29) (2026-12-11)
 })(typeof window !== "undefined" ? window : globalThis);
 </script>
 <script>
@@ -2635,12 +2655,20 @@ async function exportXlsx(ctx, items, opt) {
       [14, 12, 16, 10, 6, 6, 5, 14, 10, 16, 5, 5, 16, 10, 6, 18, 10, 14, 50, 22, 22, 8, 6, 50]]] : [])].map(([n, data, w]) => objSheet(n, data, w))];   // 출처 기록(AI용) = 줄·업체마다 어디서 온 값인지 (2026-12-07 18-1 · 화면엔 안 보임 · 실명 보는 계정만)
   const one = opt && opt.one, safe = (t) => String(t || "").replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 40);
   const name = one ? `분해원가_${safe(one.item)}${one.spec ? "_" + safe(one.spec) : ""}_${ymd().replace(/-/g, "")}${seeNames ? "" : "_가칭"}.xlsx` : `분해원가_${ymd().replace(/-/g, "")}${seeNames ? "" : "_가칭"}.xlsx`;
+  /* 29) 내용 지문 (2026-12-11 송희님) — 맨 끝 '기준' 시트 · 받은 때·받은 사람·오늘 기준 값(요약의 유효기간 상태·상차 가능일·영업일·병목 · 시트 머리 '받은 때' 글)은 빼고 셈 */
+  const sumSh = sheets.find((x) => x.name === "완제품 원가 요약"); if (sumSh) sumSh.fpSkipCols = C.fpSkipBy(sumSh.rows[0], FP_TODAY_COLS);
+  const at = new Date(), stamp = `${ymd(at)} ${String(at.getHours()).padStart(2, "0")}:${String(at.getMinutes()).padStart(2, "0")}`;
+  const base = [[{ v: "분해원가 엑셀 기준", s: XS.note }], [{ v: "구분", s: XS.head }, { v: "내용", s: XS.head }],
+    ["받은 때", { v: stamp, nofp: true }], ["받은 사람", { v: (auth.currentUser && auth.currentUser.email) || "", nofp: true }], ["카드 수", sum.length], ["업체 이름", seeNames ? "실제 이름" : "가칭"]].map((r) => r.map((x) => (x && typeof x === "object" ? x : { v: x, s: XS.txt })));
+  const fp = await C.xlFp([...sheets, { name: "기준", rows: base }]);
+  sheets.push({ name: "기준", widths: [14, 110], rows: [...base, [{ v: "내용 지문", s: XS.txt }, { v: fp || "(이 브라우저에선 못 만듦)", s: XS.txt }], [{ v: "지문 기준", s: XS.txt }, { v: C.FP_NOTE, s: XS.wrap }]] });
   const blob = xlBook(sheets);
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click();
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
   console.log(`[엑셀 받기] ${name} · 카드 ${sum.length}장 · 구성요소 ${rows.length}줄 · 업체 ${vrows.length}줄${seeNames ? " · 출처 기록(AI용) 시트" : ""}`);
 }
 const r2 = (v) => (v == null || !isFinite(v) ? "" : Math.round(v * 100) / 100);
+const FP_TODAY_COLS = ["유효기간 상태", "발주상차 가능일", "상차까지 영업일", "병목", "일정 예상"];   // 오늘 날짜에 따라 바뀌는 요약 칸 = 내용 지문에서 뺌 (29 · 2026-12-11)
 
 // ══ 엑셀 파일 직접 만들기 (칸 색 · 숨긴 칸 · 틀 고정 · 필터 · 고르기 목록) — 가격·마진 대시보드 xlsxBook 과 같은 방식(외부 도구 없음) ══
 const _crcT = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
@@ -2752,7 +2780,7 @@ function edSheet(ctx, items) {
   const roots = C.evRoots(S.files);   // 근거 기준 폴더 (2026-12-07 16)
   const note = `분해원가 고치기용 · 받은 때 ${stamp} · 업체 이름 = ${seeNames ? "실제 이름" : "가칭(올릴 때 업체 이름은 무시)"} · 묶음으로 나눈 단가(회색) = 📦 함께 들어온 묶음에서 고쳐요 — 흰 칸만 고쳐 [📥 엑셀 올리기]로 올려요 · 회색 칸(계산·열쇠)은 고쳐도 무시 · 새 줄·새 업체 = 맨 아래에 브랜드·품목·규격·구성요소·업체·견적 단가를 적어요 · 빼려면 '빼기' 칸에 O (행을 지워도 안 빠져요) · 나라별(수출) 줄은 화면에서 · 근거 파일 = 누르면 견적 파일 · 근거 폴더(PC) = 제품 폴더 (그 PC 에 같은 폴더가 있으면 열려요 · 파일마다 링크 = '근거 파일 목록' 시트)`;
   const grp = [["기본 정보 (카드)", "card"], ["구성요소 (줄)", "row"], ["업체 견적", "vend"], ["빼기", "del"], ["계산 · 올릴 때 무시", "calc"], ["열쇠 (숨김 · 고치지 마세요)", "key"]];
-  const rowsOut = [[{ v: note, s: XS.note }], ED_COLS.map(() => ({ v: "", s: XS.grp })), ED_COLS.map((d) => ({ v: d.lb, s: d.g === "calc" || d.g === "key" ? XS.greyH : d.g === "del" ? XS.delH : XS.head }))];
+  const rowsOut = [[{ v: note, s: XS.note, nofp: true }], ED_COLS.map(() => ({ v: "", s: XS.grp })), ED_COLS.map((d) => ({ v: d.lb, s: d.g === "calc" || d.g === "key" ? XS.greyH : d.g === "del" ? XS.delH : XS.head }))];
   const merges = [];
   grp.forEach(([lb, g]) => { const cs = ED_COLS.map((d, i) => (d.g === g ? i : -1)).filter((i) => i >= 0); if (!cs.length) return; rowsOut[1][cs[0]] = { v: lb, s: g === "calc" || g === "key" ? XS.greyH : g === "del" ? XS.delH : XS.grp }; if (cs.length > 1) merges.push(`${_cn(cs[0])}2:${_cn(cs[cs.length - 1])}2`); });
   L.forEach((i) => { const c = i.c, nm = seeNames ? namesInit(S.names[c.id], c.rows) : { vsup: {} }, qn = C.qtyNeed(c), unit = qn ? "수량 필요" : r2(i.x.unit);
@@ -2790,7 +2818,7 @@ function poSheet(ctx, items) {
   const note = `분해원가 발주 차수 · 받은 때 ${stamp} · 대외비(마스터·경영 열람) — 흰 칸만 고쳐 [📥 엑셀 올리기]로 올려요 · 차수 1개 = 1행 · 카드마다 맨 아래 빈 행(새 차수 자리)에 적으면 새 차수 · 맨 아래 빈 30행 = 브랜드·품목·규격(+카드 차수)로 카드를 찾아 새 차수 · 숨기려면 '숨김' 칸에 O (행을 지워도 안 빠져요) · 회색 칸(찾기용·계산·열쇠)은 고쳐도 무시 · 지금 카드 원가 줄·가격정책표 값은 안 바뀌어요 · 유통기한 = 생산일자 + 유통기간(비면 카드 값: 상품 마스터 → 분해원가 카드) − 1일 · 매입에 포함된 부자재 = 스티커라벨 앞 · 스티커라벨 뒤 · 단상자 · 설명서 · 마스킹테이프 · 롤러헤드 · 기타 글자( · 로 구분) / 미포함 / 확인 필요 / 빈칸 = 카드 '포함된 것'`;
   const grp = [["카드 (찾기용)", "card"], ["발주 차수 (고칠 수 있음)", "po"], ["목표", "tgt"], ["숨김", "del"], ["계산 · 올릴 때 무시", "calc"], ["열쇠 (숨김 · 고치지 마세요)", "key"]];
   const gH = (g) => (g === "calc" || g === "key" || g === "card" ? XS.greyH : g === "del" ? XS.delH : XS.head);
-  const rowsOut = [[{ v: note, s: XS.note }], POX.map(() => ({ v: "", s: XS.grp })), POX.map((d) => ({ v: d.lb, s: gH(d.g) }))], merges = [];
+  const rowsOut = [[{ v: note, s: XS.note, nofp: true }], POX.map(() => ({ v: "", s: XS.grp })), POX.map((d) => ({ v: d.lb, s: gH(d.g) }))], merges = [];
   grp.forEach(([lb, g]) => { const cs = POX.map((d, i) => (d.g === g ? i : -1)).filter((i) => i >= 0); if (!cs.length) return;
     const runs = []; cs.forEach((i) => { const r = runs[runs.length - 1]; if (r && r[1] === i - 1) r[1] = i; else runs.push([i, i]); });   // 붙은 칸끼리만 묶음 (23 · 흰 칸 사이 계산 칸 '유통기한')
     runs.forEach(([a, b], j) => { rowsOut[1][a] = { v: j && g === "calc" ? "계산" : lb, s: g === "po" || g === "tgt" ? XS.grp : gH(g) }; if (b > a) merges.push(`${_cn(a)}2:${_cn(b)}2`); }); });
@@ -4080,7 +4108,7 @@ function QcPanel({ ctx, card, p, doc, csN, goCs }) {
 function qcSheet(ctx, items) {
   const { S } = ctx, at = new Date(), stamp = `${ymd(at)} ${String(at.getHours()).padStart(2, "0")}:${String(at.getMinutes()).padStart(2, "0")}`;
   const H = ["브랜드", "품목", "규격", "차수", "차수 상태", "검사일", "검사자", "입고 수량", "열어 본 수량", "불량 수량", "불량률", "불량 내용", "판정", "사진 링크", "보고서 링크", "영상 (NAS)", "메모", "숨김", "남긴 사람", "마지막 고침", "고친 횟수"];
-  const rowsOut = [[{ v: `분해원가 입고검사 · 받은 때 ${stamp} · 대외비(마스터·경영 열람) · 받기만(이 시트는 올려도 반영 안 됨) · 판정 = 합격 / 조건부 / 불합격 · 파일은 링크·경로만`, s: XS.note }], H.map((h) => ({ v: h, s: XS.head }))];
+  const rowsOut = [[{ v: `분해원가 입고검사 · 받은 때 ${stamp} · 대외비(마스터·경영 열람) · 받기만(이 시트는 올려도 반영 안 됨) · 판정 = 합격 / 조건부 / 불합격 · 파일은 링크·경로만`, s: XS.note, nofp: true }], H.map((h) => ({ v: h, s: XS.head }))];
   const L = items.slice().sort((a, b) => (a.c.brand || "~").localeCompare(b.c.brand || "~") || (a.c.item || "").localeCompare(b.c.item || ""));
   let n = 0;
   L.forEach((i) => { const doc = (S.qc || {})[i.c.id]; if (!doc) return; const pl = (((S.po || {})[i.c.id] || {}).list) || [];
